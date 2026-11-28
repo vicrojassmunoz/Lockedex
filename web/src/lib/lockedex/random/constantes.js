@@ -97,7 +97,9 @@ export const GRUPOS_OBJETOS = {
   mt: rango(289, 338)
 }
 // Peso de cada grupo en el suelo y en las tiendas
-export const PESOS_SUELO = { balls: 14, curacion: 20, estados: 8, combate: 6, vitaminas: 10, piedras: 7, valiosos: 8, bayas: 8, equipables: 12, mt: 7 }
+// (en el suelo, menos equipables y valiosos sueltos: el bolsillo de objetos de Rubí y Zafiro solo tiene
+// 20 huecos y se llenaba de objetos distintos)
+export const PESOS_SUELO = { balls: 16, curacion: 24, estados: 10, combate: 7, vitaminas: 10, piedras: 5, valiosos: 4, bayas: 10, equipables: 7, mt: 7 }
 export const PESOS_TIENDA = { balls: 22, curacion: 28, estados: 14, combate: 12, vitaminas: 6, piedras: 5, equipables: 6, mt: 7 }
 // Lo básico que no se quita de una tienda que ya lo vendía (Poké, Super y Ultra Balls y Poción)
 export const BASICOS_TIENDA = [4, 3, 2, 13]

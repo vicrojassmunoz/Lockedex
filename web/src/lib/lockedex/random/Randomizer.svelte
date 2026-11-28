@@ -33,6 +33,7 @@
 
   const copia = (o) => JSON.parse(JSON.stringify(o))
   let ajustes = { ...completarAjustes(), semilla: semillaNueva() }
+  let nombreArchivo = '' // vacío: «<tu ROM> (Lockedex SEMILLA)»
 
   onMount(async () => {
     partida = leerPartida(id)
@@ -113,7 +114,7 @@
       const mapas = zonas[{ ruby: 'rz', saph: 'rz', em: 'esmeralda', fr: 'rfvh', lg: 'rfvh' }[analisis.juego.clave]] || {}
       const nombreMapa = (m) => (mapas[m] ? `${traducirNombre(mapas[m])} (${m})` : m)
       const nombreMov = (id) => (es ? datos.movimientos[id]?.es : datos.movimientos[id]?.en) || `#${id}`
-      const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: ajustes.semilla, registroTexto: registroEnTexto(registro, nombre, nombreMapa, nombreMov) })
+      const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: ajustes.semilla, nombre: nombreArchivo.trim(), registroTexto: registroEnTexto(registro, nombre, nombreMapa, nombreMov) })
       if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
       registro.rom = { original: rom.nombre, nombre: w.nombre, ruta: w.ruta, registro: w.registro }
       if (coincide) {
@@ -376,6 +377,7 @@
               </label>
               <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} /> {t('Sin Superguarda', 'No Wonder Guard')}</label>
               <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} /> {t('Sin habilidades que no hacen nada en combate (Hedor, Más, Menos, Fuga, Ausente…)', 'No abilities that do nothing in battle (Stench, Plus, Minus, Run Away, Truant…)')}</label>
+              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} /> {t('Evolucionar sin intercambiar: Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua', 'Evolve without trading: Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone')}</label>
               <label>{t('Movimientos por nivel', 'Level-up moves')}
                 <select bind:value={ajustes.movimientos.modo}>
                   <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
@@ -459,6 +461,10 @@
             <button on:click={() => (ajustes = { ...ajustes, semilla: semillaNueva() })} title={t('Otra semilla', 'New seed')}>🎲</button>
             <small>{t('Misma semilla y mismos ajustes = misma ROM.', 'Same seed and settings = same ROM.')}</small>
           </span>
+          <label class="lx-rnd-nombre">{t('Nombre del archivo', 'File name')}
+            <input bind:value={nombreArchivo} placeholder={rom ? `${rom.nombre.replace(/\.[^.]+$/, '')} (Lockedex ${ajustes.semilla})` : ''} maxlength="120" /><small>.gba</small>
+          </label>
+          <small>{t('Se guarda en la carpeta de tu ROM, sin tocar la original. El .sav del emulador suele llevar el mismo nombre que la ROM.', 'Saved next to your ROM, without touching the original. Emulator saves usually share the ROM name.')}</small>
           <button class="lx-rnd-principal lx-rnd-crear" disabled={estado === 'creando' || !ajustes.semilla} on:click={crear}>
             {estado === 'creando' ? t('Creando…', 'Creating…') : t('Crear ROM aleatoria', 'Create random ROM')}
           </button>
@@ -633,6 +639,16 @@
     background: #141c26;
     color: #e0e6ee;
     border-color: #8090a8;
+  }
+  .lx-rnd-nombre {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .lx-rnd-nombre input {
+    flex: 1;
+    min-width: 0;
   }
   .lx-rnd-semilla {
     width: 220px;
