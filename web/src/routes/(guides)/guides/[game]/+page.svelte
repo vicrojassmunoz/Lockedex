@@ -5,7 +5,29 @@
   import '../../../assets/[resource].css/_pokemon.css'
   import '../../../assets/css/items.css'
   import '../../../assets/css/symbols.css'
-  import { setContext } from 'svelte'
+  import { setContext, onMount, tick } from 'svelte'
+  import GamesData from '$lib/data/games.json'
+  import { nivelSpoilers, juegoActivo } from '$lib/lockedex/spoilers.js'
+  import { t } from '$lib/lockedex/idioma.js'
+
+  // Modo sin spoilers: la guía del juego de tu run lo enseña todo (Pokémon de cada ruta y equipos de
+  // los jefes), así que primero se avisa
+  let avisoSpoilers = null // null hasta saberlo, para no enseñar la guía ni un instante
+  onMount(() => {
+    const juego = juegoActivo()
+    avisoSpoilers = !!juego && nivelSpoilers() > 0 && GamesData[juego]?.lid === game.lid
+  })
+  // el fondo de Pokémon se carga al verlo (antes lo hacía el script de la cabecera, cuando la guía ya
+  // venía pintada del servidor)
+  const activarFondo = async () => {
+    await tick()
+    const el = document.querySelector('.pkm')
+    if (!el) return
+    if (!('IntersectionObserver' in window)) return document.body.classList.add('lazy-pkm')
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (document.body.classList.add('lazy-pkm'), io.disconnect())))
+    io.observe(el)
+  }
+  $: if (avisoSpoilers === false) activarFondo()
 
   import { Hero, Links, Summary, Bosses, Aside } from '$c/Guide'
   import { faq } from '$c/Guide/schemas'
@@ -72,12 +94,26 @@
           })
         })
 
-        lazyBackgroundObserver.observe(lazyBackground)
+        if (lazyBackground) lazyBackgroundObserver.observe(lazyBackground)
       }
     })
   </script>
 </svelte:head>
 
+{#if avisoSpoilers === null}
+  <div class="lx-guia-spoilers" />
+{:else if avisoSpoilers}
+  <div class="lx-guia-spoilers" data-lx-original>
+    <div>
+      <b>{t('Modo sin spoilers', 'Spoiler-free mode')}</b>
+      <p>{t(`Tu run es de ${game.title} y tienes activado el modo sin spoilers. Esta guía enseña los Pokémon de cada ruta y los equipos de todos los jefes.`, `Your run is ${game.title} and spoiler-free mode is on. This guide shows every route's Pokémon and every boss team.`)}</p>
+      <span>
+        <a href="/guides">{t('Volver a las guías', 'Back to guides')}</a>
+        <button on:click={() => (avisoSpoilers = false)}>{t('Verla igualmente', 'Show it anyway')}</button>
+      </span>
+    </div>
+  </div>
+{:else}
 {#key game.pid}
   <Hero {...game} {...attributes || {}}>
     <Aside {path} {...route} />
@@ -100,8 +136,40 @@
   {@html articleSchema}
   {@html faqSchema}
 {/key}
+{/if}
 
 <style lang="postcss">
+  .lx-guia-spoilers {
+    display: grid;
+    place-items: center;
+    min-height: 70vh;
+    padding: 24px;
+  }
+  .lx-guia-spoilers > div {
+    max-width: 520px;
+    padding: 20px 22px;
+    border: 3px solid var(--lx-tinta, #283850);
+    border-radius: 10px;
+    background: var(--lx-panel, #fff);
+    text-align: center;
+  }
+  .lx-guia-spoilers b {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 1.3em;
+  }
+  .lx-guia-spoilers span {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .lx-guia-spoilers a,
+  .lx-guia-spoilers button {
+    padding: 6px 14px;
+    border: 2px solid var(--lx-tinta, #283850);
+    border-radius: 8px;
+  }
   :global(body),
   :global(html) {
     overflow-x: hidden;

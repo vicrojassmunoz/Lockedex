@@ -1,3 +1,16 @@
+## Novedades de la 1.30.0
+
+- **Modo sin spoilers de verdad:** con el ajuste «Spoilers» puesto, Lockedex ya no enseña en ningún sitio lo que no has visto. Los jefes vencidos (o que Lockedex da por pasados) se ven siempre:
+  - **Equipos de jefes y rivales:** ocultos en la tarjeta del jefe, la pantalla de combate (PLAN y DUELO), los consejos del riesgo, el Analista, la ventana compacta, «Equilibrar equipo» (dice «gana a 2 de su equipo» en vez de nombrarlos) y al apuntar una muerte contra un jefe (se escribe el Pokémon en vez de elegirlo de su equipo).
+  - **Randomlocke con tu ROM aleatoria:** los equipos que salen del registro del randomizer también se ocultan (antes se veían siempre), y al apuntar el equipo no se rellena solo con ellos.
+  - **Pokémon de cada ruta:** el buscador de la fila ya no sugiere los de la zona ni dice cómo sale cada uno, la escena «¡Un Pokémon salvaje!» pide que escribas el que ha salido (con un botón para ver los de esa zona) y la ventana compacta deja escribir cualquier especie. Buscar un Pokémon en la partida ya no te lleva a la ruta donde sale, y el enlace a la información de la zona desaparece.
+  - **Guía del juego de tu run:** antes de abrirla avisa de que lo enseña todo.
+  - **Randomizer:** los iniciales de la ROM nueva se quedan ocultos hasta que pulses «Ver».
+- **Revelar se recuerda:** si revelas un jefe (o una zona), se queda revelado en esa run y en todas las pantallas, también en la ventana compacta.
+- **«Ocultar también los jefes»** oculta además el nombre del jefe en la barra, los títulos de los tramos, los avisos de nivel máximo, el Analista y la escena de muerte («el jefe de Ciudad Férrica»).
+- **Randomlocke:** el DUELO y los consejos del riesgo ya funcionan con el equipo del jefe que apuntaste (salían siempre ocultos, aunque no tuvieras el modo sin spoilers).
+- El ajuste explica mejor lo que hace: «Mostrar todo», «Ocultar equipos y rutas» u «Ocultar también los jefes». El aviso de la tarjeta del jefe ya sale en español.
+
 ## Novedades de la 1.29.0
 
 - **Randomizer, muchas más opciones** (ideas sacadas del Universal Pokémon Randomizer ZX, hechas en el motor de Lockedex):

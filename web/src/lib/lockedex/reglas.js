@@ -2,6 +2,7 @@
 import { writable } from 'svelte/store'
 import { especies, clavePokemon, norm } from './datos.js'
 import { idioma, traducirNombre } from './idioma.js'
+import { nombreJefe } from './spoilers.js'
 import { claveSav } from './equipo.js'
 import { nivelMaximo, cargarLiga } from './partida.js'
 import { leerParejas, parejaDe } from './parejas.js'
@@ -97,7 +98,7 @@ export const origenCap = (c, valorJefe, esp = es()) => {
   if (!c) return ''
   if (c.modo === 'media') return esp ? 'Media de los niveles máximos de la Liga' : 'League level cap average'
   if (String(c.fuente?.value) === String(valorJefe)) return ''
-  const nombre = traducirNombre(c.fuente.boss || c.fuente.name)
+  const nombre = nombreJefe(c.fuente, { es: esp, traducir: traducirNombre })
   if (c.modo === 'campeon') return (esp ? 'Nivel máximo del Campeón: ' : "Champion's level cap: ") + nombre
   if (c.modo === 'cada') return (esp ? 'Nivel máximo de: ' : 'Level cap of: ') + nombre
   return (esp ? 'Nivel máximo del próximo gimnasio: ' : 'Level cap of the next gym: ') + traducirNombre(c.fuente.name)
@@ -235,15 +236,15 @@ export const comprobarReglas = async ({ partida, resumen, liga, pokedex }) => {
         avisos.push({
           nivel: 'error',
           texto: es()
-            ? `Nivel máximo ${cap} (${resumen.siguienteJefe.boss}): ${pasados.map((p) => `${p.mote} (Nv. ${p.nivel})`).join(', ')} lo ${pasados.length > 1 ? 'superan' : 'supera'}.`
-            : `Level cap ${cap} (${resumen.siguienteJefe.boss}): ${pasados.map((p) => `${p.mote} (Lv. ${p.nivel})`).join(', ')} over the cap.`
+            ? `Nivel máximo ${cap} (${nombreJefe(resumen.siguienteJefe, { traducir: traducirNombre })}): ${pasados.map((p) => `${p.mote} (Nv. ${p.nivel})`).join(', ')} lo ${pasados.length > 1 ? 'superan' : 'supera'}.`
+            : `Level cap ${cap} (${nombreJefe(resumen.siguienteJefe, { es: false })}): ${pasados.map((p) => `${p.mote} (Lv. ${p.nivel})`).join(', ')} over the cap.`
         })
     } else if (cap && !sav) {
       avisos.push({
         nivel: 'info',
         texto: es()
-          ? `Nivel máximo ${cap} para ${resumen.siguienteJefe.boss}. Importa tu .sav para que Lockedex vigile los niveles.`
-          : `Level cap ${cap} for ${resumen.siguienteJefe.boss}. Import your .sav so Lockedex can watch levels.`
+          ? `Nivel máximo ${cap} para ${nombreJefe(resumen.siguienteJefe, { traducir: traducirNombre })}. Importa tu .sav para que Lockedex vigile los niveles.`
+          : `Level cap ${cap} for ${nombreJefe(resumen.siguienteJefe, { es: false })}. Import your .sav so Lockedex can watch levels.`
       })
     }
   }

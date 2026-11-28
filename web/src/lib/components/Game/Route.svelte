@@ -41,6 +41,7 @@
     showCustom
   } from './_predicates'
   import { filterEntry } from './_filters'
+  import { spoilers, revelados, verZona, verJefe } from '$lib/lockedex/spoilers.js'
 
   export let route,
     game,
@@ -263,8 +264,16 @@
     if (/^k[1-8]$/.test(v)) return { hoja: HOJAS.kanto, n: +v.slice(1) }
     return null
   }
-  const tituloTramo = (tr) =>
-    tr.tipo === 'gimnasio'
+  // Modo sin spoilers: el buscador no mira lo que sale en cada zona ni el nombre de un jefe oculto
+  $: verBusqueda = {
+    zona: (nombre) => verZona($spoilers, $revelados, nombre),
+    jefe: (ruta) => verJefe($spoilers, $revelados, ruta.value, bossTeamIds.includes(ruta.value) || pasado(ruta))
+  }
+  $: jefeAVer = (j) => verJefe($spoilers, $revelados, j?.value, pasado(j))
+  $: tituloTramo = (tr) =>
+    tr.tipo === 'gimnasio' && !jefeAVer(tr.jefe)
+      ? t(`Hasta el gimnasio de ${traducirNombre(tr.jefe.name)}`, `Up to the ${tr.jefe.name} gym`)
+      : tr.tipo === 'gimnasio'
       ? t(`Hasta ${traducirNombre(tr.jefe.boss || tr.jefe.name)}`, `Up to ${tr.jefe.boss || tr.jefe.name}`)
       : tr.tipo === 'liga'
       ? t('Hasta la Liga', 'Up to the League')
@@ -275,7 +284,7 @@
 
 <ul bind:this={ulRef} class="flex flex-col gap-y-0 lg:gap-y-2 {className}">
   {#each routeList as p, id (locid(p, id))}
-    {@const hidden = !filterEntry(filters, search, game.data, progress - 1)(p) || plegado(id)}
+    {@const hidden = !filterEntry(filters, search, game.data, progress - 1, verBusqueda)(p) || plegado(id)}
 
     {#if tramos && !buscando && tramos[tramoDe[id]]?.desde === id}
       <li class="lx-tramo" class:lx-tramo-abierto={abiertos.has(tramoDe[id])} class:lx-tramo-actual={tramoDe[id] === actual} data-lx-original>
@@ -393,6 +402,7 @@
           game={key}
           id={p.value}
           defeated={bossTeamIds.includes(p.value)}
+          pasado={pasado(p)}
           location={p.name}
           type={p.group}
         />

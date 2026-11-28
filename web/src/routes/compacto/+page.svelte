@@ -9,7 +9,8 @@
   import { leerParejas, parejaDe } from '$lib/lockedex/parejas.js'
   import { estadoRun, registrarDerrota, vidasRestantes, contarCaidos } from '$lib/lockedex/derrotas.js'
   import { leerEquiposJefes, comoJefe } from '$lib/lockedex/jefes.js'
-  import { cargarCalc } from '$lib/lockedex/analista.js'
+  import { cargarCalc, cargarPokedex } from '$lib/lockedex/analista.js'
+  import { nivelSpoilers, leerRevelados, revelar, verEquipo, verJefe, verZona } from '$lib/lockedex/spoilers.js'
   import { idioma, iniciarTraduccion, traducirNombre } from '$lib/lockedex/idioma.js'
   import { COLOR_TIPO } from '$lib/lockedex/colores.js'
   import { nombreJuego } from '$lib/lockedex/juegos.js'
@@ -32,6 +33,8 @@
   let origenNivel = '' // de dónde sale el nivel máximo si no es del propio jefe (próximo gimnasio, Campeón…)
   let riesgo = null
   let spoilers = 0
+  let revelados = { jefes: {}, zonas: {} }
+  let pokedexRun = null // todas las especies, para apuntar sin ver las de la zona (modo sin spoilers)
 
   const sprite = (m) => (m.imgId ? `/assets/img/pokemon/base-${m.imgId}.png` : '/assets/img/pokemon/base-201-question.png')
 
@@ -39,7 +42,9 @@
     // Relee siempre lo último guardado por la ventana principal
     partida = partidaActiva()
     if (!partida?.info) return
-    spoilers = +((partida.ajustes || '')[8] || 0) || 0
+    spoilers = nivelSpoilers(partida.id)
+    revelados = leerRevelados(partida.id)
+    if (spoilers && !pokedexRun) cargarPokedex(partida.juego).then((p) => (pokedexRun = p))
     const rutas = await cargarRutas(partida.info.lid)
     resumen = resumirPartida(partida, rutas)
     const eq = await equipoCompleto(partida, resumen)
@@ -142,7 +147,11 @@
   $: pendientes = (resumen?.lugares || []).filter((l) => !l.encuentro?.pokemon && !l.encuentro?.status && !ocultas.includes(l.name))
   $: if (pendientes.length && !pendientes.some((z) => z.name === zonaSel)) zonaSel = pendientes[0].name
   $: zona = pendientes.find((z) => z.name === zonaSel)
-  $: opciones = (zona?.encounters || []).map((slug) => ({ slug, nombre: traducirNombre(capitalizar(slug)) }))
+  // Sin spoilers, la lista es la de todas las especies (no dice qué sale en la zona)
+  $: zonaOculta = !!zona && !verZona(spoilers, revelados, zona.name)
+  $: opciones = zonaOculta
+    ? Object.values(pokedexRun || {}).filter((p) => p?.alias && p.canEncounter !== false).map((p) => ({ slug: p.alias, nombre: traducirNombre(p.name) }))
+    : (zona?.encounters || []).map((slug) => ({ slug, nombre: traducirNombre(capitalizar(slug)) }))
   $: especie = opciones.find((o) => norm(o.nombre) === norm(especieTexto) || norm(o.slug) === norm(especieTexto))
 
   const avisar = (texto) => {
@@ -251,7 +260,12 @@
     if (await enviar({ tipo: 'caido', ubicacion: m.lugar })) avisar(`☠ ${m.nombre}`)
   }
   $: porcentaje = Math.round((resumen?.progreso || 0) * 100)
-  $: ocultoJefe = spoilers >= 2
+  $: ocultoJefe = !!jefe && !verJefe(spoilers, revelados, jefe.value, jefe.derrotado || jefe.pasado)
+  $: ocultoEquipo = !!jefe && !verEquipo(spoilers, revelados, jefe.value, jefe.derrotado || jefe.pasado)
+  const revelarJefe = () => {
+    revelar('jefes', jefe.value, partida.id)
+    revelados = leerRevelados(partida.id)
+  }
   $: srcJefe = typeof datosJefe?.img === 'string' ? datosJefe.img : datosJefe?.img?.src
   $: imgJefe = srcJefe?.startsWith('/leaders/') ? `/assets/img${srcJefe}.png` : srcJefe?.startsWith('http') ? srcJefe : null
 </script>
@@ -377,8 +391,8 @@
           <p class="lx-mini-aleatorio">{es ? 'Randomlocke: equipo aleatorio. Apúntalo en la app cuando lo veas para ver el riesgo.' : 'Randomlocke: random team. Log it in the app when you see it to get the risk.'}</p>
         {/if}
         {#if riesgo}
-          <div class="lx-mini-riesgo"><Riesgo nivel={riesgo.nivel} consejos={riesgo.consejos} modo={riesgo.modo} ocultarConsejos={spoilers >= 1} sinPopover /></div>
-          {#if riesgo.consejos?.length && spoilers < 1}
+          <div class="lx-mini-riesgo"><Riesgo nivel={riesgo.nivel} consejos={riesgo.consejos} modo={riesgo.modo} ocultarConsejos={ocultoEquipo} sinPopover /></div>
+          {#if riesgo.consejos?.length && !ocultoEquipo}
             <details class="lx-mini-consejos">
               <summary>{es ? 'Consejos' : 'Tips'} ({riesgo.consejos.length})</summary>
               {#each riesgo.consejos as c}
@@ -387,7 +401,12 @@
             </details>
           {/if}
         {/if}
-        {#if jefeBatalla && !ocultoJefe}
+        {#if jefeBatalla && ocultoEquipo}
+          <button class="lx-mini-batalla" on:click={revelarJefe} title={es ? 'Modo sin spoilers: el equipo de este jefe está oculto' : 'Spoiler-free mode: this boss team is hidden'}>
+            <Icon inline icon={Battle} class="lx-mini-batalla-icono" />
+            {ocultoJefe ? (es ? 'Revelar jefe' : 'Reveal boss') : es ? 'Revelar equipo' : 'Reveal team'}
+          </button>
+        {:else if jefeBatalla}
           <button class="lx-mini-batalla" class:lx-activo={batalla} on:click={() => (batalla = !batalla)} aria-expanded={batalla}>
             <Icon inline icon={Battle} class="lx-mini-batalla-icono" />
             {batalla ? (es ? 'Cerrar modo batalla' : 'Close battle mode') : es ? 'Modo batalla' : 'Battle mode'}

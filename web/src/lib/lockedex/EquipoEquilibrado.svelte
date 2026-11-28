@@ -8,6 +8,7 @@
   import { COLOR_TIPO, RIESGO } from './colores.js'
   import { recorte } from './recorte.js'
   import { t, idioma, traducirNombre } from './idioma.js'
+  import { equipoVisible, jefeVisible } from './spoilers.js'
 
   // aplicar(lugares): pone ese equipo en la run
   export let aplicar = () => {}
@@ -32,6 +33,9 @@
   let riesgoAhora = null
   let riesgoNuevo = null
   let calculando = false
+  // Modo sin spoilers: contra un jefe oculto se calcula igual, pero sin nombrar a sus Pokémon (ni a él)
+  $: equipoOculto = !!datos?.jefe && !equipoVisible(datos.jefe.valor, false, partida?.id)
+  $: jefeOculto = !!datos?.jefe && !jefeVisible(datos.jefe.valor, false, partida?.id)
 
   const sprite = (m) => (m.imgId ? `/assets/img/pokemon/base-${m.imgId}.png` : '/assets/img/pokemon/base-201-question.png')
   const nombreTipo = (x) => (es ? tt[x] || x : x.charAt(0).toUpperCase() + x.slice(1))
@@ -122,6 +126,7 @@
       case 'fuerte':
         return t('El más fuerte', 'Strongest')
       case 'gana':
+        if (equipoOculto) return t(`Gana a ${c.nombres.length} de su equipo`, `Beats ${c.nombres.length} of their team`)
         return t(`Gana a ${c.nombres.map((n) => traducirNombre(n.charAt(0).toUpperCase() + n.slice(1))).join(', ')}`, `Beats ${c.nombres.join(', ')}`)
       case 'sinAtaques':
         return t('Sin ataques todavía', 'No attacks yet')
@@ -154,7 +159,7 @@
     <div class="lx-eq-modos" role="tablist">
       <button role="tab" class:lx-sel={modo === 'general'} on:click={() => cambiarModo('general')}>{t('General', 'General')}</button>
       <button role="tab" class:lx-sel={modo === 'jefe'} disabled={!datos.jefe} on:click={() => cambiarModo('jefe')}>
-        {datos.jefe ? t(`Contra ${datos.jefe.name}`, `Vs ${datos.jefe.name}`) : t('Sin próximo jefe', 'No next boss')}
+        {datos.jefe ? (jefeOculto ? t('Contra el próximo jefe', 'Vs the next boss') : t(`Contra ${datos.jefe.name}`, `Vs ${datos.jefe.name}`)) : t('Sin próximo jefe', 'No next boss')}
       </button>
     </div>
     <p class="lx-eq-notas">

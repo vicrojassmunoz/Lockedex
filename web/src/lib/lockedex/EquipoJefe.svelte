@@ -3,7 +3,8 @@
   import { onMount, getContext } from 'svelte'
   import { cargarCalc, buscarEspecie, cargarPokedex, urlSprite } from './analista.js'
   import { infoJuego, movimientos as cargarMovs, norm } from './datos.js'
-  import { guardarEquipoJefe, leerEquiposJefes } from './jefes.js'
+  import { guardarEquipoJefe, leerEquiposJefes, apuntadoAMano } from './jefes.js'
+  import { equipoVisible } from './spoilers.js'
   import { idioma } from './idioma.js'
 
   export let partidaId
@@ -26,7 +27,8 @@
   onMount(async () => {
     const info = infoJuego(juego)
     ;[datosCalc, pokedex, movs] = await Promise.all([cargarCalc(info?.gen || 9), cargarPokedex(juego), cargarMovs()])
-    const previo = leerEquiposJefes(partidaId)[jefeId]
+    // el del registro del randomizer no se precarga si está oculto (modo sin spoilers)
+    const previo = apuntadoAMano(partidaId, jefeId) || equipoVisible(jefeId, false, partidaId) ? leerEquiposJefes(partidaId)[jefeId] : null
     filas = previo?.length
       ? previo.map((p) => ({ especie: p.especie, nivel: p.nivel, movimientos: [...(p.movimientos || []), '', '', '', ''].slice(0, 4) }))
       : [vacia()]

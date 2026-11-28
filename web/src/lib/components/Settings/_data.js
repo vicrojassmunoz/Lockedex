@@ -15,7 +15,7 @@ export const settingsData = [
   { index: 6, name: 'Missed Dupes', help: 'Missing an encounter will mark that Pokémon as a duplicate' },
   { index: 3, name: 'Level Caps', help: 'Display max level caps on Boss Battles', options: [ 'Off', 'Gyms', 'Gym & Rival', 'Everything' ]},
   { index: 4, id: 'team-caps', name: 'Team Size Caps', help: 'Display team size restriction information for Gym Leader battles' },
-  { index: 8, id: 'spoilers', name: 'Spoilers', help: 'Hide boss teams (or the whole boss) until you click Reveal. Defeated bosses are always shown', options: [ 'Show all', 'Hide teams', 'Hide bosses' ]},
+  { index: 8, id: 'spoilers', name: 'Spoilers', help: 'Spoiler-free: hides boss and rival teams and the Pokémon of each route (and anything that names them) until you click Reveal. Hide bosses also hides who each boss is. Defeated bosses are always shown', options: [ 'Show all', 'Hide teams and routes', 'Hide bosses too' ]},
   { index: 999,
     name: 'Greenscreen',
     help: 'Greenscreen to make editing screenshots easier. <span class="max-md:hidden"><kbd>Alt+Click</kbd> theme to quickly toggle this.</span>',

@@ -10,6 +10,7 @@
   import { partidaActiva, cargarRutas, resumirPartida, alCambiarDatos, cargarLiga, nivelMaximo } from './partida.js'
   import { theme } from '$lib/store'
   import { leerReglas, ajustarNivel, capTramo, posicionJefe, origenCap } from './reglas.js'
+  import { nombreJefe as nombreJefeOculto } from './spoilers.js'
   import Icon from '@iconify/svelte/dist/OfflineIcon.svelte'
   import { DarkMode, LightMode } from '$icons'
 
@@ -67,7 +68,7 @@
     const lista = r.jefes || []
     const reglas = leerReglas(p.id)
     const c = capTramo(lista, posicionJefe(lista, jefe.value), liga, reglas)
-    return { nombre: traducirNombre(jefe.boss || jefe.name), nivel: c?.nivel ?? ajustarNivel(nivelMaximo(liga?.[jefe.value]), reglas), origen: origenCap(c, jefe.value, es) }
+    return { nombre: nombreJefeOculto(jefe, { es, traducir: traducirNombre }), nivel: c?.nivel ?? ajustarNivel(nivelMaximo(liga?.[jefe.value]), reglas), origen: origenCap(c, jefe.value, es) }
   }
 
   // Navegación interna con plan B: si en 2,5 s no ha cambiado de página,
