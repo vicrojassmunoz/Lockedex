@@ -16,7 +16,10 @@ export const HABILIDADES = [
   'plus', 'minus', 'forecast', 'sticky-hold', 'shed-skin', 'guts', 'marvel-scale', 'liquid-ooze', 'overgrow', 'blaze', 'torrent',
   'swarm', 'rock-head', 'drought', 'arena-trap', 'vital-spirit', 'white-smoke', 'pure-power', 'shell-armor', 'cacophony', 'air-lock'
 ]
-export const SUPERGUARDA = 25 // Wonder Guard
+export const SUPERGUARDA = 25
+// Habilidades que en un combate normal (individual) no hacen nada o perjudican: Hedor, Iluminación, Fuga,
+// Recogida, Más, Menos, Ausente, Predicción, Pararrayos (en la 3.ª gen solo atrae en dobles) y Cacofonía
+export const HABILIDADES_MALAS = [1, 35, 50, 53, 57, 58, 54, 59, 31, 76] // Wonder Guard
 
 // Juegos por el código de la cabecera (0xAC, 4 letras; la última es el idioma)
 export const JUEGOS = {
@@ -98,6 +101,8 @@ export const PESOS_SUELO = { balls: 14, curacion: 20, estados: 8, combate: 6, vi
 export const PESOS_TIENDA = { balls: 22, curacion: 28, estados: 14, combate: 12, vitaminas: 6, piedras: 5, equipables: 6, mt: 7 }
 // Lo básico que no se quita de una tienda que ya lo vendía (Poké, Super y Ultra Balls y Poción)
 export const BASICOS_TIENDA = [4, 3, 2, 13]
+// Objetos que un personaje pide luego (la Sal y la Concha Cardumen, para la Campana Concha): no se mueven
+export const OBJETOS_DE_MISION = [46, 47]
 
 // Objetos para los entrenadores
 export const OBJETO_DE_TIPO = {

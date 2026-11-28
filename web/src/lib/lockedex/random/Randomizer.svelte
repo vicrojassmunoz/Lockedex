@@ -9,7 +9,9 @@
   let verIniciales = !nivelSpoilers()
   import { semillaNueva } from './azar.js'
   import { leerRandom, guardarRandom, borrarRandom, emparejarJefes } from './registro.js'
-  import { leerPartida, cargarLiga } from '../partida.js'
+  import { leerPartida, cargarLiga, cargarRutas } from '../partida.js'
+  import { leerSavGuardado } from '../equipo.js'
+  import Games from '$lib/data/games.json'
   import { leerReglas, guardarReglas } from '../reglas.js'
   import { cargar } from '../datos.js'
   import { t, idioma, traducirNombre } from '../idioma.js'
@@ -77,6 +79,9 @@
     ['compatMT', 'Quién aprende cada MT', 'TM compatibility', (a) => (a.compatMT !== null ? '✓' : null)],
     ['tutores', 'Tutores', 'Move tutors', (a) => (a.tutores ? `${a.tutores.n}` : a.juego?.familia === 'rs' ? 'na' : null)],
     ['objetosSuelo', 'Objetos del suelo', 'Field items', (a) => (a.objetosSuelo ? `${a.objetosSuelo.length}` : null)],
+    ['objetosOcultos', 'Objetos ocultos', 'Hidden items', (a) => (a.objetosOcultos ? `${a.objetosOcultos.length}` : null)],
+    ['regalos', 'Regalos de personajes', 'NPC gifts', (a) => (a.regalos ? `${a.regalos.length}` : null)],
+    ['objetoPC', 'Poción del PC', 'PC Potion', (a) => (a.objetoPC ? '✓' : null)],
     ['tiendas', 'Tiendas', 'Shops', (a) => (a.tiendas ? `${a.tiendas.length}` : null)],
     ['libre', 'Espacio libre', 'Free space', (a) => (a.libre ? `${Math.round((a.libre.fin - a.libre.inicio) / 1024)} KB` : null)]
   ]
@@ -102,18 +107,7 @@
       const datos = await datosMotor()
       const { rom: nueva, registro } = aleatorizar(rom.datos, analisis, ajustes, datos)
       // Qué entrenador de la ROM es cada jefe de Lockedex, para cada inicial (el rival cambia con él)
-      if (analisis.entrenadores && coincide) {
-        const alias = (i) => datos.especies[i]?.p
-        const originales = leerEntrenadores(rom.datos, analisis.entrenadores.tabla, analisis.entrenadores.n).map((e) => ({
-          equipo: (e.miembros || []).map((m) => ({ especie: alias(m.esp), nivel: m.nivel }))
-        }))
-        const nombresRom = (registro.entrenadores || []).map((e) => e?.nombre || '')
-        registro.jefes = {}
-        for (const ini of ['grass', 'fire', 'water']) {
-          const liga = await cargarLiga(juegoRun, ini).catch(() => ({}))
-          registro.jefes[ini] = emparejarJefes(liga, originales, nombresRom)
-        }
-      }
+      if (analisis.entrenadores && coincide) registro.jefes = await mapaJefes(rom.datos, analisis, datos, registro)
       // En el registro de texto, cada mapa con el nombre de su zona
       const zonas = await fetch('/lx/zonas-sav.json').then((r) => r.json()).catch(() => ({}))
       const mapas = zonas[{ ruby: 'rz', saph: 'rz', em: 'esmeralda', fr: 'rfvh', lg: 'rfvh' }[analisis.juego.clave]] || {}
@@ -131,7 +125,8 @@
           randomlocke: true,
           entrenadoresAleatorios: ajustes.entrenadores.modo !== 'mantener' || ajustes.iniciales.modo !== 'mantener',
           datosAleatorios: cambiaDatos,
-          nivelesJefes: ''
+          // el nivel máximo, la barra de EXP y el riesgo usan el nivel subido
+          nivelesJefes: +ajustes.entrenadores.subirNivel ? String(ajustes.entrenadores.subirNivel) : ''
         })
       }
       resultado = { ...w, registro, guardadoEnRun: coincide }
@@ -141,6 +136,50 @@
       console.error('[randomizer]', e)
       error = String(e?.message || e)
       estado = 'listo'
+    }
+  }
+
+  // Qué entrenador de la ROM es cada jefe, para cada inicial (el rival cambia con él). Con la ROM original:
+  // los equipos antes de aleatorizar son los que se comparan con los de Lockedex
+  const mapaJefes = async (datosRom, an, datos, registro) => {
+    const alias = (i) => datos.especies[i]?.p
+    const originales = leerEntrenadores(datosRom, an.entrenadores.tabla, an.entrenadores.n).map((e) => ({
+      equipo: (e.miembros || []).map((m) => ({ especie: alias(m.esp), nivel: m.nivel })),
+      clase: e.clase,
+      mujer: e.o !== undefined ? (datosRom[e.o + 2] & 0x80) !== 0 : undefined
+    }))
+    const rutas = await cargarRutas(Games[juegoRun]?.lid).catch(() => [])
+    const grupos = Object.fromEntries((Array.isArray(rutas) ? rutas : []).filter((r) => r.type === 'gym').map((r) => [String(r.value), r.group]))
+    const opciones = {
+      nombresRom: (registro.entrenadores || []).map((e) => e?.nombre || ''),
+      familia: an.juego.familia,
+      grupos,
+      generoJugador: leerSavGuardado(id)?.entrenador?.genero || null
+    }
+    const out = {}
+    for (const ini of ['grass', 'fire', 'water']) out[ini] = emparejarJefes(await cargarLiga(juegoRun, ini).catch(() => ({})), originales, opciones)
+    return out
+  }
+  // Para una ROM ya hecha: volver a emparejar los jefes con la ROM original (si el equipo de algún jefe no era
+  // el que te tocó)
+  let reemparejando = ''
+  const reemparejar = async () => {
+    reemparejando = t('Elige tu ROM original (la de antes de aleatorizar)…', 'Pick your original ROM (before randomizing)…')
+    try {
+      const r = await lx.elegirRom()
+      if (!r || r.error) return (reemparejando = '')
+      const datosRom = r.datos instanceof Uint8Array ? r.datos : new Uint8Array(r.datos)
+      const an = analizarRom(datosRom)
+      const noEs = t('Esa ROM no es la original de esta run (tiene que ser la de antes de aleatorizar).', 'That ROM is not the original one for this run (it must be the one before randomizing).')
+      if (!an.entrenadores || !an.base || an.juego?.clave !== previo.juego?.clave) return (reemparejando = noEs)
+      const datos = await datosMotor()
+      const jefes = await mapaJefes(datosRom, an, datos, previo)
+      if (Object.keys(jefes.grass || {}).length < Object.keys(previo.jefes?.grass || {}).length / 2) return (reemparejando = noEs)
+      previo = { ...previo, jefes }
+      guardarRandom(id, previo)
+      reemparejando = t(`Hecho: ${Object.keys(jefes.grass || {}).length} jefes emparejados.`, `Done: ${Object.keys(jefes.grass || {}).length} bosses matched.`)
+    } catch (e) {
+      reemparejando = String(e?.message || e)
     }
   }
 
@@ -165,8 +204,10 @@
         <span>{previo.rom?.nombre || '—'} · {t('semilla', 'seed')} {previo.semilla} · {new Date(previo.fecha).toLocaleDateString(es ? 'es-ES' : 'en-GB')}</span>
         <span class="lx-rnd-fila">
           {#if previo.rom?.ruta && lx?.mostrarArchivo}<button on:click={() => lx.mostrarArchivo(previo.rom.ruta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
+          <button on:click={reemparejar} title={t('Si el equipo de algún jefe no era el que te tocó, vuelve a mirarlo con tu ROM original', 'If a boss team was not the one you faced, check again with your original ROM')}>{t('Volver a emparejar los jefes', 'Match bosses again')}</button>
           <button on:click={quitar}>{t('Quitar de la run', 'Remove from run')}</button>
         </span>
+        {#if reemparejando}<small>{reemparejando}</small>{/if}
       </div>
     {/if}
 
@@ -334,6 +375,7 @@
                 </select>
               </label>
               <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} /> {t('Sin Superguarda', 'No Wonder Guard')}</label>
+              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} /> {t('Sin habilidades que no hacen nada en combate (Hedor, Más, Menos, Fuga, Ausente…)', 'No abilities that do nothing in battle (Stench, Plus, Minus, Run Away, Truant…)')}</label>
               <label>{t('Movimientos por nivel', 'Level-up moves')}
                 <select bind:value={ajustes.movimientos.modo}>
                   <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
@@ -386,15 +428,18 @@
               <small>{t('Una evolución siempre puede aprender lo que aprendía su preevolución.', 'An evolution can always learn what its pre-evolution could.')}{!analisis.tutores && analisis.juego?.familia === 'rs' ? t(' Rubí y Zafiro no tienen tutores.', ' Ruby and Sapphire have no tutors.') : ''}</small>
             </fieldset>
 
-            <fieldset disabled={!analisis.objetosSuelo && !analisis.tiendas}>
+            <fieldset disabled={!analisis.objetosSuelo && !analisis.objetosOcultos && !analisis.regalos && !analisis.tiendas}>
               <legend>{t('Objetos y tiendas', 'Items and shops')}</legend>
               <label>{t('Objetos del suelo', 'Field items')}
-                <select bind:value={ajustes.objetosSuelo.modo} disabled={!analisis.objetosSuelo}>
+                <select bind:value={ajustes.objetosSuelo.modo} disabled={!analisis.objetosSuelo && !analisis.objetosOcultos && !analisis.regalos}>
                   <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
                   <option value="mezclar">{t('Mezclar los que hay', 'Shuffle them')}</option>
                   <option value="azar">{t('Al azar (una MT sigue siendo una MT)', 'Random (a TM stays a TM)')}</option>
                 </select>
               </label>
+              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.objetosSuelo.ocultos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetosOcultos} /> {t('También los ocultos (los del Buscaobjetos)', 'Hidden items too (Itemfinder)')}</label>
+              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.objetosSuelo.regalos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.regalos} /> {t('Y los que regalan los personajes (la Poción del tour, las MT de los líderes…)', 'And NPC gifts (the tour Potion, leaders’ TMs…)')}</label>
+              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.objetosSuelo.pc} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetoPC} /> {t('Y la Poción del PC', 'And the PC Potion')}</label>
               <label>{t('Tiendas', 'Shops')}
                 <select bind:value={ajustes.tiendas.modo} disabled={!analisis.tiendas}>
                   <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
@@ -402,7 +447,7 @@
                 </select>
               </label>
               <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.tiendas.basicos} disabled={ajustes.tiendas.modo === 'mantener'} /> {t('Que sigan vendiendo Poké Balls y Pociones', 'Keep selling Poké Balls and Potions')}</label>
-              <small>{t('Los objetos clave y las MO no se tocan nunca. Son las Poké Balls que se ven en el suelo; los objetos ocultos no cambian.', 'Key items and HMs are never touched. These are the visible item balls; hidden items stay.')}</small>
+              <small>{t('Los objetos clave y las MO no se tocan nunca. Lo que dicen los personajes al darte algo sigue nombrando el objeto de antes.', 'Key items and HMs are never touched. What NPCs say when giving you something still names the old item.')}</small>
             </fieldset>
           </div>
         </div>

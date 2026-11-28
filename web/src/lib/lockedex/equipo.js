@@ -8,10 +8,27 @@ export const claveRutaSav = (idPartida) => `lockedex.savruta.${idPartida}`
 
 export const leerSavGuardado = (idPartida) => {
   try {
-    return JSON.parse(localStorage.getItem(claveSav(idPartida)) || 'null')
+    return conHabilidadesRandom(idPartida, JSON.parse(localStorage.getItem(claveSav(idPartida)) || 'null'))
   } catch {
     return null
   }
+}
+
+// En una ROM aleatoria de Lockedex con las habilidades cambiadas, la habilidad de cada Pokémon es la de su
+// especie en esa ROM (la primera o la segunda, según su .sav), no la del juego original
+const conHabilidadesRandom = (idPartida, sav) => {
+  if (!sav) return sav
+  let esp = null
+  try {
+    esp = JSON.parse(localStorage.getItem(`lockedex.random.${idPartida}`) || 'null')?.especies
+  } catch {}
+  if (!esp) return sav
+  const ajustar = (p) => {
+    const h = esp[p?.especie]?.habilidades
+    if (!p || !h?.length || p.habilidadSlot === undefined) return p
+    return { ...p, habilidad: h[p.habilidadSlot] || h[0] }
+  }
+  return { ...sav, equipo: (sav.equipo || []).map(ajustar), cajas: Array.isArray(sav.cajas) ? sav.cajas.map((c) => (Array.isArray(c) ? c.map(ajustar) : ajustar(c))) : sav.cajas }
 }
 
 // Empareja un Pokémon de la run con uno de la partida del emulador

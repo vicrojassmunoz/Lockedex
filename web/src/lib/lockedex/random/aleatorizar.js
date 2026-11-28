@@ -12,12 +12,12 @@
 //                   objetos: 'mantener' | 'jefes' | 'importantes' | 'todos', objetosClase: 'bayas' | 'sensatos',
 //                   extraJefes, extraResto (Pokémon de más), nombres (mezclar los nombres) },
 //   tipos:        { modo: 'mantener' | 'linea' | 'azar' },
-//   habilidades:  { modo: 'mantener' | 'linea' | 'azar', sinSuperguarda },
+//   habilidades:  { modo: 'mantener' | 'linea' | 'azar', sinSuperguarda, sinMalas },
 //   movimientos:  { modo: 'mantener' | 'azar', mismoTipo (%) },
 //   mt:           { modo: 'mantener' | 'azar', danino (%), campo (mantener Excavar y Daño Secreto) },
 //   tutores:      { modo: 'mantener' | 'azar' },
 //   compat:       { modo: 'mantener' | 'tipo' | 'azar' | 'total', mo: 'original' | 'igual' | 'todos' },
-//   objetosSuelo: { modo: 'mantener' | 'mezclar' | 'azar' },
+//   objetosSuelo: { modo: 'mantener' | 'mezclar' | 'azar', ocultos, regalos (de personajes), pc (la Poción del PC) },
 //   tiendas:      { modo: 'mantener' | 'azar', basicos }
 // }
 // datos = { especies (gen3.json: índice interno → { p: alias }), legendarios: Set de alias,
@@ -28,6 +28,7 @@ import {
   TIPOS_VALIDOS,
   HABILIDADES,
   SUPERGUARDA,
+  HABILIDADES_MALAS,
   NUM_ESPECIES,
   INICIALES,
   CLASES,
@@ -48,6 +49,7 @@ import {
   PESOS_SUELO,
   PESOS_TIENDA,
   BASICOS_TIENDA,
+  OBJETOS_DE_MISION,
   OBJETO_DE_TIPO,
   OBJETOS_BAYAS,
   OBJETOS_COMBATE,
@@ -99,12 +101,12 @@ export const AJUSTES_POR_DEFECTO = {
     nombres: false
   },
   tipos: { modo: 'mantener' },
-  habilidades: { modo: 'mantener', sinSuperguarda: true },
+  habilidades: { modo: 'mantener', sinSuperguarda: true, sinMalas: true },
   movimientos: { modo: 'mantener', mismoTipo: 40 },
   mt: { modo: 'mantener', danino: 60, campo: true },
   tutores: { modo: 'mantener' },
   compat: { modo: 'mantener', mo: 'original' },
-  objetosSuelo: { modo: 'mantener' },
+  objetosSuelo: { modo: 'mantener', ocultos: true, regalos: true, pc: true },
   tiendas: { modo: 'mantener', basicos: true }
 }
 
@@ -212,7 +214,9 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
 
   // --- 2. Habilidades ---
   if (ajustes.habilidades.modo !== 'mantener') {
-    const permitidas = HABILIDADES.map((h, i) => (h ? i : 0)).filter((i) => i && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA))
+    const permitidas = HABILIDADES.map((h, i) => (h ? i : 0)).filter(
+      (i) => i && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA) && !(ajustes.habilidades.sinMalas && HABILIDADES_MALAS.includes(i))
+    )
     const elegir = (n) => {
       const a = azar.elegir(permitidas)
       if (n < 2) return [a, 0]
@@ -533,6 +537,9 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       const libres = lista.filter((o) => !usados.has(o))
       return azar.elegir(libres.length ? libres : lista)
     }
+    // Gemelos: el rival chico y la rival chica (Bruno y Aura) tienen el mismo equipo en cada combate y
+    // solo te toca uno según tu personaje; los dos reciben el mismo equipo aleatorio
+    const gemelos = new Map()
     for (const e of ent) {
       if (!e.miembros?.length) {
         registroEntrenadores.push(null)
@@ -541,7 +548,20 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       const tema = temaDe(e)
       const enEquipo = new Set()
       const usadosObj = new Set()
+      const firma = claseImportante.has(e.clase) ? `${e.clase}|${e.miembros.length}|${(originales[e.i].miembros || []).map((m) => `${m.esp}:${m.nivel}`).join(',')}` : null
+      const gemelo = firma ? gemelos.get(firma) : null
+      if (gemelo) {
+        e.miembros.forEach((m, k) => {
+          const g = gemelo[k]
+          b[m.o + 2] = g.nivel
+          pon16(b, m.o + 4, g.esp)
+          if (e.flags & 2) pon16(b, m.o + 6, g.objeto || 0)
+          if (m.oMovs !== null) (g.movs || movimientosA(g.esp, g.nivel)).forEach((id, j) => pon16(b, m.oMovs + j * 2, id || 0))
+          Object.assign(m, { esp: g.esp, nivel: g.nivel, objeto: e.flags & 2 ? g.objeto || 0 : m.objeto, movs: m.oMovs !== null ? g.movs || movimientosA(g.esp, g.nivel) : m.movs })
+        })
+      }
       e.miembros.forEach((m, k) => {
+        if (gemelo) return
         const nuevo = k >= tamOriginal[e.i]
         let n = m.esp
         const kIni = rivalInicial && !nuevo && esImportante(e) ? raicesIni.indexOf(raiz(m.esp)) : -1
@@ -590,6 +610,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
           m.movs.forEach((id, j) => pon16(b, m.oMovs + j * 2, id))
         }
       })
+      if (firma && !gemelo) gemelos.set(firma, e.miembros.map((m) => ({ esp: m.esp, nivel: m.nivel, objeto: m.objeto, movs: m.movs ? [...m.movs] : null })))
       registroEntrenadores.push({
         i: e.i,
         nombre: texto(e.nombre, datos.caracteres),
@@ -719,9 +740,17 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     return azar.elegir(GRUPOS_OBJETOS[grupos[0][0]])
   }
   const registroSuelo = []
-  if (analisis.objetosSuelo && ajustes.objetosSuelo.modo !== 'mantener') {
-    // los objetos clave y las MO no se mueven (hacen falta para avanzar)
-    const elegibles = analisis.objetosSuelo.filter((x) => !esObjetoClave(x.objeto) && !esMO(x.objeto))
+  const cfgSuelo = ajustes.objetosSuelo
+  if (cfgSuelo.modo !== 'mantener') {
+    // Las Poké Balls del suelo y, si se quiere, los ocultos, los regalos de los personajes y la Poción del PC.
+    // Los objetos clave, las MO y la Sal y Concha Cardumen (las piden para la Campana Concha) no se mueven
+    const fuentes = [
+      ...(analisis.objetosSuelo || []).map((x) => ({ ...x, tipo: 'suelo' })),
+      ...(cfgSuelo.ocultos ? analisis.objetosOcultos || [] : []).map((x) => ({ ...x, tipo: 'oculto' })),
+      ...(cfgSuelo.regalos ? analisis.regalos || [] : []).map((x) => ({ ...x, tipo: 'regalo' })),
+      ...(cfgSuelo.pc && analisis.objetoPC ? [{ ...analisis.objetoPC, tipo: 'pc' }] : [])
+    ]
+    const elegibles = fuentes.filter((x) => !esObjetoClave(x.objeto) && !esMO(x.objeto) && !OBJETOS_DE_MISION.includes(x.objeto))
     let nuevos
     if (ajustes.objetosSuelo.modo === 'mezclar') nuevos = azar.barajar(elegibles.map((x) => x.objeto))
     else {
@@ -732,7 +761,8 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     }
     elegibles.forEach((x, k) => {
       pon16(b, x.o, nuevos[k])
-      registroSuelo.push([x.objeto, nuevos[k]])
+      if (x.check !== undefined) pon16(b, x.check, nuevos[k])
+      registroSuelo.push([x.objeto, nuevos[k], x.tipo])
     })
   }
 
@@ -756,7 +786,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   if (analisis.objetos) {
     const usados = new Set([
       ...registroEntrenadores.flatMap((e) => (e ? e.equipo.map((m) => m.objeto).filter(Boolean) : [])),
-      ...registroSuelo.flat(),
+      ...registroSuelo.flatMap(([a, c]) => [a, c]),
       ...registroTiendas.flatMap((t) => [...t.antes, ...t.ahora])
     ])
     for (const i of usados) if (i < analisis.objetos.n) nombresObjetos[i] = texto(b.slice(analisis.objetos.tabla + i * TAM_OBJETO, analisis.objetos.tabla + i * TAM_OBJETO + 14), datos.caracteres)
@@ -867,7 +897,8 @@ export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nom
   }
   if (r.objetosSuelo?.length) {
     L.push('== OBJETOS DEL SUELO ==')
-    r.objetosSuelo.forEach(([antes, ahora]) => L.push(`${obj(antes)} → ${obj(ahora)}`))
+    const DONDE = { oculto: ' (oculto)', regalo: ' (regalo)', pc: ' (PC)' }
+    r.objetosSuelo.forEach(([antes, ahora, tipo]) => L.push(`${obj(antes)} → ${obj(ahora)}${DONDE[tipo] || ''}`))
     L.push('')
   }
   if (r.tiendas?.length) {
