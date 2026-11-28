@@ -217,7 +217,7 @@
     {/each}
     <span class="lx-pc-barra-extra">
       {#each reglasActivas as r}<span class="lx-pc-regla">{r}</span>{/each}
-      {#if riesgo && !vencido}<span class="lx-pc-riesgo"><Riesgo nivel={riesgo.nivel} consejos={riesgo.consejos} modo={riesgo.modo} ocultarConsejos={ocultarEquipo} sinPopover /></span>{/if}
+      {#if riesgo && !vencido}<span class="lx-pc-riesgo"><Riesgo nivel={riesgo.nivel} consejos={riesgo.consejos} modo={riesgo.modo} ocultarConsejos={ocultarEquipo || ocultarPokemon} sinPopover /></span>{/if}
     </span>
   </nav>
 
@@ -225,7 +225,7 @@
     {#if vistas.has('plan')}
       <div class:hidden={pestana !== 'plan'}>
         {#if jefe}
-          <Asistente incrustado bind:riesgo bind:reglasActivas {jefe} {cap} ocultarEquipo={ocultarEquipo} {valor} {juego} {inicial} />
+          <Asistente incrustado bind:riesgo bind:reglasActivas {jefe} {cap} ocultarEquipo={ocultarEquipo || ocultarPokemon} {valor} {juego} {inicial} />
         {:else}
           <p class="lx-pc-aviso">{t('Con tipos aleatorizados no se puede calcular el plan.', 'The plan cannot be calculated with randomized types.')}</p>
         {/if}

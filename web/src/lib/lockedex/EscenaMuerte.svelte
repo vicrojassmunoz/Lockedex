@@ -13,6 +13,7 @@
   import { norm } from './datos.js'
   import { marco } from './gba.js'
   import { t, traducirNombre, idioma } from './idioma.js'
+  import { equipoVisible, nombreJefe as nombreJefeVisible } from './spoilers.js'
 
   export let submit = (_) => _
   export let pokemon = {}
@@ -91,7 +92,12 @@
 
   $: jefe = jefes.find((j) => String(j.value) === String(jefeValor)) || null
   $: equipoJefe = (jefe && liga?.[jefe.value]?.pokemon) || []
-  $: rivalJefe = equipoJefe.find((m) => m.name === rivalAlias) || null
+  // Modo sin spoilers: el equipo de un jefe que no has vencido no se enseña; se escribe el Pokémon que fue
+  $: equipoJefeOculto = tipo === 'boss' && !!jefe && !equipoVisible(jefe.value, jefe.pasado)
+  $: rivalTextoPk = deLaPokedex(rivalTexto, pokedex)
+  $: rivalJefe = equipoJefeOculto
+    ? (rivalTextoPk && equipoJefe.find((m) => norm(m.name) === norm(rivalTextoPk.alias || rivalTextoPk.name))) || null
+    : equipoJefe.find((m) => m.name === rivalAlias) || null
   $: movimientos = rivalJefe?.moves || []
 
   const deLaPokedex = (texto, _pk) => {
@@ -102,7 +108,7 @@
   $: nombres = pokedex ? [...new Set(Object.values(pokedex.aliasMap || {}).map((p) => traducirNombre(p.name)))].sort() : []
 
   // El objeto que se guarda, con los mismos campos que el formulario heredado
-  $: rivalPk = tipo === 'boss' ? (rivalJefe ? deLaPokedex(rivalJefe.name, pokedex) || { name: rivalJefe.name, types: rivalJefe.types, alias: rivalJefe.name } : null) : deLaPokedex(rivalTexto, pokedex)
+  $: rivalPk = tipo === 'boss' && !equipoJefeOculto ? (rivalJefe ? deLaPokedex(rivalJefe.name, pokedex) || { name: rivalJefe.name, types: rivalJefe.types, alias: rivalJefe.name } : null) : rivalTextoPk
   $: datos = {
     type: tipo || 'encounter',
     ...(tipo === 'boss' && jefe
@@ -139,7 +145,7 @@
   }
 
   const sprite = createImgUrl(pokemon, { ext: 'png' })
-  const nombreJefe = (j) => traducirNombre(j.boss || j.name)
+  const nombreJefe = (j) => nombreJefeVisible(j, { es: idioma() === 'es', traducir: traducirNombre })
   const LUGAR_ES = (n) => traducirNombre(n || '')
 </script>
 
@@ -183,7 +189,13 @@
             {/each}
           </select>
         </label>
-        {#if equipoJefe.length}
+        {#if equipoJefeOculto}
+          <label class="lx-m-campo">
+            <span>{t('Pokémon', 'Pokémon')}</span>
+            <input bind:value={rivalTexto} list="lx-m-nombres" placeholder={t('¿Cuál fue? (opcional)', 'Which one? (optional)')} />
+          </label>
+        {/if}
+        {#if equipoJefe.length && !equipoJefeOculto}
           <span class="lx-m-etq">{t('¿Con qué Pokémon?', 'Which Pokémon?')}</span>
           <div class="lx-m-rivales">
             {#each equipoJefe as m}
@@ -218,8 +230,8 @@
           <span>{t('Dónde', 'Where')}</span>
           <input value={LUGAR_ES(lugar)} on:input={(e) => (lugar = e.currentTarget.value)} placeholder={t('Ruta 3…', 'Route 3…')} />
         </label>
-        <datalist id="lx-m-nombres">{#each nombres as n}<option value={n} />{/each}</datalist>
       {/if}
+      <datalist id="lx-m-nombres">{#each nombres as n}<option value={n} />{/each}</datalist>
 
       <span class="lx-m-etq">{t('Epitafio', 'Epitaph')} <button class="lx-m-dado" on:click={otro} title={t('Otro al azar', 'Another one')}>🎲</button></span>
       <textarea rows="3" value={epitafio} on:input={(e) => ((propio = true), (epitafio = e.currentTarget.value))} />

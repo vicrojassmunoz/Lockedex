@@ -23,7 +23,11 @@
   import { cargarEncuentros, resumenEspecie } from '$lib/lockedex/encuentros.js'
   import { randomActivo, encuentrosRandom } from '$lib/lockedex/random/registro.js'
   import { norm as normLx } from '$lib/lockedex/datos.js'
+  // Modo sin spoilers: no se enseña qué sale en la zona hasta que apuntas el encuentro o la revelas
+  import { spoilers, revelados, revelar, verZona } from '$lib/lockedex/spoilers.js'
   let encuentrosZona = null
+  $: zonaOculta = !verZona($spoilers, $revelados, location)
+  $: metodosZona = zonaOculta ? null : encuentrosZona
   const esLx = idioma() === 'es'
   const comoSaleDe = (option, mapa) => (mapa && option ? resumenEspecie(mapa[normLx(option.alias || option.name || '')], location, esLx) : null)
   const nombreExtra = (sufijo) => `${traducirNombre(locationName || location)} · ${sufijo}`
@@ -329,11 +333,16 @@
   let EscenaEncuentro
   const abrirEncuentro = async (conMote) => {
     EscenaEncuentro ||= (await import('$lib/lockedex/EscenaEncuentro.svelte')).default
-    const candidatos = reglasRun.randomlocke && !especiesRandom ? [] : await encounterF().catch(() => [])
+    const candidatos = zonaOculta || (reglasRun.randomlocke && !especiesRandom) ? [] : await encounterF().catch(() => [])
     open(EscenaEncuentro, {
       zona: location,
       candidatos,
-      metodos: encuentrosZona,
+      metodos: metodosZona,
+      oculta: zonaOculta,
+      revelarZona: async () => {
+        revelar('zonas', location)
+        return { candidatos: await encounterF().catch(() => []), metodos: encuentrosZona }
+      },
       buscarTodos: () => getEncounterablePkmn(),
       repetidos: dupelines,
       conMote: !!conMote,
@@ -442,7 +451,7 @@
               />
             </button>
           {:else}
-            {@const fetchSearch = (search && search !== selected) || !suggest}
+            {@const fetchSearch = (search && search !== selected) || !suggest || zonaOculta}
 
             <AutoCompleteV2
               inset={selected ? true : '2.4em'}
@@ -472,11 +481,11 @@
                   className="transform -mb-4 -ml-6 -mt-5 -mr-2"
                 />
                 <!-- nombre y, debajo, «repetido» y cómo se encuentra: así no se pisan en las listas estrechas -->
-                <span class="lx-opcion-texto" title={comoSaleDe(option, encuentrosZona)?.detalle || null}>
+                <span class="lx-opcion-texto" title={comoSaleDe(option, metodosZona)?.detalle || null}>
                   <span class="lx-opcion-nombre">{@html label}</span>
-                  {#if ((dupes === 1 || (reglasRun.especie && dupes !== 2)) && (missdupes ? misslines : dupelines).has(option?.evoline)) || comoSaleDe(option, encuentrosZona)}
+                  {#if ((dupes === 1 || (reglasRun.especie && dupes !== 2)) && (missdupes ? misslines : dupelines).has(option?.evoline)) || comoSaleDe(option, metodosZona)}
                     <span class="lx-opcion-sub text-tiny">
-                      {#if (dupes === 1 || (reglasRun.especie && dupes !== 2)) && (missdupes ? misslines : dupelines).has(option?.evoline)}<span class="dupe__span">{t('repetido', 'dupe')}</span>{#if comoSaleDe(option, encuentrosZona)} · {/if}{/if}{#if comoSaleDe(option, encuentrosZona)}<span class="lx-opcion-metodo">{comoSaleDe(option, encuentrosZona).linea}</span>{/if}
+                      {#if (dupes === 1 || (reglasRun.especie && dupes !== 2)) && (missdupes ? misslines : dupelines).has(option?.evoline)}<span class="dupe__span">{t('repetido', 'dupe')}</span>{#if comoSaleDe(option, metodosZona)} · {/if}{/if}{#if comoSaleDe(option, metodosZona)}<span class="lx-opcion-metodo">{comoSaleDe(option, metodosZona).linea}</span>{/if}
                     </span>
                   {/if}
                 </span>
@@ -809,7 +818,7 @@
             </li>
           {/if}
 
-          {#if infolink}
+          {#if infolink && !zonaOculta}
             <li>
               <a
                 href={infolink}

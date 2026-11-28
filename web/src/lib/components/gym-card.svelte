@@ -7,6 +7,7 @@
     forceLevelCap = false,
     forceVs = false,
     defeated = false,
+    pasado = false, // Lockedex lo da por pasado (medalla en el .sav, rival que ya quedó atrás…)
     reader = false
 
   // Core leaader data
@@ -45,20 +46,11 @@
 
   import Effect from '$lib/components/Effect.svelte'
 
-  // Modo sin spoilers (ajuste por partida): 0 = todo, 1 = ocultar equipos, 2 = ocultar jefes
-  import { onDestroy } from 'svelte'
-  import { parse, activeGame, savedGames } from '$lib/store'
-  import { settingsDefault, getSetting } from '$lib/components/Settings/_data'
-
-  let spoilers = 0
-  let revealed = false
-  const unsubSpoilers = savedGames.subscribe(
-    parse((saves) => {
-      const { settings } = saves[$activeGame] || {}
-      spoilers = +(settings || settingsDefault)[getSetting('spoilers')] || 0
-    })
-  )
-  onDestroy(unsubSpoilers)
+  // Modo sin spoilers (lib/lockedex/spoilers.js): 0 = todo, 1 = ocultar equipos y rutas, 2 = también los jefes.
+  // Lo revelado se recuerda por partida (y vale en la pantalla de combate, el analista, la compacta…)
+  import { activeGame } from '$lib/store'
+  import { spoilers, revelados, revelar } from '$lib/lockedex/spoilers.js'
+  $: revealed = !!$revelados.jefes?.[String(id)]
 
   // Lockedex: nivel de riesgo y asistente de combate
   import Riesgo from '$lib/lockedex/Riesgo.svelte'
@@ -69,19 +61,21 @@
 
   // Lockedex: Randomlocke (equipos de jefes aleatorizados, apuntados a mano)
   import { leerReglas, ajustarEquipoJefe, sinCalculos, capDelCombate } from '$lib/lockedex/reglas.js'
-  import { leerEquiposJefes, leerTiposJefes, comoJefe } from '$lib/lockedex/jefes.js'
+  import { leerEquiposJefes, leerTiposJefes, comoJefe, apuntadoAMano } from '$lib/lockedex/jefes.js'
   import { cargarCalc, urlSprite, cargarPokedex } from '$lib/lockedex/analista.js'
   import { infoJuego } from '$lib/lockedex/datos.js'
   import EquipoJefe from '$lib/lockedex/EquipoJefe.svelte'
 
   let reglasRun = {}
   let equipoReal = null
+  let aMano = false
   let tipoReal = null
   let pokedexRun = {}
   const leerRandom = () => {
     if (!browser) return
     reglasRun = leerReglas($activeGame)
     equipoReal = leerEquiposJefes($activeGame)[id] || null
+    aMano = apuntadoAMano($activeGame, id)
     tipoReal = leerTiposJefes($activeGame)[id] || null
   }
   $: aleatorio = !!(reglasRun.randomlocke && reglasRun.entrenadoresAleatorios)
@@ -166,15 +160,18 @@
     if (aleatorio && !jefeRiesgo && !sinCalc) return apuntarEquipo()
     open(
       PantallaCombate,
-      { boss, jefe: jefeRiesgo, cap: capJefe, ocultarEquipo: !showBoss, ocultarPokemon: !showTeam, valor: id, juego: game, inicial: starter, pestana, comparar, defeated },
+      { boss, jefe: jefeRiesgo, cap: capJefe, ocultarEquipo: !showBoss, ocultarPokemon: !verEquipoJefe, valor: id, juego: game, inicial: starter, pestana, comparar, defeated },
       { closeOnEsc: true }
     )
   }
   const abrirAsistente = () => abrirCombate('plan')
 
-  $: showTeam = !aleatorio && (reader || spoilers < 1 || revealed || defeated)
-  $: showBoss = reader || spoilers < 2 || revealed || defeated
-  const reveal = () => (revealed = true)
+  // En Randomlocke el equipo que se enseña es el apuntado (o el del registro del randomizer, que no has
+  // visto: ese también se oculta); si no, el de los datos del juego
+  $: verEquipoJefe = reader || $spoilers < 1 || revealed || defeated || pasado || (aleatorio && aMano)
+  $: showTeam = !aleatorio && verEquipoJefe
+  $: showBoss = reader || $spoilers < 2 || revealed || defeated || pasado
+  const reveal = () => revelar('jefes', id)
 
   const { getLeague } = getContext('game')
   const { open } = getContext('simple-modal')
@@ -333,18 +330,19 @@
         {#if loading}
           <div class="-mt-2 h-14 w-14 animate-pulse rounded-md bg-gray-400" />
         {:else}
-          <span
-            class:grayscale={defeated}
-            class="hidden items-center gap-x-2 lg:inline-flex"
-            class:!hidden={!showTeam}
-          >
-            {#each pokemon as p, i (p.name + i)}
-              <PIcon
-                name={p.icon || p.name}
-                className="-m-4 z-10 relative"
-              />
-            {/each}
-          </span>
+          {#if showTeam}
+            <span
+              class:grayscale={defeated}
+              class="hidden items-center gap-x-2 lg:inline-flex"
+            >
+              {#each pokemon as p, i (p.name + i)}
+                <PIcon
+                  name={p.icon || p.name}
+                  className="-m-4 z-10 relative"
+                />
+              {/each}
+            </span>
+          {/if}
 
           <SettingWrapper id="team-caps" on="1">
             <Label
@@ -364,7 +362,7 @@
                 nivel={riesgo.nivel}
                 consejos={riesgo.consejos}
                 modo={riesgo.modo}
-                ocultarConsejos={!showTeam}
+                ocultarConsejos={!verEquipoJefe}
               />
             </button>
           {/if}
@@ -395,7 +393,13 @@
     >
       {#if aleatorio}
         <div class="lx-random col-span-full" data-lx-original>
-          {#if equipoReal?.length}
+          {#if equipoReal?.length && !verEquipoJefe}
+            <p>{tr('Modo sin spoilers: el equipo de este jefe está oculto (lo sabe por el registro de tu ROM aleatoria).', 'Spoiler-free mode: this boss team is hidden (it comes from your random ROM log).')}</p>
+            <span class="lx-random-fila">
+              <button class="lx-random-boton" on:click|stopPropagation={reveal}>{tr('Revelar equipo', 'Reveal team')}</button>
+              <button class="lx-random-boton" on:click|stopPropagation={apuntarEquipo}>{tr('Apuntar el que veas', 'Log what you see')}</button>
+            </span>
+          {:else if equipoReal?.length}
             <div class="lx-random-equipo">
               {#each equipoReal as p}
                 <span class="lx-random-p">
@@ -418,14 +422,15 @@
         <div
           class="col-span-full flex flex-col items-center gap-y-3 rounded-xl border-2 border-dashed border-gray-300 py-8 text-center dark:border-gray-700"
         >
-          <p class="text-sm text-gray-600 dark:text-gray-400">
-            Spoiler-free mode: this {showBoss ? 'team' : 'boss'} is hidden.
+          <p class="text-sm text-gray-600 dark:text-gray-400" data-lx-original>
+            {showBoss ? tr('Modo sin spoilers: este equipo está oculto.', 'Spoiler-free mode: this team is hidden.') : tr('Modo sin spoilers: este jefe está oculto.', 'Spoiler-free mode: this boss is hidden.')}
           </p>
           <button
             class="rounded-lg bg-indigo-700 px-4 py-2 text-xs font-medium text-white ring-2 ring-white transition hover:ring-indigo-400"
             on:click|stopPropagation={reveal}
+            data-lx-original
           >
-            Reveal {showBoss ? 'team' : 'boss'}
+            {showBoss ? tr('Revelar equipo', 'Reveal team') : tr('Revelar jefe', 'Reveal boss')}
           </button>
         </div>
       {:else}
@@ -478,6 +483,11 @@
   .lx-random-p em {
     font-style: normal;
     font-size: 11px;
+  }
+  .lx-random-fila {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .lx-random-boton {
     background: #dc0a2d;

@@ -15,6 +15,8 @@
   export let metodos = null // método, nivel y % por alias normalizado
   export let buscarTodos = async () => [] // todos los que se pueden apuntar, para «Otro…»
   export let repetidos = new Set() // líneas evolutivas que ya tienes
+  export let oculta = false // modo sin spoilers: no se enseñan los de la zona
+  export let revelarZona = null // async () => { candidatos, metodos }
   export let conMote = true
   export let elegir = (_) => _ // ({ pokemon, estado, mote }) → la fila
 
@@ -56,6 +58,12 @@
     filtro = e.currentTarget.value
     marcado = 0
     if (filtro && !todos) todos = await buscarTodos().catch(() => [])
+  }
+  const verLosDeLaZona = async () => {
+    const r = await revelarZona()
+    candidatos = r?.candidatos || []
+    metodos = r?.metodos || null
+    oculta = false
   }
   const sub = (p) => resumenEspecie(metodos?.[norm(p.alias || p.name)], zona, es)
 
@@ -175,7 +183,16 @@
           {#if repetidos.has(p.evoline)}<small class="lx-enc-repe">{t('repetido', 'dupe')}</small>{/if}
         </button>
       {:else}
-        <p class="lx-enc-nada">{t('No hay ninguno con ese nombre.', 'None with that name.')}</p>
+        {#if oculta && !filtro}
+          <p class="lx-enc-nada lx-enc-oculta">
+            {t('Modo sin spoilers: escribe el Pokémon que ha salido.', 'Spoiler-free mode: type the Pokémon that appeared.')}
+            {#if revelarZona}
+              <button on:click={verLosDeLaZona}>{t('Ver los de esta zona', 'Show this area’s Pokémon')}</button>
+            {/if}
+          </p>
+        {:else}
+          <p class="lx-enc-nada">{t('No hay ninguno con ese nombre.', 'None with that name.')}</p>
+        {/if}
       {/each}
     </div>
   {:else}
@@ -272,6 +289,21 @@
     border-radius: 4px;
     font-family: inherit;
     font-size: 15px;
+  }
+  .lx-enc-oculta {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .lx-enc-oculta button {
+    padding: 2px 10px;
+    border: 2px solid #283850;
+    border-radius: 6px;
+    background: #fff;
+    color: #283850;
+    font-size: 0.9em;
   }
   .lx-enc-lista {
     display: grid;

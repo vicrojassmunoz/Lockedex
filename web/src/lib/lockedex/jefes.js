@@ -13,6 +13,15 @@ const inicialDe = (partidaId) => {
     return 'fire'
   }
 }
+// ¿Ese equipo lo apuntó el usuario (lo ha visto), o viene del registro del randomizer?
+export const apuntadoAMano = (partidaId, jefeId) => {
+  if (typeof window === 'undefined' || !partidaId) return false
+  try {
+    return !!(JSON.parse(localStorage.getItem(clave(partidaId)) || '{}') || {})[jefeId]?.length
+  } catch {
+    return false
+  }
+}
 export const leerEquiposJefes = (partidaId) => {
   if (typeof window === 'undefined' || !partidaId) return {}
   let aMano = {}

@@ -8,7 +8,8 @@
   import Games from '$lib/data/games.json'
   import { coincideJuego, nombreJuego } from '$lib/lockedex/juegos.js'
   import { infoJuego, movimientos as cargarMovs, habilidades as cargarHabs, norm } from '$lib/lockedex/datos.js'
-  import { cargarRutas, cargarLiga, nivelMaximo, partidaActiva } from '$lib/lockedex/partida.js'
+  import { cargarRutas, cargarLiga, nivelMaximo, partidaActiva, resumirPartida } from '$lib/lockedex/partida.js'
+  import { spoilers, revelados, revelar, verEquipo, verJefe } from '$lib/lockedex/spoilers.js'
   import { calcularRiesgo } from '$lib/lockedex/riesgo.js'
   import { equipoActual, leerSavGuardado } from '$lib/lockedex/equipo.js'
   import { idioma, traducirNombre } from '$lib/lockedex/idioma.js'
@@ -74,6 +75,20 @@
       return a
     }, {})
   )
+  // Modo sin spoilers de la run activa: vale aquí si el juego elegido es el de la run
+  let runActiva = null
+  let vencidos = new Set()
+  const leerRunActiva = async () => {
+    const p = partidaActiva()
+    runActiva = p?.juego ? p : null
+    if (!runActiva?.info) return (vencidos = new Set())
+    const rs = await cargarRutas(runActiva.info.lid).catch(() => [])
+    vencidos = new Set((resumirPartida(runActiva, Array.isArray(rs) ? rs : []).jefes || []).filter((j) => j.pasado).map((j) => String(j.value)))
+  }
+  $: deLaRun = !!runActiva && clave === runActiva.juego
+  $: ocultoEquipo = deLaRun && !!jefeValor && !verEquipo($spoilers, $revelados, jefeValor, vencidos.has(String(jefeValor)))
+  $: ocultoJefe = deLaRun && !!jefeValor && !verJefe($spoilers, $revelados, jefeValor, vencidos.has(String(jefeValor)))
+  $: nombreVisible = (j) => (!deLaRun || verJefe($spoilers, $revelados, j.valor, vencidos.has(String(j.valor))) ? j.nombre : '???')
   $: jefe = jefeValor ? liga[jefeValor] : null
   $: jefeInfo = jefes.find((j) => j.valor === jefeValor)
   $: cap = jefe ? nivelMaximo(jefe) : null
@@ -208,7 +223,7 @@
   const generarAleatorio = async () => {
     if (!datosCalc) return
     let capturables = null
-    if (aleatorio.soloCapturables && jefeInfo) {
+    if (aleatorio.soloCapturables && jefeInfo && !(deLaRun && $spoilers)) {
       capturables = new Set(
         rutas.slice(0, jefeInfo.indice).flatMap((r) => (r.encounters || []).map((x) => norm(x)))
       )
@@ -273,7 +288,7 @@
   const recalcular = () => {
     clearTimeout(temporizador)
     temporizador = setTimeout(async () => {
-      if (!jefe || !datosCalc) return (riesgo = null)
+      if (!jefe || !datosCalc || ocultoEquipo) return (riesgo = null)
       calculando = true
       const miembros = await A.paraCalculo(equipo, datosCalc, delta)
       riesgo = miembros.length ? await calcularRiesgo({ jefe, equipo: miembros, gen: info.gen, cap, grupo: info.grupo }) : null
@@ -286,7 +301,7 @@
       A.guardarActual({ clave, inicial, jefeValor, equipo, delta })
     }, 350)
   }
-  $: if (listo) (jefe, datosCalc, equipo, delta, comparar, recalcular())
+  $: if (listo) (jefe, datosCalc, equipo, delta, comparar, ocultoEquipo, recalcular())
 
   onMount(async () => {
     ;[movs, habs, nats] = await Promise.all([cargarMovs(), cargarHabs(), A.naturalezasLista()])
@@ -307,6 +322,7 @@
         inicial = p.datos?.__starter || 'fire'
       }
     }
+    await leerRunActiva()
     listo = true
     if (clave) await cargarJuego()
     if (q.get('equipo') === 'run') await copiarDeRun()
@@ -414,17 +430,22 @@
           {#each gruposJefes as [grupo, lista]}
             <optgroup label={grupo}>
               {#each lista as j}
-                <option value={j.valor}>{j.nombre} · {traducirNombre(j.lugar)}{j.cap ? ` · ${t('Nv.', 'Lv.')} ${j.cap}` : ''}</option>
+                <option value={j.valor}>{nombreVisible(j)} · {traducirNombre(j.lugar)}{j.cap ? ` · ${t('Nv.', 'Lv.')} ${j.cap}` : ''}</option>
               {/each}
             </optgroup>
           {/each}
         </select>
-        <small>{t('Aquí se ven los equipos completos aunque tengas activado el modo sin spoilers.', 'Full teams are shown here even if spoiler-free mode is on.')}</small>
+        {#if deLaRun && $spoilers}<small>{t('Modo sin spoilers: el equipo de un jefe que no has vencido se oculta hasta que lo reveles.', "Spoiler-free mode: an unbeaten boss's team stays hidden until you reveal it.")}</small>{/if}
       </div>
     </div>
   </section>
 
-  {#if jefe}
+  {#if jefe && ocultoEquipo}
+    <section class="lx-a-panel lx-a-rival lx-a-oculto" data-lx-original>
+      <p>{ocultoJefe ? t('Modo sin spoilers: este jefe está oculto.', 'Spoiler-free mode: this boss is hidden.') : t(`Modo sin spoilers: el equipo de ${jefe.name} está oculto.`, `Spoiler-free mode: ${jefe.name}'s team is hidden.`)}</p>
+      <button class="lx-a-revelar" on:click={() => revelar('jefes', jefeValor)}>{ocultoJefe ? t('Revelar jefe', 'Reveal boss') : t('Revelar equipo', 'Reveal team')}</button>
+    </section>
+  {:else if jefe}
     <section class="lx-a-panel lx-a-rival">
       <div class="lx-a-rival-cab">
         {#if imgJefe}<img src={imgJefe} alt="" class="lx-a-rival-img" />{/if}
@@ -467,7 +488,7 @@
           </select>
         </label>
         <label class="lx-a-check"><input type="checkbox" bind:checked={aleatorio.sinLegendarios} /> {t('Sin legendarios ni singulares', 'No legendaries or mythicals')}</label>
-        <label class="lx-a-check" class:lx-desactivado={!jefeInfo}><input type="checkbox" bind:checked={aleatorio.soloCapturables} disabled={!jefeInfo} /> {t('Solo capturables antes de este jefe', 'Only catchable before this boss')}</label>
+        <label class="lx-a-check" class:lx-desactivado={!jefeInfo || (deLaRun && $spoilers)} title={deLaRun && $spoilers ? t('Con el modo sin spoilers no se usa: diría qué sale en cada ruta.', 'Not available in spoiler-free mode: it would tell what appears on each route.') : null}><input type="checkbox" bind:checked={aleatorio.soloCapturables} disabled={!jefeInfo || (deLaRun && $spoilers)} /> {t('Solo capturables antes de este jefe', 'Only catchable before this boss')}</label>
         <button class="lx-a-principal" on:click={generarAleatorio} disabled={!datosCalc}>{t('Generar equipo', 'Generate team')}</button>
       </div>
     {:else if panel === 'importar'}
@@ -573,7 +594,7 @@
   </section>
 
   <!-- Resultado -->
-  {#if jefe}
+  {#if jefe && !ocultoEquipo}
     <section class="lx-a-panel lx-a-resultado">
       <div class="lx-a-titulo">
         <h2>{t('Resultado', 'Result')}</h2>
@@ -720,6 +741,22 @@
 </main>
 
 <style>
+  .lx-a-oculto {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 22px 16px;
+    border-style: dashed;
+    text-align: center;
+  }
+  .lx-a-revelar {
+    padding: 6px 16px;
+    border-radius: 8px;
+    background: #3949ab;
+    color: #fff;
+    font-weight: 600;
+  }
   .lx-analista {
     max-width: 1180px;
     margin: 0 auto;

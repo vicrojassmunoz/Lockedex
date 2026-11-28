@@ -5,6 +5,8 @@
   import { onMount, getContext } from 'svelte'
   import { analizarRom, leerEntrenadores } from './rom.js'
   import { aleatorizar, registroEnTexto, completarAjustes } from './aleatorizar.js'
+  import { nivelSpoilers } from '../spoilers.js'
+  let verIniciales = !nivelSpoilers()
   import { semillaNueva } from './azar.js'
   import { leerRandom, guardarRandom, borrarRandom, emparejarJefes } from './registro.js'
   import { leerPartida, cargarLiga } from '../partida.js'
@@ -173,9 +175,13 @@
         <b>✓ {t('¡ROM creada!', 'ROM created!')}</b>
         <p>{resultado.nombre}{resultado.registro?.rom?.registro ? ` + ${resultado.registro.rom.registro}` : ''}</p>
         <p>{t('Está en la misma carpeta que tu ROM. La original no se ha tocado.', 'It is in the same folder as your ROM. The original is untouched.')}</p>
-        <p>
-          {t('Iniciales:', 'Starters:')} <b>{resultado.registro.iniciales.map(nombre).join(' · ')}</b>
-        </p>
+        {#if verIniciales}
+          <p>
+            {t('Iniciales:', 'Starters:')} <b>{resultado.registro.iniciales.map(nombre).join(' · ')}</b>
+          </p>
+        {:else}
+          <p>{t('Iniciales: ocultos por el modo sin spoilers (los verás en el juego).', 'Starters: hidden by spoiler-free mode (you will see them in the game).')} <button class="lx-rnd-mini" on:click={() => (verIniciales = true)}>{t('Ver', 'Show')}</button></p>
+        {/if}
         {#each resultado.registro.avisos || [] as a}<p class="lx-rnd-aviso">⚠ {a}</p>{/each}
         {#if resultado.guardadoEnRun}
           <p>{t('La run ya sabe qué sale en cada zona, cuáles son los iniciales y qué llevan los jefes.', 'The run now knows what appears in each area, the starters and the boss teams.')}{cambiaDatos ? t(' Como cambian tipos, habilidades o movimientos, el riesgo y el asistente de combate no se calculan.', ' Since types, abilities or moves change, risk and the battle assistant are not calculated.') : ''}</p>
@@ -419,6 +425,12 @@
 </section>
 
 <style>
+  .lx-rnd-mini {
+    padding: 0 8px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    font-size: 0.9em;
+  }
   .lx-rnd {
     width: min(900px, calc(100vw - 32px));
     max-height: calc(100vh - 64px);
