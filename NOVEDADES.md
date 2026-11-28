@@ -1,3 +1,15 @@
+## Novedades de la 1.32.0
+
+- **Randomizer: evoluciones sin intercambiar** (casilla nueva, marcada por defecto):
+  - Kadabra, Machoke, Graveler y Haunter evolucionan al nivel 37.
+  - Las de intercambio con objeto también van por nivel: Onix, Scyther, Seadra, Porygon y Poliwhirl al 37, y Clamperl → Huntail al 30. Slowking y Gorebyss salen con la Piedra Agua.
+  - Por qué no con su objeto: en la 3.ª gen el Revestimiento Metálico, la Roca del Rey o la Escama Dragón no se pueden usar desde la mochila; el juego no tiene ese efecto para ellos y la ROM no tiene sitio para añadírselo.
+  - En RojoFuego y VerdeHoja, que no tienen reloj, Espeon sale con la Piedra Solar, Umbreon con la Piedra Lunar y Milotic al nivel 35.
+  - El registro trae la lista de las evoluciones cambiadas.
+- **Nombre del archivo:** eliges cómo se llama la ROM nueva (por ejemplo, el de tu .sav). Si lo dejas vacío, sigue siendo «tu ROM (Lockedex SEMILLA)».
+- **Mochila llena en Rubí y Zafiro:** el bolsillo de objetos solo tiene 20 huecos, y con los objetos del suelo al azar se llenaba de objetos sueltos distintos. Ahora salen más objetos que se acumulan (Pociones, Balls, curas) y menos equipables y valiosos.
+- **Descripciones de las MT en Rubí y Zafiro:** ahora se encuentran también cuando los textos están guardados en orden inverso.
+
 ## Novedades de la 1.31.0
 
 - **Randomizer: sin habilidades malas.** Nueva casilla (marcada por defecto) para que no salgan habilidades que no hacen nada en un combate normal: Hedor, Iluminación, Fuga, Recogida, Más, Menos, Ausente, Predicción, Pararrayos (en la 3.ª gen solo atrae en dobles) y Cacofonía.

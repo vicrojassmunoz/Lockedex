@@ -18,7 +18,8 @@
 //   tutores:      { modo: 'mantener' | 'azar' },
 //   compat:       { modo: 'mantener' | 'tipo' | 'azar' | 'total', mo: 'original' | 'igual' | 'todos' },
 //   objetosSuelo: { modo: 'mantener' | 'mezclar' | 'azar', ocultos, regalos (de personajes), pc (la Poción del PC) },
-//   tiendas:      { modo: 'mantener' | 'azar', basicos }
+//   tiendas:      { modo: 'mantener' | 'azar', basicos },
+//   evoluciones:  { imposibles (las de intercambio, por nivel o con piedra) }
 // }
 // datos = { especies (gen3.json: índice interno → { p: alias }), legendarios: Set de alias,
 //           movimientos: { id → { tipo, potencia } }, caracteres (tabla de texto de gen3.json) }
@@ -35,6 +36,7 @@ import {
   MAX_MOVIMIENTO,
   TAM_MIEMBRO,
   TAM_ENTRENADOR,
+  TAM_EVOLUCIONES,
   MT_ORIGINALES,
   NUM_MT,
   NUM_MO,
@@ -107,7 +109,8 @@ export const AJUSTES_POR_DEFECTO = {
   tutores: { modo: 'mantener' },
   compat: { modo: 'mantener', mo: 'original' },
   objetosSuelo: { modo: 'mantener', ocultos: true, regalos: true, pc: true },
-  tiendas: { modo: 'mantener', basicos: true }
+  tiendas: { modo: 'mantener', basicos: true },
+  evoluciones: { imposibles: true }
 }
 
 // Ajustes completos: los que faltan (de versiones anteriores del registro), con su valor por defecto
@@ -175,6 +178,39 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     if (misma.length) return misma
     const parecida = lista.filter((x) => (c === 'unica' ? categoria(x) === 'final' : c === 'final' ? categoria(x) === 'unica' : false))
     return parecida.length ? parecida : lista
+  }
+
+  // --- 0. Evoluciones imposibles sin intercambiar ---
+  // Solo por intercambio → nivel 37. Intercambio con objeto: en la 3.ª gen el Revestimiento Metálico, la Roca
+  // del Rey… no se pueden usar desde la mochila (el juego no tiene ese efecto para ellos), así que van por nivel
+  // (37; la segunda rama de Clamperl, 30) o con la Piedra Agua si la especie ya evoluciona por nivel (Slowpoke)
+  // o tiene dos ramas así (Clamperl). En RojoFuego y VerdeHoja, sin reloj: Espeon con Piedra Solar, Umbreon con
+  // Piedra Lunar, y Milotic (belleza, sin Pokécubos) al nivel 35
+  const registroEvos = []
+  if (ajustes.evoluciones.imposibles && analisis.evoluciones) {
+    const PIEDRA_AGUA = 97
+    for (const i of todas) {
+      const lista = evos[i]
+      const conObjeto = lista.filter((e) => e.metodo === 6)
+      lista.forEach((e, k) => {
+        let nuevo = null
+        if (e.metodo === 5) nuevo = { metodo: 4, param: 37 }
+        else if (e.metodo === 6) {
+          if (lista.some((x) => x.metodo === 4)) nuevo = { metodo: 7, param: PIEDRA_AGUA }
+          else if (conObjeto.length > 1) nuevo = conObjeto[0] === e ? { metodo: 4, param: 30 } : { metodo: 7, param: PIEDRA_AGUA }
+          else nuevo = { metodo: 4, param: 37 }
+        } else if (familia === 'frlg' && e.metodo === 2) nuevo = { metodo: 7, param: 93 }
+        else if (familia === 'frlg' && e.metodo === 3) nuevo = { metodo: 7, param: 94 }
+        else if (familia === 'frlg' && e.metodo === 15) nuevo = { metodo: 4, param: 35 }
+        if (!nuevo) return
+        const o = analisis.evoluciones + i * TAM_EVOLUCIONES + k * 8
+        pon16(b, o, nuevo.metodo)
+        pon16(b, o + 2, nuevo.param)
+        registroEvos.push({ de: alias(i), a: alias(e.destino), antes: [e.metodo, e.param], ahora: [nuevo.metodo, nuevo.param] })
+        e.metodo = nuevo.metodo
+        e.param = nuevo.param
+      })
+    }
   }
 
   // --- 1. Tipos ---
@@ -787,7 +823,8 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     const usados = new Set([
       ...registroEntrenadores.flatMap((e) => (e ? e.equipo.map((m) => m.objeto).filter(Boolean) : [])),
       ...registroSuelo.flatMap(([a, c]) => [a, c]),
-      ...registroTiendas.flatMap((t) => [...t.antes, ...t.ahora])
+      ...registroTiendas.flatMap((t) => [...t.antes, ...t.ahora]),
+      ...registroEvos.flatMap((e) => [e.antes, e.ahora]).filter(([m]) => m === 6 || m === 7).map(([, p]) => p)
     ])
     for (const i of usados) if (i < analisis.objetos.n) nombresObjetos[i] = texto(b.slice(analisis.objetos.tabla + i * TAM_OBJETO, analisis.objetos.tabla + i * TAM_OBJETO + 14), datos.caracteres)
   }
@@ -828,6 +865,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   }
   if (compatCambiada || mtCambiadas) registro.mtTodas = mtMovs
   if (registroSuelo.length) registro.objetosSuelo = registroSuelo
+  if (registroEvos.length) registro.evoluciones = registroEvos
   if (registroTiendas.length) registro.tiendas = registroTiendas
   if (Object.keys(nombresObjetos).length) registro.nombresObjetos = nombresObjetos
   return { rom: b, registro }
@@ -893,6 +931,13 @@ export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nom
       const tut = c.tutor?.length && r.tutores ? ` · tutores: ${c.tutor.map((k) => nombreMov(r.tutores[k])).join(', ')}` : c.tutor?.length ? ` · tutores: ${c.tutor.map((k) => k + 1).join(', ')}` : ''
       L.push(`${nombre(a)}: ${c.mt.map(mt).join(' ') || '—'}${tut}`)
     }
+    L.push('')
+  }
+  if (r.evoluciones?.length) {
+    const METODO = (m, p) =>
+      ({ 2: 'amistad (de día)', 3: 'amistad (de noche)', 4: `nivel ${p}`, 5: 'intercambio', 6: `intercambio con ${obj(p)}`, 7: `usando ${obj(p)}`, 15: 'belleza' })[m] || `método ${m}`
+    L.push('== EVOLUCIONES CAMBIADAS ==')
+    r.evoluciones.forEach((e) => L.push(`${nombre(e.de)} → ${nombre(e.a)}: ${METODO(...e.antes)} → ${METODO(...e.ahora)}`))
     L.push('')
   }
   if (r.objetosSuelo?.length) {

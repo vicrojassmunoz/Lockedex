@@ -613,14 +613,17 @@ ipcMain.handle('lx:elegir-rom', async (e) => {
   return { ruta, nombre: path.basename(ruta), tamano: st.size, datos: new Uint8Array(fs.readFileSync(ruta)) }
 })
 
-ipcMain.handle('lx:guardar-rom-aleatoria', async (_e, { rutaOriginal, datos, sufijo, registroTexto }) => {
+ipcMain.handle('lx:guardar-rom-aleatoria', async (_e, { rutaOriginal, datos, sufijo, registroTexto, nombre }) => {
   try {
     if (!rutaOriginal || !fs.existsSync(rutaOriginal)) return { ok: false, motivo: 'no-existe' }
     const dir = path.dirname(rutaOriginal)
     const base = path.basename(rutaOriginal, path.extname(rutaOriginal))
     const limpio = String(sufijo || 'aleatoria').replace(/[\\/:*?"<>|]/g, '').slice(0, 40)
-    let destino = path.join(dir, `${base} (Lockedex ${limpio}).gba`)
-    for (let n = 2; fs.existsSync(destino) && n < 100; n++) destino = path.join(dir, `${base} (Lockedex ${limpio} ${n}).gba`)
+    // el nombre que elija el usuario (sin carpetas ni caracteres prohibidos), o «<original> (Lockedex SEMILLA)»
+    const propio = String(nombre || '').replace(/\.gba$/i, '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 120)
+    const raiz = propio || `${base} (Lockedex ${limpio})`
+    let destino = path.join(dir, `${raiz}.gba`)
+    for (let n = 2; fs.existsSync(destino) && n < 100; n++) destino = path.join(dir, `${raiz} ${n}.gba`)
     if (path.resolve(destino) === path.resolve(rutaOriginal)) return { ok: false, motivo: 'misma' }
     await fsp.writeFile(destino, Buffer.from(datos))
     let registro = null

@@ -322,11 +322,16 @@ const largoTexto = (b, o, max = 260) => {
 }
 const buscarDescripcionesMov = (b) => {
   const n = MAX_MOVIMIENTO
+  // uno detrás de otro, en el orden de la tabla o al revés (el compilador de Rubí y Zafiro puede dejar los
+  // textos en orden inverso), con hasta 3 bytes de relleno
   const seguido = (o, k) => {
     const a = aOffset(u32(b, o + k * 4))
     const c = aOffset(u32(b, o + (k + 1) * 4))
     const l = largoTexto(b, a)
-    return l >= 4 && c - (a + l + 1) >= 0 && c - (a + l + 1) <= 3
+    if (l < 4) return false
+    if (c - (a + l + 1) >= 0 && c - (a + l + 1) <= 3) return true
+    const lc = largoTexto(b, c)
+    return lc >= 4 && a - (c + lc + 1) >= 0 && a - (c + lc + 1) <= 3
   }
   for (let o = 0; o + n * 4 <= b.length; o += 4) {
     if (b[o + 3] !== 0x08 || b[o + 7] !== 0x08 || b[o + 11] !== 0x08) continue
