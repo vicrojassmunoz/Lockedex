@@ -1,6 +1,7 @@
 // Lo que el randomizer deja en la run (lockedex.random.<id>): ajustes, semilla y registro de lo que cambió.
 // Con él la app vuelve a saber qué sale en cada zona, cuáles son los iniciales y qué llevan los jefes.
 import { norm } from '../datos.js'
+import { CLASES } from './constantes.js'
 
 const clave = (id) => `lockedex.random.${id}`
 export const leerRandom = (id) => {
@@ -132,7 +133,26 @@ export const tiposDelRandom = (r, inicial = 'fire') => {
 
 // Qué entrenador de la ROM es cada jefe de Lockedex: el de equipo original más parecido (especies y
 // niveles). No depende del idioma de la ROM. liga = { valor: { pokemon: [{ name, level }] } }
-export const emparejarJefes = (liga, entrenadoresOriginales, nombresRom = []) => {
+// Qué entrenador de la ROM es cada jefe de Lockedex: el que lleva los mismos Pokémon (±1 nivel). A
+// igualdad: más niveles exactos, la clase que le toca (líder, Alto Mando, rival…), el mismo nombre (ROM en
+// inglés) y, para el rival, el de género contrario al tuyo (en Rubí, Zafiro y Esmeralda hay un rival chico y
+// una chica con el mismo equipo y solo te toca uno). Antes, con nombres en español, Blasco (Ralts Nv. 16)
+// salía emparejado con otro entrenador que lleva un Ralts Nv. 17.
+// originales[i] = { equipo: [{ especie, nivel }], clase, mujer }; opciones = { nombresRom, familia, generoJugador }
+export const emparejarJefes = (liga, entrenadoresOriginales, opciones = []) => {
+  const { nombresRom = [], familia = null, generoJugador = null, grupos = {} } = Array.isArray(opciones) ? { nombresRom: opciones } : opciones
+  // el grupo de cada jefe (de las rutas de Lockedex) o, si no se sabe, por su clave: 1–8 gimnasios, e1… Alto
+  // Mando, c Campeón, r… y w… rivales (Blasco), y el resto equipos malvados
+  const grupoDe = (valor) =>
+    grupos[valor] || (/^\d+$/.test(valor) ? 'gym-leader' : /^e\d|^c$/.test(valor) ? 'elite-four' : /^[rw]\d/.test(valor) ? 'rival' : 'evil-team')
+  const clases = familia ? CLASES[familia] : null
+  const deSuClase = (grupo, clase) => {
+    if (!clases || clase === undefined) return false
+    if (grupo === 'gym-leader') return clases.lider.includes(clase)
+    if (grupo === 'elite-four') return clases.altoMando.includes(clase) || clases.campeon.includes(clase)
+    if (grupo === 'rival' || grupo === 'evil-team') return clases.importante.includes(clase)
+    return false
+  }
   const out = {}
   const usados = new Set()
   for (const [valor, jefe] of Object.entries(liga || {})) {
@@ -143,16 +163,20 @@ export const emparejarJefes = (liga, entrenadoresOriginales, nombresRom = []) =>
       if (!e?.equipo?.length) return
       const libres = e.equipo.map((m) => [norm(m.especie), m.nivel])
       let iguales = 0
+      let exactos = 0
       for (const [a, n] of suyo) {
         const k = libres.findIndex(([b, m]) => b === a && Math.abs(m - n) <= 1)
         if (k >= 0) {
           iguales++
+          if (libres[k][1] === n) exactos++
           libres.splice(k, 1)
         }
       }
-      // a igualdad, el del mismo nombre (en las ROM en inglés) y el que no está ya cogido
       const mismoNombre = nombresRom[i] && norm(nombresRom[i]) && norm(jefe.name || '').startsWith(norm(nombresRom[i])) ? 0.01 : 0
-      const nota = iguales / Math.max(suyo.length, e.equipo.length) - (usados.has(i) ? 0.05 : 0) + mismoNombre
+      const grupo = grupoDe(valor)
+      const clase = deSuClase(grupo, e.clase) ? 0.03 : 0
+      const genero = grupo === 'rival' && generoJugador && e.mujer !== undefined && e.mujer === (generoJugador === 'chico') ? 0.02 : 0
+      const nota = iguales / Math.max(suyo.length, e.equipo.length) + exactos * 0.002 + clase + genero + mismoNombre - (usados.has(i) ? 0.05 : 0)
       if (!mejor || nota > mejor.nota) mejor = { i, nota }
     })
     if (mejor && mejor.nota >= 0.6) {

@@ -304,7 +304,7 @@ const buscarTutores = (b, familia) => {
 // Ultra Ball (2) cuesta 1200 en todas las ediciones
 export const TAM_OBJETO = 44
 const buscarObjetos = (b) => {
-  for (const p of buscarTodas(b, [2, 0, 0xb0, 0x04], 2)) {
+  for (const p of buscarTodas(b, [2, 0, 0xb0, 0x04], 2, 5000)) {
     const t = p - 14 - 2 * TAM_OBJETO
     if (t < 0 || t % 4) continue
     let n = 0
@@ -341,17 +341,81 @@ const buscarDescripcionesMov = (b) => {
 
 // Objetos del suelo (las Poké Balls con objeto): su guion es «finditem»:
 // setorcopyvar 0x8000, objeto · setorcopyvar 0x8001, cantidad · callstd 1
-const buscarObjetosSuelo = (b) => {
+// (std 1 = encontrar un objeto; std 0 = «giveitem», lo que te regala un personaje, como la Poción del tour
+// de Villa Raíz). En los regalos, si justo antes se mira si cabe en la mochila («checkitemspace» con el mismo
+// objeto), también se guarda dónde, para cambiarlo a la vez
+const buscarItemsDeGuion = (b, std, minimo) => {
   const out = []
   let i = b.indexOf(0x1a)
   while (i !== -1 && i + 12 <= b.length) {
-    if (b[i + 1] === 0x00 && b[i + 2] === 0x80 && b[i + 5] === 0x1a && b[i + 6] === 0x01 && b[i + 7] === 0x80 && b[i + 9] === 0 && b[i + 10] === 0x09 && b[i + 11] === 0x01) {
+    if (b[i + 1] === 0x00 && b[i + 2] === 0x80 && b[i + 5] === 0x1a && b[i + 6] === 0x01 && b[i + 7] === 0x80 && b[i + 9] === 0 && b[i + 10] === 0x09 && b[i + 11] === std) {
       const objeto = u16(b, i + 3)
-      if (objeto >= 1 && objeto < NUM_OBJETOS && b[i + 8] >= 1) out.push({ o: i + 3, objeto })
+      if (objeto >= 1 && objeto < NUM_OBJETOS && b[i + 8] >= 1) {
+        let check = null
+        if (std === 0)
+          for (let k = i - 5; k >= Math.max(0, i - 40); k--)
+            if (b[k] === 0x46 && u16(b, k + 1) === objeto && b[k + 4] === 0) {
+              check = k + 1
+              break
+            }
+        out.push({ o: i + 3, objeto, ...(check !== null ? { check } : {}) })
+      }
     }
     i = b.indexOf(0x1a, i + 1)
   }
-  return out.length >= 20 ? out : null
+  return out.length >= minimo ? out : null
+}
+const buscarObjetosSuelo = (b) => buscarItemsDeGuion(b, 1, 20)
+const buscarRegalos = (b) => buscarItemsDeGuion(b, 0, 10)
+
+// Objetos ocultos (los del Buscaobjetos): están en los eventos de fondo de cada mapa. Se buscan las
+// cabeceras de eventos { 4 contadores, 4 punteros } con sus listas bien formadas; un evento de fondo
+// ocupa 12 bytes { x, y, altura, tipo, relleno, … } y el tipo 7 es un objeto oculto (objeto en +8)
+const buscarObjetosOcultos = (b) => {
+  const vistos = new Set()
+  const out = []
+  for (let o = 0; o + 20 <= b.length; o += 4) {
+    const cs = [b[o], b[o + 1], b[o + 2], b[o + 3]]
+    if (!cs[3] || cs[0] > 64 || cs[1] > 64 || cs[2] > 64 || cs[3] > 64) continue
+    if ((cs[0] && b[o + 7] !== 0x08) || (cs[1] && b[o + 11] !== 0x08) || b[o + 19] !== 0x08) continue
+    let ok = true
+    const ps = cs.map((c, k) => u32(b, o + 4 + k * 4))
+    for (let k = 0; ok && k < 4; k++) if (cs[k] ? !esPuntero(b, ps[k]) || ps[k] % 4 : ps[k] !== 0) ok = false
+    if (!ok) continue
+    const bg = aOffset(ps[3])
+    if (bg + cs[3] * 12 > b.length) continue
+    const ocultos = []
+    for (let k = 0; ok && k < cs[3]; k++) {
+      const e = bg + k * 12
+      const tipo = b[e + 5]
+      if (tipo > 8 || b[e + 6] || b[e + 7] || u16(b, e) > 1023 || u16(b, e + 2) > 1023) ok = false
+      else if (tipo <= 4 && !esPuntero(b, u32(b, e + 8))) ok = false
+      else if (tipo === 7) {
+        const objeto = u16(b, e + 8)
+        if (objeto < 1 || objeto >= NUM_OBJETOS) ok = false
+        else ocultos.push({ o: e + 8, objeto })
+      }
+    }
+    // y las salidas: { x, y, altura, salida, mapa, grupo }
+    if (ok && cs[1]) {
+      const w = aOffset(ps[1])
+      for (let k = 0; ok && k < cs[1]; k++) if (u16(b, w + k * 8) > 1023 || u16(b, w + k * 8 + 2) > 1023 || b[w + k * 8 + 7] > 64) ok = false
+    }
+    if (!ok) continue
+    for (const x of ocultos) if (!vistos.has(x.o)) vistos.add(x.o) && out.push(x)
+  }
+  return out.length >= 10 ? out : null
+}
+
+// La Poción que hay en el PC al empezar: una tabla { objeto, cantidad } × 2 = { Poción, 1 }, { nada, 0 }.
+// Esos 8 bytes salen en más sitios; vale el único al que apunta el código (un puntero en la ROM)
+const buscarObjetoPC = (b) => {
+  const candidatos = buscarTodas(b, [0x0d, 0, 1, 0, 0, 0, 0, 0], 2, 5000)
+  if (!candidatos.length) return null
+  const quieren = new Set(candidatos.map((o) => BASE_ROM + o))
+  const apuntados = new Set()
+  for (let o = 0; o + 4 <= b.length; o += 4) if (b[o + 3] === 0x08 && quieren.has(u32(b, o))) apuntados.add(u32(b, o) - BASE_ROM)
+  return apuntados.size === 1 ? { o: [...apuntados][0], objeto: 13 } : null
 }
 
 // Tiendas: «pokemart lista» (0x86 + puntero) y la lista de objetos que termina en 0. En las cinco
@@ -421,6 +485,9 @@ export const analizarRom = (b) => {
     objetos: buscarObjetos(b),
     descripcionesMov: buscarDescripcionesMov(b),
     objetosSuelo: buscarObjetosSuelo(b),
+    objetosOcultos: buscarObjetosOcultos(b),
+    regalos: buscarRegalos(b),
+    objetoPC: buscarObjetoPC(b),
     tiendas: buscarTiendas(b),
     libre: buscarEspacioLibre(b),
     problemas: []

@@ -23,6 +23,7 @@
   import { efectoNaturaleza, resumenNaturaleza } from './naturalezas.js'
   import { leerSavGuardado, emparejarRun } from './equipo.js'
   import { cargarHabilidadesEspecie, habilidadesDe } from './tiposHabilidad.js'
+  import { leerRandom } from './random/registro.js'
   import { habilidades as cargarHabs } from './datos.js'
   import { fetchData } from '$utils/fetchers'
 
@@ -143,7 +144,12 @@
   // Naturaleza para marcar en las estadísticas la que sube y la que baja: la del .sav manda
   $: natElegido = savElegido?.naturaleza || elegido?.nature || ''
   // Sin .sav: las habilidades que puede tener su especie en ese juego
-  $: habsPosibles = elegido && !savElegido && tablaHab ? habilidadesDe(tablaHab, elegido.pokemon, gen) : null
+  // (en una ROM aleatoria de Lockedex con las habilidades cambiadas, las de esa ROM)
+  const habsRandom = (alias) => {
+    const h = leerRandom($activeGame)?.especies?.[alias]?.habilidades
+    return h?.length ? { normales: [...new Set(h)], oculta: null } : null
+  }
+  $: habsPosibles = elegido && !savElegido ? habsRandom(elegido.pokemon) || (tablaHab ? habilidadesDe(tablaHab, elegido.pokemon, gen) : null) : null
   const habDe = (k) => habs[k] || habs[String(k).replace(/[^a-z0-9]/gi, '').toLowerCase()]
   const nombreHab = (k) => (habDe(k) ? (t('es', 'en') === 'es' ? habDe(k).es : habDe(k).en) : traducirNombre(k))
 </script>

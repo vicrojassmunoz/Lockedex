@@ -1,3 +1,14 @@
+## Novedades de la 1.31.0
+
+- **Randomizer: sin habilidades malas.** Nueva casilla (marcada por defecto) para que no salgan habilidades que no hacen nada en un combate normal: Hedor, Iluminación, Fuga, Recogida, Más, Menos, Ausente, Predicción, Pararrayos (en la 3.ª gen solo atrae en dobles) y Cacofonía.
+- **Objetos ocultos, regalos y la Poción del PC:** «Objetos del suelo» puede cambiar también los objetos ocultos (los del Buscaobjetos), lo que te regalan los personajes (la Poción del tour, las MT de los líderes…) y la Poción que hay en el PC al empezar. Los objetos clave, las MO y la Sal y Concha Cardumen no se tocan. Lo que dicen los personajes al darte algo sigue nombrando el objeto de antes.
+- **El equipo del rival y de Blasco ya es el que te toca:**
+  - El rival chico y la rival chica (Bruno y Aura) tenían equipos aleatorios distintos y Lockedex podía enseñarte el del otro. Ahora los dos reciben el mismo.
+  - El emparejamiento de jefes mira también la clase del entrenador, los niveles exactos y tu personaje (el rival es del género contrario). Antes, en una ROM en español, Blasco salía emparejado con Teo, que también lleva un Ralts.
+  - **Para una ROM ya hecha:** en el Randomizer, «Volver a emparejar los jefes» con tu ROM original arregla los equipos de los jefes sin rehacer nada. Si ya tienes el .sav vinculado, tiene en cuenta tu personaje.
+- **Habilidades de tu ROM aleatoria:** la Caja y el menú de equipo enseñan la habilidad que tiene cada Pokémon en tu ROM (la primera o la segunda de su especie, según tu .sav), no la del juego original. Hace falta volver a leer el .sav una vez (al guardar en el emulador se lee solo).
+- **Nivel máximo con niveles subidos:** si el randomizer subió el nivel de los entrenadores, el nivel máximo, la barra de EXP y el riesgo ya lo tienen en cuenta (también en las ROM que ya habías hecho).
+
 ## Novedades de la 1.30.1
 
 - **Modo sin spoilers en Randomlocke:** si un líder lleva otro tipo al azar en tu ROM aleatoria, la tarjeta ya no lo dice hasta que reveles su equipo (el tipo daba una pista de su equipo).

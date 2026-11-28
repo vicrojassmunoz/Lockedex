@@ -126,6 +126,7 @@ const leerPokemon = (v, o, completo, tablas, juego) => {
     experiencia,
     naturaleza: tablas.naturalezas[personalidad % 25],
     habilidad: esp.h[(genes >>> 31) & 1] || esp.h[0],
+    habilidadSlot: (genes >>> 31) & 1, // cuál de las dos de su especie (en una ROM aleatoria, otras)
     objeto: u16(datos, g + 2) || null,
     movimientos,
     pp: pp.slice(0, movimientos.length),

@@ -162,6 +162,14 @@ export const leerReglas = (id) => {
     const r = JSON.parse(localStorage.getItem(clave(id)) || '{}') || {}
     // «Sin objetos en combate» era un sí/no: ahora es «Objetos en combate» con límite (true = prohibidos)
     if (r.sinObjetos === true) r.sinObjetos = '0'
+    // ROM aleatoria de Lockedex con los niveles de los entrenadores subidos (antes de la 1.31 no se guardaba
+    // en la regla): el nivel máximo, la barra de EXP y el riesgo usan el nivel subido
+    if (r.randomlocke && !+r.nivelesJefes) {
+      try {
+        const s = +JSON.parse(localStorage.getItem(`lockedex.random.${id}`) || 'null')?.ajustes?.entrenadores?.subirNivel
+        if (s > 0) r.nivelesJefes = String(s)
+      } catch {}
+    }
     return r
   } catch {
     return {}
