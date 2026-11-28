@@ -1,3 +1,7 @@
+## Novedades de la 1.30.1
+
+- **Modo sin spoilers en Randomlocke:** si un líder lleva otro tipo al azar en tu ROM aleatoria, la tarjeta ya no lo dice hasta que reveles su equipo (el tipo daba una pista de su equipo).
+
 ## Novedades de la 1.30.0
 
 - **Modo sin spoilers de verdad:** con el ajuste «Spoilers» puesto, Lockedex ya no enseña en ningún sitio lo que no has visto. Los jefes vencidos (o que Lockedex da por pasados) se ven siempre:

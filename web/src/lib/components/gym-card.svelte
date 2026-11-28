@@ -291,7 +291,7 @@
             </div>
           {/if}
 
-          {#if speciality && showBoss}
+          {#if speciality && showBoss && !(aleatorio && tipoReal && !verEquipoJefe)}
             <div class:grayscale={defeated}>
               {#key aleatorio && tipoReal}<TypeBadge type={aleatorio && tipoReal ? tipoReal : speciality} />{/key}
             </div>
