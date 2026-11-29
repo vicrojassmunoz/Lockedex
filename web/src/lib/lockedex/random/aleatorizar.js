@@ -20,6 +20,7 @@
 //   objetosSuelo: { modo: 'mantener' | 'mezclar' | 'azar', ocultos, regalos (de personajes), pc (la Poción del PC) },
 //   tiendas:      { modo: 'mantener' | 'azar', basicos },
 //   evoluciones:  { imposibles (las de intercambio, por nivel o con piedra) }
+//   capturas:     { modo: 'mantener' | 'facil' | 'muyFacil' | 'maximo', legendarios } (ratio de captura mínimo)
 // }
 // datos = { especies (gen3.json: índice interno → { p: alias }), legendarios: Set de alias,
 //           movimientos: { id → { tipo, potencia } }, caracteres (tabla de texto de gen3.json) }
@@ -111,7 +112,8 @@ export const AJUSTES_POR_DEFECTO = {
   compat: { modo: 'mantener', mo: 'original' },
   objetosSuelo: { modo: 'mantener', ocultos: true, regalos: true, pc: true },
   tiendas: { modo: 'mantener', basicos: true },
-  evoluciones: { imposibles: true }
+  evoluciones: { imposibles: true },
+  capturas: { modo: 'mantener', legendarios: false }
 }
 
 // Ajustes completos: los que faltan (de versiones anteriores del registro), con su valor por defecto
@@ -284,6 +286,15 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       b[base[i].o + 23] = nuevas[i][1]
     }
   }
+
+  // --- 2b. Capturas más fáciles: un ratio de captura mínimo (byte 8 de las estadísticas base; 255 es el de
+  // Zigzagoon o Caterpie, 45 el de un inicial, 3 el de un legendario). No usa el azar
+  const MINIMO_CAPTURA = { facil: 120, muyFacil: 200, maximo: 255 }[ajustes.capturas?.modo]
+  if (MINIMO_CAPTURA)
+    for (const i of todas) {
+      if (legendario(i) && !ajustes.capturas.legendarios) continue
+      if (b[base[i].o + 8] < MINIMO_CAPTURA) b[base[i].o + 8] = MINIMO_CAPTURA
+    }
 
   // --- 3. Movimientos por nivel ---
   const movs = Object.entries(datos.movimientos || {})

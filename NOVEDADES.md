@@ -1,3 +1,21 @@
+## Novedades de la 1.34.0
+
+- **Randomizer renovado:** se parece al menú de opciones de los juegos.
+  - A la izquierda, las secciones (Salvajes, Iniciales, Entrenadores, Dificultad, Especies, Movimientos, MT y tutores, Objetos, Capturas), cada una con un resumen de lo que va a cambiar.
+  - A la derecha, sus opciones, con el valor elegido en rojo.
+  - La semilla, el nombre del archivo y «Crear ROM aleatoria» se quedan siempre abajo, a la vista.
+  - Hasta elegir la ROM solo ves el paso de elegirla. Después, una tira con el juego y lo que se ha encontrado en ella, que se despliega si lo quieres ver.
+- **Empezar desde:** tres puntos de partida que luego retocas a tu gusto.
+  - **Suave:** cambian los Pokémon y se capturan más fácil.
+  - **Randomlocke:** Pokémon, habilidades, movimientos, MT y objetos al azar.
+  - **Caos:** todo al azar.
+- **Capturas más fáciles:** sección nueva para que los Pokémon se capturen más fácil.
+  - **Más fácil:** ninguno por debajo de 120 de ratio de captura (un inicial tiene 45; un Zigzagoon, 255).
+  - **Mucho más fácil:** ninguno por debajo de 200.
+  - **Al máximo:** todos a 255.
+  - Los legendarios no cambian salvo que lo marques.
+- **Crear partida con Randomlocke:** en vez de la casilla pequeña, sale un recuadro «ROM de tu Randomlocke» para elegir entre crearla con Lockedex o usar una que ya tienes. Con la primera, el Randomizer se abre al crear la partida. Si el juego no es de los que admite el randomizer de Lockedex, te lo dice.
+
 ## Novedades de la 1.33.3
 
 - **Cómo evoluciona cada Pokémon:** en las runs de la 3.ª gen, la ficha de la Caja y la del menú de equipo dicen a qué evoluciona y cómo: nivel, piedra, amistad, intercambio… En Randomlocke salen los cambios de tu ROM aleatoria (Kadabra al Nv. 37, Feebas al 20…). Con el .sav vinculado, si ya tiene el nivel o la amistad que hace falta, pone «¡al subir de nivel!».
