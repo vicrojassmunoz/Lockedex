@@ -925,6 +925,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     elegibles.forEach((x, k) => {
       pon16(b, x.o, nuevos[k])
       if (x.check !== undefined) pon16(b, x.check, nuevos[k])
+      for (const q of x.otros || []) pon16(b, q, nuevos[k]) // el nombre del objeto en el mensaje (additem)
       registroSuelo.push([x.objeto, nuevos[k], x.tipo])
     })
   }

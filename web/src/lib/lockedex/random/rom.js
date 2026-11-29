@@ -413,7 +413,42 @@ const buscarItemsDeGuion = (b, std, minimo) => {
   return out.length >= minimo ? out : null
 }
 const buscarObjetosSuelo = (b) => buscarItemsDeGuion(b, 1, 20)
-const buscarRegalos = (b) => buscarItemsDeGuion(b, 0, 10)
+
+// Regalos con «additem» (44 objeto cantidad), sobre todo en RojoFuego y VerdeHoja: el dependiente de la Ruta 1,
+// las MT de los líderes… Van con un «checkitemspace» (46) del mismo objeto poco antes; el nombre para el
+// mensaje lo pone un «bufferitemname» (80 s objeto) entre los dos o, con giveitem_msg, un «msgreceiveditem»
+// justo después (loadword 0, texto; setorcopyvar 0x8000, objeto…). Todos esos sitios cambian juntos (otros)
+const buscarRegalosAdditem = (b) => {
+  const out = []
+  let i = b.indexOf(0x44)
+  while (i !== -1 && i + 5 <= b.length) {
+    const objeto = u16(b, i + 1)
+    if (objeto >= 1 && objeto < NUM_OBJETOS && b[i + 3] >= 1 && b[i + 3] <= 99 && b[i + 4] === 0) {
+      let check = null
+      for (let k = i - 5; k >= Math.max(0, i - 80); k--)
+        if (b[k] === 0x46 && u16(b, k + 1) === objeto && b[k + 4] === 0) {
+          check = k
+          break
+        }
+      if (check !== null) {
+        const otros = []
+        for (let k = check + 5; k + 4 <= i; k++) if ((b[k] === 0x80 || b[k] === 0xd4) && b[k + 1] <= 2 && u16(b, k + 2) === objeto) otros.push(k + 2)
+        for (let k = i + 5; k < Math.min(b.length - 5, i + 16); k++)
+          if (b[k] === 0x1a && b[k + 1] === 0x00 && b[k + 2] === 0x80 && u16(b, k + 3) === objeto) {
+            otros.push(k + 3)
+            break
+          }
+        out.push({ o: i + 1, objeto, check: check + 1, otros })
+      }
+    }
+    i = b.indexOf(0x44, i + 1)
+  }
+  return out
+}
+const buscarRegalos = (b) => {
+  const todos = [...(buscarItemsDeGuion(b, 0, 0) || []), ...buscarRegalosAdditem(b)]
+  return todos.length >= 10 ? todos : null
+}
 
 // Objetos ocultos (los del Buscaobjetos): están en los eventos de fondo de cada mapa. Se buscan las
 // cabeceras de eventos { 4 contadores, 4 punteros } con sus listas bien formadas; un evento de fondo

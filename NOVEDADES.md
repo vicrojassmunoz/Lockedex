@@ -1,3 +1,8 @@
+## Novedades de la 1.33.2
+
+- **Randomizer · regalos de RojoFuego y VerdeHoja:** casi todo lo que te dan los personajes en estos juegos no cambiaba, como la Poción del dependiente de la Ruta 1 o las MT de los líderes. Es que usan otra orden del juego para darte el objeto. Ahora también se aleatorizan, y el mensaje de «Has obtenido…» dice el objeto nuevo. Pasa lo mismo con los regalos así en Rubí, Zafiro y Esmeralda, que son pocos.
+- **Randomizer · «Usar su semilla»:** en una run que ya tiene ROM aleatoria, este botón pone la semilla de esa ROM. Con tu ROM original y los mismos ajustes, sale la misma ROM con lo que haya mejorado Lockedex, y tu .sav sigue valiendo. En RojoFuego y VerdeHoja, si la haces ahora, solo cambian los regalos, la Poción del PC y las tiendas; los Pokémon, los entrenadores y los objetos del suelo salen iguales.
+
 ## Novedades de la 1.33.1
 
 - **Randomizer · Pokémon sin habilidad al evolucionar:** con las habilidades al azar, algunos Pokémon se quedaban sin habilidad al evolucionar. En el juego salía «(?)» con «Ninguna en particular». Pasaba con las especies que solo tienen una habilidad, como Granbull: el randomizer dejaba vacío su segundo hueco, y el juego lee ese hueco tal cual si tu Pokémon tenía la segunda habilidad de su preevolución. Ahora ese hueco repite la primera, como hace el juego original.
