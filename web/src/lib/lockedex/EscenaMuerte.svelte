@@ -14,6 +14,8 @@
   import { marco } from './gba.js'
   import { t, traducirNombre, idioma } from './idioma.js'
   import { equipoVisible, nombreJefe as nombreJefeVisible } from './spoilers.js'
+  import { jefeParaCalculo } from './jefes.js'
+  import { leerReglas, ajustarEquipoJefe } from './reglas.js'
 
   export let submit = (_) => _
   export let pokemon = {}
@@ -56,6 +58,9 @@
   let liga = {}
   let zona = null
   let pokedex = null
+  let partidaId = null
+  let reglas = {}
+  let gen = 3
   onMount(async () => {
     try {
       const actual = await equipoActual()
@@ -63,6 +68,9 @@
       jefes = (actual.resumen?.jefes || []).filter((j) => j.boss || j.name)
       siguiente = actual.resumen?.siguienteJefe || null
       const p = actual.partida
+      partidaId = p.id
+      reglas = leerReglas(p.id)
+      gen = p.info?.gen || 3
       ;[liga, zona, pokedex] = await Promise.all([
         cargarLiga(p.juego, p.datos?.__starter || 'fire').catch(() => ({})),
         zonaDelSav(p).then((z) => z?.zona || null).catch(() => null),
@@ -91,11 +99,27 @@
   $: if (zona && tipo && tipo !== 'boss' && !lugar) lugar = zona
 
   $: jefe = jefes.find((j) => String(j.value) === String(jefeValor)) || null
-  $: equipoJefe = (jefe && liga?.[jefe.value]?.pokemon) || []
+  // El equipo del jefe en esta run: el de la liga o, en Randomlocke, el apuntado o el de la ROM aleatoria
+  // (jefes.js); si no se sabe, se escribe el Pokémon que fue
+  let equipoJefe = []
+  let pedido = 0
+  const cargarEquipoJefe = async (j, _liga) => {
+    const n = ++pedido
+    if (!j || !partidaId) return (equipoJefe = [])
+    const d = _liga?.[j.value]
+    const deLiga = d?.pokemon?.length ? { ...d, pokemon: ajustarEquipoJefe(d.pokemon, reglas) } : null
+    let r = null
+    try {
+      r = await jefeParaCalculo({ partidaId, valor: j.value, nombre: j.boss || j.name, liga: deLiga, gen, reglas })
+    } catch {}
+    if (n === pedido) equipoJefe = r?.pokemon || []
+  }
+  $: cargarEquipoJefe(jefe, liga)
   // Modo sin spoilers: el equipo de un jefe que no has vencido no se enseña; se escribe el Pokémon que fue
   $: equipoJefeOculto = tipo === 'boss' && !!jefe && !equipoVisible(jefe.value, jefe.pasado)
+  $: aMano = equipoJefeOculto || !equipoJefe.length
   $: rivalTextoPk = deLaPokedex(rivalTexto, pokedex)
-  $: rivalJefe = equipoJefeOculto
+  $: rivalJefe = aMano
     ? (rivalTextoPk && equipoJefe.find((m) => norm(m.name) === norm(rivalTextoPk.alias || rivalTextoPk.name))) || null
     : equipoJefe.find((m) => m.name === rivalAlias) || null
   $: movimientos = rivalJefe?.moves || []
@@ -108,7 +132,7 @@
   $: nombres = pokedex ? [...new Set(Object.values(pokedex.aliasMap || {}).map((p) => traducirNombre(p.name)))].sort() : []
 
   // El objeto que se guarda, con los mismos campos que el formulario heredado
-  $: rivalPk = tipo === 'boss' && !equipoJefeOculto ? (rivalJefe ? deLaPokedex(rivalJefe.name, pokedex) || { name: rivalJefe.name, types: rivalJefe.types, alias: rivalJefe.name } : null) : rivalTextoPk
+  $: rivalPk = tipo === 'boss' && !aMano ? (rivalJefe ? deLaPokedex(rivalJefe.name, pokedex) || { name: rivalJefe.name, types: rivalJefe.types, alias: rivalJefe.name } : null) : rivalTextoPk
   $: datos = {
     type: tipo || 'encounter',
     ...(tipo === 'boss' && jefe
@@ -189,18 +213,18 @@
             {/each}
           </select>
         </label>
-        {#if equipoJefeOculto}
+        {#if jefe && aMano}
           <label class="lx-m-campo">
             <span>{t('Pokémon', 'Pokémon')}</span>
             <input bind:value={rivalTexto} list="lx-m-nombres" placeholder={t('¿Cuál fue? (opcional)', 'Which one? (optional)')} />
           </label>
         {/if}
-        {#if equipoJefe.length && !equipoJefeOculto}
+        {#if !aMano}
           <span class="lx-m-etq">{t('¿Con qué Pokémon?', 'Which Pokémon?')}</span>
           <div class="lx-m-rivales">
             {#each equipoJefe as m}
               <button class:lx-on={rivalAlias === m.name} on:click={() => ((rivalAlias = rivalAlias === m.name ? '' : m.name), (movimiento = ''))} title={traducirNombre(deLaPokedex(m.name, pokedex)?.name || m.name)}>
-                <img src={createImgUrl(m, { ext: 'png' })} alt={m.name} />
+                <img src={createImgUrl(deLaPokedex(m.name, pokedex) || m, { ext: 'png' })} alt={m.name} />
                 <small>{t('Nv.', 'Lv.')} {m.level}</small>
               </button>
             {/each}

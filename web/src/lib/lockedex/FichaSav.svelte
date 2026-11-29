@@ -6,6 +6,7 @@
   import { claseVista } from './genVista.js'
   import { COLOR_TIPO } from './colores.js'
   import { t, traducirNombre, idioma } from './idioma.js'
+  import { leerRandom } from './random/registro.js'
 
   export let s = null // Pokémon del .sav
   export let gen = 3
@@ -21,6 +22,24 @@
   })
 
   $: habilidad = s?.habilidad ? habs?.[norm(s.habilidad)] : null
+  // Amistad (0–255). En la 3.ª gen evolucionan por amistad, al subir de nivel con 220 o más, Golbat, Chansey,
+  // Pichu, Cleffa, Igglybuff, Togepi, Azurill y Eevee (Espeon de día, Umbreon de noche). En una ROM aleatoria
+  // de Lockedex, las evoluciones que cambió el randomizer mandan (en RojoFuego, Eevee ya no va por amistad)
+  const POR_AMISTAD = { golbat: ['crobat'], chansey: ['blissey'], pichu: ['pikachu'], cleffa: ['clefairy'], igglybuff: ['jigglypuff'], togepi: ['togetic'], azurill: ['marill'], eevee: ['espeon', 'umbreon'] }
+  const AMISTAD = [1, 2, 3]
+  const evolucionaPorAmistad = (alias) => {
+    const destinos = new Set(POR_AMISTAD[alias] || [])
+    try {
+      for (const e of leerRandom(localStorage.getItem('nuzlocke'))?.evoluciones || []) {
+        if (e.de !== alias) continue
+        if (AMISTAD.includes(e.ahora?.[0])) destinos.add(e.a)
+        else destinos.delete(e.a)
+      }
+    } catch {}
+    return destinos.size > 0
+  }
+  $: amistad = Number.isInteger(s?.amistad) ? s.amistad : null
+  $: porAmistad = amistad !== null && evolucionaPorAmistad(s?.especie)
   $: lista = (s?.movimientos || []).map((id, i) => ({ ...(porId[id] || { en: `#${id}`, es: `#${id}` }), ppActual: s?.pp?.[i] }))
   const CLASE = { physical: ['Físico', 'Physical'], special: ['Especial', 'Special'], status: ['Estado', 'Status'] }
   const IVS = [
@@ -43,6 +62,18 @@
         <b class="cursor-help" data-lx-hab={habilidad?.en || s.habilidad}>{habilidad ? (es ? habilidad.es : habilidad.en) : traducirNombre(s.habilidad)}</b>
       {/if}
     </div>
+    {#if amistad !== null}
+      <div class="lx-fs-fila lx-fs-amistad" title={t('Amistad de la partida (0–255). Sube al pasear con él, subir de nivel y darle vitaminas; baja si se debilita.', 'Friendship from your save (0–255). It rises when walking, levelling up and with vitamins; it drops when it faints.')}>
+        <span class="lx-fs-etq">{t('Amistad', 'Friendship')}</span>
+        <b>{amistad}</b><small>/255</small>
+        <span class="lx-fs-barra" style="--p:{(amistad / 255) * 100}%" class:lx-fs-lista={porAmistad && amistad >= 220}>
+          {#if porAmistad}<i style="left:{(220 / 255) * 100}%" />{/if}
+        </span>
+        {#if porAmistad}
+          <small>{amistad >= 220 ? t('¡Evoluciona al subir de nivel!', 'Evolves on its next level up!') : t(`Evoluciona con 220 (le faltan ${220 - amistad})`, `Evolves at 220 (${220 - amistad} to go)`)}</small>
+        {/if}
+      </div>
+    {/if}
     {#if lista.length}
       <ul class="lx-fs-movs">
         {#each lista as m}
@@ -94,6 +125,26 @@
     opacity: 0.7;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+  }
+  .lx-fs-barra {
+    position: relative;
+    flex: 1 1 80px;
+    max-width: 140px;
+    height: 8px;
+    align-self: center;
+    border: 2px solid var(--lx-tinta);
+    border-radius: 4px;
+    background: linear-gradient(90deg, #f080a8 var(--p), transparent var(--p));
+  }
+  .lx-fs-barra.lx-fs-lista {
+    background: linear-gradient(90deg, #e03070 var(--p), transparent var(--p));
+  }
+  .lx-fs-barra i {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    background: var(--lx-tinta);
   }
   .lx-fs-movs {
     display: grid;

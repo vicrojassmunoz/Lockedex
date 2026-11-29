@@ -72,10 +72,17 @@ export const detectarJuego = (b) => {
 }
 
 // Estadísticas base: Bulbasaur (45/49/49/45/65/65, Planta/Veneno) es la especie 1; delante va la 0, vacía
+// En una ROM aleatoria (la de Lockedex no toca las estadísticas) los tipos ya no son esos: entonces se busca solo
+// por las estadísticas de Bulbasaur, Ivysaur, Venusaur y Charmander
 const buscarBase = (b) => {
   for (const o of buscarTodas(b, [45, 49, 49, 45, 65, 65, 12, 3])) {
     const t = o - TAM_BASE
     if (t >= 0 && b[o + TAM_BASE] === 60 && b[o + TAM_BASE + 1] === 62 && b[o + TAM_BASE + 2] === 63) return t
+  }
+  const iguales = (o, st) => st.every((v, k) => b[o + k] === v)
+  for (const o of buscarTodas(b, [45, 49, 49, 45, 65, 65], 1, 2000)) {
+    const t = o - TAM_BASE
+    if (t >= 0 && iguales(o + TAM_BASE, [60, 62, 63, 60, 80, 80]) && iguales(o + 2 * TAM_BASE, [80, 82, 83, 80, 100, 100]) && iguales(o + 3 * TAM_BASE, [39, 52, 43, 65, 60, 50])) return t
   }
   return null
 }

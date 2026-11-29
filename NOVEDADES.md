@@ -1,3 +1,10 @@
+## Novedades de la 1.33.1
+
+- **Randomizer · Pokémon sin habilidad al evolucionar:** con las habilidades al azar, algunos Pokémon se quedaban sin habilidad al evolucionar. En el juego salía «(?)» con «Ninguna en particular». Pasaba con las especies que solo tienen una habilidad, como Granbull: el randomizer dejaba vacío su segundo hueco, y el juego lee ese hueco tal cual si tu Pokémon tenía la segunda habilidad de su preevolución. Ahora ese hueco repite la primera, como hace el juego original.
+  - **Para tu ROM ya hecha:** en el Randomizer de la run sale el botón «Arreglar mi ROM». Cierra el emulador, pulsa el botón y elige tu ROM aleatoria, la que juegas. Se corrige en su sitio, así que tu .sav sigue valiendo, y se guarda una copia de la anterior (.gba.bak).
+- **«Ha caído» contra un jefe en Randomlocke:** ya salen los Pokémon que lleva el jefe en tu ROM aleatoria (o los que apuntaste), no los del juego original. Si no se sabe su equipo, puedes escribir cuál fue.
+- **Amistad en la Caja:** con el .sav vinculado, la ficha de cada Pokémon enseña su amistad (0–255) con una barra. Lo ves en la Caja PC, en el PC del juego y en el menú de equipo. Si su especie evoluciona por amistad (Golbat, Chansey, Pichu, Cleffa, Igglybuff, Togepi, Azurill, Eevee), marca el 220 que necesita y cuánto le falta.
+
 ## Novedades de la 1.33.0
 
 - **Randomlocke con tipos, habilidades o movimientos aleatorizados:** si la ROM la hizo el randomizer de Lockedex, vuelven a funcionar:

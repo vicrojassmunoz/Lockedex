@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('lockedex', {
   // Randomizer: ROM de la 3.ª gen (la aleatorizada se guarda al lado, la original no se toca)
   elegirRom: () => ipcRenderer.invoke('lx:elegir-rom'),
   guardarRomAleatoria: (datos) => ipcRenderer.invoke('lx:guardar-rom-aleatoria', datos),
+  arreglarRom: (datos) => ipcRenderer.invoke('lx:arreglar-rom', datos),
   mostrarArchivo: (ruta) => ipcRenderer.invoke('lx:mostrar-archivo', ruta),
   alCambiarSav: (cb) => {
     const f = (_e, ruta) => cb(ruta)
