@@ -1,3 +1,12 @@
+## Novedades de la 1.33.3
+
+- **Cómo evoluciona cada Pokémon:** en las runs de la 3.ª gen, la ficha de la Caja y la del menú de equipo dicen a qué evoluciona y cómo: nivel, piedra, amistad, intercambio… En Randomlocke salen los cambios de tu ROM aleatoria (Kadabra al Nv. 37, Feebas al 20…). Con el .sav vinculado, si ya tiene el nivel o la amistad que hace falta, pone «¡al subir de nivel!».
+- **Randomizer · mejores movimientos por nivel:** dos opciones nuevas para «Movimientos por nivel» al azar.
+  - **Ataques buenos (60 % por defecto):** esa parte de los movimientos son ataques que van con el nivel en que se aprenden, ni flojos como Chupavidas ni, al principio, demasiado fuertes. Con la opción por defecto, unos 4 de cada 5 movimientos hacen daño, frente a 3 de cada 5 hasta ahora.
+  - **Sin movimientos malos:** nunca salen movimientos que no hacen nada en un combate normal (Salpicadura, Teletransporte, Ronquido, Refuerzo…) ni los que debilitan al tuyo (Autodestrucción, Explosión, Canto Mortal, Mismo Destino, Legado).
+- **Randomizer · Feebas al Nv. 20:** con «Evolucionar sin intercambiar», Feebas evoluciona a Milotic al nivel 20, como Magikarp, en las cinco ediciones (antes, al 35 en RojoFuego y VerdeHoja, y por belleza en el resto).
+- **Arreglo · caídos en el PC:** si metías en una caja del PC un Pokémon caído, cada vez que guardabas Lockedex te preguntaba si querías añadirlo. Pasaba sobre todo con el inicial de una ROM aleatoria. Ya no pasa.
+
 ## Novedades de la 1.33.2
 
 - **Randomizer · regalos de RojoFuego y VerdeHoja:** casi todo lo que te dan los personajes en estos juegos no cambiaba, como la Poción del dependiente de la Ruta 1 o las MT de los líderes. Es que usan otra orden del juego para darte el objeto. Ahora también se aleatorizan, y el mensaje de «Has obtenido…» dice el objeto nuevo. Pasa lo mismo con los regalos así en Rubí, Zafiro y Esmeralda, que son pocos.
