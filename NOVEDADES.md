@@ -1,3 +1,9 @@
+## Novedades de la 1.35.2
+
+- **Arreglo importante · evoluciones en RojoFuego y VerdeHoja:** sin la Pokédex Nacional, estos juegos cancelan cualquier evolución a un Pokémon de después de Mew («¡Anda! ¡X ha dejado de evolucionar!»). En el juego normal solo pasa con unos pocos, como Golbat → Crobat, pero en una ROM aleatoria pasa con casi todos (Aron → Lairon…).
+  - Las ROM aleatorias nuevas de RojoFuego y VerdeHoja ya vienen sin ese límite.
+  - **Para la que ya juegas:** abre el Randomizer de tu run y pulsa **«Arreglar mi ROM»** en el aviso. Elige tu ROM aleatoria (cerrada en el emulador). Solo se tocan esas dos comprobaciones y se guarda una copia de la de antes. Tu .sav sigue valiendo.
+
 ## Novedades de la 1.35.1
 
 - **Analista en Randomlocke:** si eliges el juego de tu run, el jefe es el de tu ROM aleatoria (o el que apuntaste a mano), no el del juego original. El cálculo usa los tipos, habilidades y movimientos de tu ROM, y la lista de jefes dice el nivel de verdad. Si no se sabe qué equipo lleva, te lo dice en vez de enseñarte el original.

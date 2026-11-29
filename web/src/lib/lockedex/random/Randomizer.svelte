@@ -4,7 +4,7 @@
   // y el registro se quedan en la run: las rutas, los iniciales y los jefes los usan.
   import { onMount, getContext } from 'svelte'
   import { analizarRom, leerEntrenadores } from './rom.js'
-  import { aleatorizar, registroEnTexto, completarAjustes, arreglarHabilidades } from './aleatorizar.js'
+  import { aleatorizar, registroEnTexto, completarAjustes, arreglarRom, necesitaArreglo as faltaArreglo } from './aleatorizar.js'
   import { nivelSpoilers } from '../spoilers.js'
   let verIniciales = !nivelSpoilers()
   import { semillaNueva } from './azar.js'
@@ -190,10 +190,12 @@
     }
   }
 
-  // ROM hecha antes de la 1.33.1 con habilidades aleatorias: el segundo hueco de las especies con una sola
-  // habilidad quedaba vacío y, al evolucionar, algunos Pokémon se quedaban sin ninguna («(?)»). Se arregla la
-  // propia ROM aleatoria, en su sitio (el .sav sigue valiendo), con una copia de seguridad
-  $: necesitaArreglo = !!previo?.especies && !!previo?.ajustes?.habilidades?.modo && previo.ajustes.habilidades.modo !== 'mantener' && !previo.habilidadesDobladas
+  // ROM hecha con una versión anterior: se arregla la propia ROM aleatoria, en su sitio (el .sav sigue valiendo),
+  // con una copia de seguridad. Antes de la 1.33.1, con habilidades aleatorias, algunos Pokémon se quedaban sin
+  // habilidad al evolucionar («(?)»); antes de la 1.35.2, en RojoFuego y VerdeHoja, sin la Pokédex Nacional no
+  // evolucionaban a nada de después de Mew
+  $: falta = faltaArreglo(previo)
+  $: necesitaArreglo = !!previo && (falta.habilidades || falta.evoNacional)
   let arreglando = ''
   const arreglar = async () => {
     if (!lx?.arreglarRom) return (arreglando = t('Esto solo funciona en la aplicación de escritorio.', 'This only works in the desktop app.'))
@@ -204,10 +206,12 @@
       const datosRom = r.datos instanceof Uint8Array ? r.datos : new Uint8Array(r.datos)
       const an = analizarRom(datosRom)
       const noEs = t('Esa ROM no es la aleatoria de esta run (tiene que ser la que hizo Lockedex y con la que juegas).', 'That ROM is not this run’s random ROM (it must be the one Lockedex made and you play).')
-      if (!an.base || an.juego?.clave !== previo.juego?.clave) return (arreglando = noEs)
-      const x = arreglarHabilidades(datosRom, an, previo, await datosMotor())
+      const x = arreglarRom(datosRom, an, previo, await datosMotor())
       if (!x.coincide) return (arreglando = noEs)
-      if (x.arregladas) {
+      const hechos = []
+      if (x.habilidades) hechos.push(t(`${x.habilidades} especies sin habilidad`, `${x.habilidades} species without an ability`))
+      if (x.evoNacional) hechos.push(t('ya evolucionan sin la Pokédex Nacional', 'they now evolve without the National Dex'))
+      if (hechos.length) {
         const w = await lx.arreglarRom({ ruta: r.ruta, datos: x.rom })
         if (!w?.ok)
           return (arreglando =
@@ -215,11 +219,13 @@
               ? t('No se puede escribir la ROM: ciérrala en el emulador y vuelve a probar.', 'The ROM cannot be written: close it in the emulator and try again.')
               : t('No se ha podido guardar la ROM.', 'The ROM could not be saved.') + (w?.detalle ? ` (${w.detalle})` : ''))
         arreglando = t(
-          `Hecho: ${x.arregladas} especies arregladas. Vuelve a abrir la ROM en el emulador; tu partida sigue valiendo. Copia de la de antes: ${w.copia}`,
-          `Done: ${x.arregladas} species fixed. Reopen the ROM in the emulator; your save still works. Backup: ${w.copia}`
+          `Hecho: ${hechos.join(' y ')}. Vuelve a abrir la ROM en el emulador; tu partida sigue valiendo. Copia de la de antes: ${w.copia}`,
+          `Done: ${hechos.join(' and ')}. Reopen the ROM in the emulator; your save still works. Backup: ${w.copia}`
         )
-      } else arreglando = t('Tu ROM ya estaba bien.', 'Your ROM was already fine.')
-      previo = { ...previo, habilidadesDobladas: true }
+      } else if (x.sinEvoNacional)
+        return (arreglando = t('No encuentro en tu ROM dónde el juego impide evolucionar sin la Pokédex Nacional. Mándame la ROM o el nombre exacto de la versión y lo miro.', 'I cannot find where the game blocks evolving without the National Dex in your ROM.'))
+      else arreglando = t('Tu ROM ya estaba bien.', 'Your ROM was already fine.')
+      previo = { ...previo, ...(falta.habilidades ? { habilidadesDobladas: true } : {}), ...(falta.evoNacional && !x.sinEvoNacional ? { evoNacional: true } : {}) }
       guardarRandom(id, previo)
     } catch (e) {
       arreglando = String(e?.message || e)
@@ -404,7 +410,12 @@
       {#if reemparejando}<small>{reemparejando}</small>{/if}
       {#if necesitaArreglo}
         <p class="lx-rnd-aviso">
-          ⚠ {t('En las ROM hechas antes de la 1.33.1, algunos Pokémon se quedan sin habilidad («(?)», «Ninguna en particular») al evolucionar.', 'In ROMs made before 1.33.1, some Pokémon lose their ability («(?)») when they evolve.')}
+          {#if falta.evoNacional}
+            ⚠ {t('Tu ROM no deja evolucionar sin la Pokédex Nacional a ningún Pokémon de después de Mew (en una ROM aleatoria, casi todos). Las ROM nuevas ya vienen sin ese límite.', 'Your ROM blocks evolving into anything after Mew without the National Dex (in a random ROM, almost everything). New ROMs no longer have this limit.')}
+          {/if}
+          {#if falta.habilidades}
+            ⚠ {t('En las ROM hechas antes de la 1.33.1, algunos Pokémon se quedan sin habilidad («(?)», «Ninguna en particular») al evolucionar.', 'In ROMs made before 1.33.1, some Pokémon lose their ability («(?)») when they evolve.')}
+          {/if}
           <button class="lx-rnd-mini" on:click={arreglar}>{t('Arreglar mi ROM', 'Fix my ROM')}</button>
         </p>
       {/if}

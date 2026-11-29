@@ -1027,6 +1027,17 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     }
   }
 
+  // --- 11. RojoFuego y VerdeHoja: evolucionar sin la Pokédex Nacional ---
+  // Sin ella, el juego cancela la evolución a cualquier Pokémon de después de Mew. En una ROM aleatoria eso es
+  // casi todo (Aron → Lairon, Horsea → Seadra si Seadra es de Johto…): se quita la comprobación. Sin azar
+  let evoNacional = false
+  if (analisis.juego.familia === 'frlg') {
+    if (analisis.evoNacional) {
+      for (const x of analisis.evoNacional) b[x.o] = 0xe0
+      evoNacional = true
+    } else avisos.push('No encuentro dónde el juego impide evolucionar sin la Pokédex Nacional: hasta tenerla, los Pokémon que evolucionan a uno de después de Mew no podrán.')
+  }
+
   // Nombres de los objetos que salen en el registro, sacados de la propia ROM (en su idioma)
   if (analisis.objetos) {
     const usados = new Set([
@@ -1068,6 +1079,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   if (tutCambiados) registro.tutores = tutMovs
   if (dialogos.length) registro.dialogos = dialogos.map((d) => d.cambios)
   if (registroEstaticos.length) registro.estaticos = registroEstaticos
+  if (evoNacional) registro.evoNacional = true
   if (compatCambiada) {
     registro.compat = {}
     for (const i of todas)
@@ -1178,6 +1190,57 @@ export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nom
     L.push('')
   }
   return L.join('\n')
+}
+
+// ¿Es esta ROM la aleatoria de este registro? Compara los salvajes de cada zona (siempre van en el registro)
+export const esLaRomDelRegistro = (b, analisis, registro, datos) => {
+  if (!analisis?.salvajes || !registro?.salvajes?.length || analisis.juego?.clave !== registro.juego?.clave) return false
+  const alias = (i) => datos.especies?.[i]?.p || `#${i}`
+  // en el mismo orden que el registro (un mapa puede tener más de una cabecera)
+  let iguales = 0
+  let mirados = 0
+  for (const [i, c] of analisis.salvajes.cabeceras.entries()) {
+    const r = registro.salvajes[i]
+    if (!r || r.mapa !== `${c.g}.${c.m}`) continue
+    for (const tipo of ['tierra', 'agua', 'roca', 'pesca']) {
+      const t = c[tipo]
+      if (!t || !r[tipo]) continue
+      for (let h = 0; h < t.huecos && h < r[tipo].length; h++) {
+        mirados++
+        if (alias(u16(b, t.mons + h * 4 + 2)) === r[tipo][h][2]) iguales++
+      }
+    }
+  }
+  return mirados >= 50 && iguales / mirados >= 0.95
+}
+
+// «Arreglar mi ROM»: lo que les falta a las ROM aleatorias de versiones anteriores, en la propia ROM (el .sav
+// sigue valiendo). Antes comprueba que es la de este registro.
+//   habilidades: (antes de la 1.33.1) el segundo hueco de las especies con una sola habilidad quedaba a 0
+//   evoNacional: (antes de la 1.35.2, RojoFuego y VerdeHoja) sin la Pokédex Nacional no evolucionaban a nada
+//                de después de Mew
+export const necesitaArreglo = (registro) => ({
+  habilidades: !!registro?.especies && !!registro?.ajustes?.habilidades?.modo && registro.ajustes.habilidades.modo !== 'mantener' && !registro.habilidadesDobladas,
+  evoNacional: ['fr', 'lg'].includes(registro?.juego?.clave) && !registro?.evoNacional
+})
+export const arreglarRom = (rom, analisis, registro, datos) => {
+  const b = new Uint8Array(rom)
+  const falta = necesitaArreglo(registro)
+  const out = { rom: b, coincide: esLaRomDelRegistro(b, analisis, registro, datos), habilidades: 0, evoNacional: 0, sinEvoNacional: false }
+  if (!out.coincide) return out
+  if (falta.habilidades && analisis.base)
+    for (let i = 1; i < NUM_ESPECIES; i++) {
+      const o = analisis.base + i * 28
+      if (b[o + 22] && !b[o + 23]) {
+        b[o + 23] = b[o + 22]
+        out.habilidades++
+      }
+    }
+  if (falta.evoNacional) {
+    if (!analisis.evoNacional) out.sinEvoNacional = true
+    else for (const x of analisis.evoNacional) if (b[x.o] !== 0xe0) (b[x.o] = 0xe0), out.evoNacional++
+  }
+  return out
 }
 
 // Arreglo para las ROM aleatorias hechas antes de la 1.33.1: el segundo hueco de habilidad de las especies con

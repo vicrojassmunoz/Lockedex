@@ -514,6 +514,44 @@ const buscarEstaticos = (b) => {
   })
   return out.length ? out : null
 }
+// RojoFuego y VerdeHoja: sin la Pokédex Nacional, la escena de evolución se cancela sola si el Pokémon va a
+// evolucionar a uno de después de Mew (Golbat → Crobat y, en una ROM aleatoria, cualquiera de fuera de Kanto).
+// Es esta comprobación de Task_EvolutionScene y de Task_TradeEvolutionScene (sacada del ensamblador de pret):
+//   bl IsNationalPokedexEnabled; [mov r10, r4]; cmp r0, 0; bne fin; movs r1, 8; ldrsh r0, [rT, r1]
+//   cmp r0, ESTADO; bne fin; movs rX, 0xC; ldrsh r0, [rT, rX]; cmp r0, 0x97 (Mew); ble fin
+// Los tres saltos van al mismo sitio. Devuelve dónde está el byte alto de cada «ble» (DD: el «ble»; E0 si ya es
+// un salto siempre, que es el arreglo: nunca se cancela)
+const PATRONES_EVO_NACIONAL = [
+  // escena de evolución: con «mov r10, r4» delante
+  { bytes: [0xa2, 0x46, 0x00, 0x28, null, 0xd1, 0x08, 0x21, 0x68, 0x5e, 0x08, 0x28, null, 0xd1, 0x0c, 0x22, 0xa8, 0x5e, 0x97, 0x28, null, null], saltos: [4, 12, 20] },
+  // escena de evolución por intercambio
+  { bytes: [0x00, 0x28, null, 0xd1, 0x08, 0x21, 0x60, 0x5e, 0x07, 0x28, null, 0xd1, 0x0c, 0x23, 0xe0, 0x5e, 0x97, 0x28, null, null], saltos: [2, 10, 18] }
+]
+export const buscarEvoNacional = (b) => {
+  const out = []
+  for (const p of PATRONES_EVO_NACIONAL) {
+    const fijo = p.bytes.indexOf(0x97) // el byte menos corriente del patrón, para buscar rápido
+    const encontrados = []
+    for (let i = b.indexOf(p.bytes[fijo]); i !== -1; i = b.indexOf(p.bytes[fijo], i + 1)) {
+      const s = i - fijo
+      if (s < 4 || s % 2 || s + p.bytes.length > b.length) continue
+      if (!p.bytes.every((x, k) => x === null || b[s + k] === x)) continue
+      // un «bl» justo antes
+      if ((b[s - 3] & 0xf8) !== 0xf0 || (b[s - 1] & 0xf8) !== 0xf8) continue
+      const ultimo = p.saltos[p.saltos.length - 1]
+      if (b[s + ultimo + 1] !== 0xdd && b[s + ultimo + 1] !== 0xe0) continue
+      // los tres saltos, hacia delante y al mismo sitio
+      const destinos = p.saltos.map((k) => (b[s + k] < 0x80 ? s + k + 4 + b[s + k] * 2 : -1))
+      if (destinos.some((d) => d < 0 || d !== destinos[0])) continue
+      encontrados.push({ o: s + ultimo + 1, hecho: b[s + ultimo + 1] === 0xe0 })
+    }
+    // tiene que salir una sola vez
+    if (encontrados.length !== 1) return null
+    out.push(encontrados[0])
+  }
+  return out
+}
+
 const buscarRegalos = (b) => {
   const todos = [...(buscarItemsDeGuion(b, 0, 0) || []), ...buscarRegalosAdditem(b)]
   return todos.length >= 10 ? todos : null
@@ -641,6 +679,7 @@ export const analizarRom = (b) => {
     objetosOcultos: buscarObjetosOcultos(b),
     regalos: buscarRegalos(b),
     estaticos: buscarEstaticos(b),
+    evoNacional: juego.familia === 'frlg' ? buscarEvoNacional(b) : null,
     objetoPC: buscarObjetoPC(b),
     tiendas: buscarTiendas(b),
     libre: buscarEspacioLibre(b),
