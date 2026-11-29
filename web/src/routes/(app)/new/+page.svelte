@@ -21,7 +21,12 @@
   let personalizar = false
   // «Aleatorizar mi ROM»: la partida se abre con el randomizer de Lockedex (solo 3.ª gen de GBA)
   const JUEGOS_RANDOM = ['ruby', 'saph', 'em', 'fr', 'lg']
-  let conRandomizer = false
+  // Con Randomlocke se elige de dónde sale la ROM: del randomizer de Lockedex (se abre al crear la partida) o de
+  // otro (ya la tienes). Antes era una casilla pequeña que se pasaba por alto
+  let origenRom = 'lockedex'
+  $: randomlocke = !!reglasNuevas.randomlocke
+  $: juegoConRandomizer = !!selected && JUEGOS_RANDOM.includes(selected)
+  $: conRandomizer = randomlocke && juegoConRandomizer && origenRom === 'lockedex'
   const marcarRandomizer = () => {
     const id = get(activeGame)
     if (conRandomizer && id && JUEGOS_RANDOM.includes(selected)) localStorage.setItem('lockedex.abrirRandomizer', id)
@@ -251,11 +256,25 @@
     {/each}
     <button class="lx-personalizar" on:click={() => (personalizar = !personalizar)}>{personalizar ? '▴' : '▾'} {es ? 'Personalizar' : 'Customise'}</button>
   </div>
-  {#if selected && JUEGOS_RANDOM.includes(selected)}
-    <label class="lx-nuevo-random" data-lx-original>
-      <input type="checkbox" bind:checked={conRandomizer} />
-      🎲 {es ? 'Aleatorizar mi ROM con Lockedex al empezar (salvajes, iniciales, entrenadores, tipos…)' : 'Randomize my ROM with Lockedex when starting (wild, starters, trainers, types…)'}
-    </label>
+  {#if randomlocke}
+    <section class="lx-nuevo-random" data-lx-original aria-label={es ? 'ROM de tu Randomlocke' : 'Your Randomlocke ROM'}>
+      <h3><span aria-hidden="true">🎲</span> {es ? 'ROM de tu Randomlocke' : 'Your Randomlocke ROM'}</h3>
+      <div class="lx-nr-opciones" role="radiogroup">
+        <button role="radio" aria-checked={origenRom === 'lockedex' && juegoConRandomizer} class:lx-on={origenRom === 'lockedex' && juegoConRandomizer} disabled={!!selected && !juegoConRandomizer} on:click={() => (origenRom = 'lockedex')}>
+          <b>{es ? 'Crearla con Lockedex' : 'Make it with Lockedex'}</b>
+          <small>{es ? 'Al crear la partida se abre el Randomizer: eliges tu ROM original y qué cambia. Lockedex sabrá qué sale en cada zona y qué llevan los jefes.' : 'The Randomizer opens when the run is created: pick your original ROM and what changes. Lockedex will know every area and boss team.'}</small>
+        </button>
+        <button role="radio" aria-checked={origenRom === 'otra' || (!!selected && !juegoConRandomizer)} class:lx-on={origenRom === 'otra' || (!!selected && !juegoConRandomizer)} on:click={() => (origenRom = 'otra')}>
+          <b>{es ? 'Ya tengo una ROM aleatoria' : 'I already have a random ROM'}</b>
+          <small>{es ? 'De otro randomizer. Apuntas a mano lo que te sale, y en las reglas marcas qué se aleatorizó.' : 'From another randomizer. You log what you meet, and mark in the rules what was randomized.'}</small>
+        </button>
+      </div>
+      {#if !selected}
+        <p>{es ? 'El randomizer de Lockedex funciona con RojoFuego, VerdeHoja, Rubí, Zafiro y Esmeralda.' : 'The Lockedex randomizer works with FireRed, LeafGreen, Ruby, Sapphire and Emerald.'}</p>
+      {:else if !juegoConRandomizer}
+        <p>{es ? 'Para este juego no hay randomizer de Lockedex (solo RojoFuego, VerdeHoja, Rubí, Zafiro y Esmeralda): usa tu ROM de otro.' : 'There is no Lockedex randomizer for this game (only FireRed, LeafGreen, Ruby, Sapphire and Emerald): use your ROM from another one.'}</p>
+      {/if}
+    </section>
   {/if}
   {#if personalizar}
     {#key reglasNuevas.plantilla}
@@ -341,12 +360,76 @@
 <div class="h-28 w-8" />
 
 <style>
+  /* Randomlocke: de dónde sale la ROM. Los colores del Randomizer (rosa a rayas) */
   .lx-nuevo-random {
-    display: flex;
-    align-items: center;
+    margin: 10px 0 12px;
+    border: 3px solid #682038;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+  }
+  :global(.dark) .lx-nuevo-random {
+    background: #1e1c33;
+  }
+  .lx-nuevo-random h3 {
+    padding: 4px 12px;
+    background: #c04870;
+    background-image: repeating-linear-gradient(45deg, #c84c78 0 8px, #b84068 8px 16px);
+    color: #fff;
+    font-family: 'LX Pixel', 'VT323', monospace;
+    font-size: 18px;
+    line-height: 24px;
+    text-shadow: 2px 2px 0 #682038;
+  }
+  .lx-nr-opciones {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 8px;
-    margin: 6px 0 10px;
-    font-size: 14px;
+    padding: 10px 12px 4px;
+  }
+  .lx-nr-opciones button {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px 8px 30px;
+    border: 2px solid #c0c8d0;
+    border-radius: 8px;
+    text-align: left;
+    position: relative;
+  }
+  /* el cursor ▶ de los menús de GBA marca la elegida */
+  .lx-nr-opciones button::before {
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 11px;
+    border-left: 9px solid transparent;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+  }
+  .lx-nr-opciones button.lx-on {
+    border-color: #c04870;
+    background: rgba(192, 72, 112, 0.08);
+  }
+  .lx-nr-opciones button.lx-on::before {
+    border-left-color: #c04870;
+  }
+  .lx-nr-opciones button:disabled {
+    opacity: 0.45;
+  }
+  .lx-nr-opciones b {
+    font-size: 15px;
+  }
+  .lx-nr-opciones small {
+    font-size: 12.5px;
+    line-height: 16px;
+    opacity: 0.8;
+  }
+  .lx-nuevo-random p {
+    padding: 2px 12px 8px;
+    font-size: 12.5px;
+    opacity: 0.8;
   }
   .lx-nuevo-genlocke {
     margin-bottom: 12px;

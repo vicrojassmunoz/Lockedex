@@ -231,321 +231,519 @@
     previo = null
   }
   const PCT = [0, 10, 20, 30, 50]
+
+  // --- Presentación: menú de secciones a la izquierda (como el menú de opciones del juego) y sus filas ---
+  import Opcion from './Opcion.svelte'
+  let seccion = 'salvajes'
+  const SI_NO = [
+    [true, t('Sí', 'Yes')],
+    [false, t('No', 'No')]
+  ]
+  const PCTS = PCT.map((p) => [p, p ? `+${p} %` : t('No', 'No')])
+  const PORC = (lista) => lista.map((p) => [p, `${p} %`])
+  const IGUAL = t('Igual', 'Same')
+  const juntar = (...xs) => {
+    const s = xs.filter(Boolean).join(', ')
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''
+  }
+  $: a = ajustes
+  $: secciones = analisis
+    ? [
+        {
+          id: 'salvajes',
+          nombre: t('Salvajes', 'Wild'),
+          hay: !!analisis.salvajes,
+          cambia: a.salvajes.modo !== 'mantener' || +a.salvajes.subirNivel > 0,
+          resumen: ({ mantener: IGUAL, unoAuno: t('1 a 1', '1-to-1'), zona: t('Por zona', 'Per area'), fuerza: t('Por fuerza', 'By strength') })[a.salvajes.modo] + (+a.salvajes.subirNivel ? ` · +${a.salvajes.subirNivel} %` : '')
+        },
+        { id: 'iniciales', nombre: t('Iniciales', 'Starters'), hay: !!analisis.iniciales, cambia: a.iniciales.modo !== 'mantener', resumen: ({ mantener: IGUAL, azar: t('Al azar', 'Random'), tresEtapas: t('Al azar, 3 etapas', 'Random, 3 stages') })[a.iniciales.modo] },
+        {
+          id: 'entrenadores',
+          nombre: t('Entrenadores', 'Trainers'),
+          hay: !!analisis.entrenadores,
+          cambia: a.entrenadores.modo !== 'mantener' || a.entrenadores.nombres,
+          resumen: ({ mantener: IGUAL, azar: t('Al azar', 'Random'), fuerza: t('Por fuerza', 'By strength') })[a.entrenadores.modo] + (a.entrenadores.modo !== 'mantener' && a.entrenadores.jefes === 'azar' ? t(' · jefes de otro tipo', ' · bosses of another type') : '')
+        },
+        {
+          id: 'dificultad',
+          nombre: t('Dificultad', 'Difficulty'),
+          hay: !!analisis.entrenadores,
+          cambia: +a.entrenadores.subirNivel > 0 || +a.entrenadores.evolucionados > 0 || +a.entrenadores.extraJefes > 0 || +a.entrenadores.extraResto > 0 || a.entrenadores.objetos !== 'mantener',
+          resumen:
+            juntar(+a.entrenadores.subirNivel && `+${a.entrenadores.subirNivel} %`, +a.entrenadores.evolucionados && t(`evolucionados al ${a.entrenadores.evolucionados}`, `evolved at ${a.entrenadores.evolucionados}`), (+a.entrenadores.extraJefes || +a.entrenadores.extraResto) && t('más Pokémon', 'more Pokémon'), a.entrenadores.objetos !== 'mantener' && t('objetos', 'items')) ||
+            t('Normal', 'Normal')
+        },
+        {
+          id: 'especies',
+          nombre: t('Especies', 'Species'),
+          hay: analisis.base !== null,
+          cambia: a.tipos.modo !== 'mantener' || a.habilidades.modo !== 'mantener' || a.evoluciones.imposibles,
+          resumen: juntar(a.tipos.modo !== 'mantener' && t('tipos', 'types'), a.habilidades.modo !== 'mantener' && t('habilidades', 'abilities'), a.evoluciones.imposibles && t('evoluciones', 'evolutions')) || IGUAL
+        },
+        { id: 'movimientos', nombre: t('Movimientos', 'Moves'), hay: analisis.aprendizaje !== null, cambia: a.movimientos.modo !== 'mantener', resumen: a.movimientos.modo === 'azar' ? t('Al azar', 'Random') + (+a.movimientos.danino ? t(` · ${a.movimientos.danino} % ataques`, ` · ${a.movimientos.danino} % attacks`) : '') : IGUAL },
+        {
+          id: 'mt',
+          nombre: t('MT y tutores', 'TMs and tutors'),
+          hay: !!(analisis.mt || analisis.compatMT),
+          cambia: a.mt.modo !== 'mantener' || a.tutores.modo !== 'mantener' || a.compat.modo !== 'mantener' || a.compat.mo !== 'original',
+          resumen: juntar(a.mt.modo !== 'mantener' && 'MT', a.tutores.modo !== 'mantener' && t('tutores', 'tutors'), (a.compat.modo !== 'mantener' || a.compat.mo !== 'original') && t('quién aprende', 'who learns')) || IGUAL
+        },
+        {
+          id: 'objetos',
+          nombre: t('Objetos', 'Items'),
+          hay: !!(analisis.objetosSuelo || analisis.objetosOcultos || analisis.regalos || analisis.tiendas),
+          cambia: a.objetosSuelo.modo !== 'mantener' || a.tiendas.modo !== 'mantener',
+          resumen: juntar(a.objetosSuelo.modo === 'azar' ? t('al azar', 'random') : a.objetosSuelo.modo === 'mezclar' ? t('mezclados', 'shuffled') : '', a.tiendas.modo !== 'mantener' && t('tiendas', 'shops')) || IGUAL
+        },
+        { id: 'capturas', nombre: t('Capturas', 'Catching'), hay: analisis.base !== null, cambia: a.capturas.modo !== 'mantener', resumen: ({ mantener: t('Normales', 'Normal'), facil: t('Más fáciles', 'Easier'), muyFacil: t('Mucho más fáciles', 'Much easier'), maximo: t('Al máximo', 'Maximum') })[a.capturas.modo] }
+      ]
+    : []
+  $: actual = secciones.find((x) => x.id === seccion)
+
+  // Ajustes rápidos: puntos de partida que luego se pueden retocar
+  const RAPIDOS = [
+    {
+      id: 'suave',
+      nombre: t('Suave', 'Gentle'),
+      ayuda: t('Cambian los Pokémon (salvajes, iniciales y entrenadores) y se capturan más fácil; lo demás, como siempre.', 'Pokémon change (wild, starters and trainers) and are easier to catch; the rest stays.'),
+      aplicar: {
+        salvajes: { modo: 'unoAuno', mismaEtapa: true },
+        iniciales: { modo: 'tresEtapas', triangulo: 'clasico' },
+        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 0, evolucionados: 0, objetos: 'mantener', extraJefes: 0, extraResto: 0 },
+        tipos: { modo: 'mantener' },
+        habilidades: { modo: 'mantener' },
+        movimientos: { modo: 'mantener' },
+        mt: { modo: 'mantener' },
+        tutores: { modo: 'mantener' },
+        compat: { modo: 'mantener', mo: 'original' },
+        objetosSuelo: { modo: 'mantener' },
+        tiendas: { modo: 'mantener' },
+        evoluciones: { imposibles: true },
+        capturas: { modo: 'facil' }
+      }
+    },
+    {
+      id: 'randomlocke',
+      nombre: 'Randomlocke',
+      ayuda: t('Pokémon, habilidades, movimientos, MT y objetos al azar; los líderes con su tipo y un poco más fuertes.', 'Random Pokémon, abilities, moves, TMs and items; leaders keep their type and are a bit stronger.'),
+      aplicar: {
+        salvajes: { modo: 'unoAuno', mismaEtapa: true },
+        iniciales: { modo: 'tresEtapas', triangulo: 'clasico' },
+        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 10, evolucionados: 0, objetos: 'jefes', extraJefes: 0, extraResto: 0 },
+        tipos: { modo: 'mantener' },
+        habilidades: { modo: 'azar', sinMalas: true, sinSuperguarda: true },
+        movimientos: { modo: 'azar', danino: 60, sinMalos: true },
+        mt: { modo: 'azar' },
+        tutores: { modo: 'azar' },
+        compat: { modo: 'tipo', mo: 'original' },
+        objetosSuelo: { modo: 'azar', ocultos: true, regalos: true, pc: true },
+        tiendas: { modo: 'mantener' },
+        evoluciones: { imposibles: true },
+        capturas: { modo: 'mantener' }
+      }
+    },
+    {
+      id: 'caos',
+      nombre: t('Caos', 'Chaos'),
+      ayuda: t('Todo al azar: tipos, habilidades, movimientos, MT, objetos y tiendas; jefes de otro tipo y con un Pokémon de más.', 'Everything random: types, abilities, moves, TMs, items and shops; bosses of another type with an extra Pokémon.'),
+      aplicar: {
+        salvajes: { modo: 'zona', mismaEtapa: false },
+        iniciales: { modo: 'azar', triangulo: 'no' },
+        entrenadores: { modo: 'azar', jefes: 'azar', tema: 'azar', mismaEtapa: false, rivalInicial: true, subirNivel: 10, evolucionados: 0, objetos: 'importantes', extraJefes: 1, extraResto: 0 },
+        tipos: { modo: 'azar' },
+        habilidades: { modo: 'azar', sinMalas: true, sinSuperguarda: true },
+        movimientos: { modo: 'azar', danino: 50, sinMalos: true },
+        mt: { modo: 'azar' },
+        tutores: { modo: 'azar' },
+        compat: { modo: 'azar', mo: 'original' },
+        objetosSuelo: { modo: 'azar', ocultos: true, regalos: true, pc: true },
+        tiendas: { modo: 'azar' },
+        evoluciones: { imposibles: true },
+        capturas: { modo: 'mantener' }
+      }
+    }
+  ]
+  let rapido = ''
+  let temporizadorRapido
+  const aplicarRapido = (r) => {
+    const nuevo = copia(ajustes)
+    for (const [k, v] of Object.entries(r.aplicar)) nuevo[k] = { ...nuevo[k], ...v }
+    ajustes = nuevo
+    rapido = r.id
+    clearTimeout(temporizadorRapido)
+    temporizadorRapido = setTimeout(() => (rapido = ''), 2500)
+  }
+  $: encontrados = analisis ? ENCONTRADO.filter(([, , , f]) => f(analisis)).length : 0
 </script>
 
 <section class="lx-rnd" data-lx-original>
   <header>
-    <h2>{t('RANDOMIZER', 'RANDOMIZER')} <small>3.ª gen</small></h2>
+    <h2>{t('RANDOMIZER', 'RANDOMIZER')} <small>{t('3.ª gen', 'Gen 3')}</small></h2>
     <button class="lx-rnd-x" on:click={close} aria-label={t('Cerrar', 'Close')}>✕</button>
   </header>
 
-  <div class="lx-rnd-cuerpo">
-    {#if previo && estado !== 'hecho'}
-      <div class="lx-rnd-previo">
-        <b>{t('Esta run ya tiene una ROM aleatoria', 'This run already has a random ROM')}</b>
-        <span>{previo.rom?.nombre || '—'} · {t('semilla', 'seed')} {previo.semilla} · {new Date(previo.fecha).toLocaleDateString(es ? 'es-ES' : 'en-GB')}</span>
-        <span class="lx-rnd-fila">
-          {#if previo.rom?.ruta && lx?.mostrarArchivo}<button on:click={() => lx.mostrarArchivo(previo.rom.ruta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
-          <button
-            on:click={() => (ajustes = { ...ajustes, semilla: previo.semilla })}
-            title={t('Para rehacer la misma ROM con lo que haya mejorado Lockedex: con la misma ROM original y los mismos ajustes, sale igual hasta donde no ha cambiado nada. Tu .sav sigue valiendo.', 'To redo the same ROM with Lockedex’s improvements: with the same original ROM and settings, it comes out the same wherever nothing changed. Your save still works.')}>{t('Usar su semilla', 'Use its seed')}</button>
-          <button on:click={reemparejar} title={t('Si el equipo de algún jefe no era el que te tocó, vuelve a mirarlo con tu ROM original', 'If a boss team was not the one you faced, check again with your original ROM')}>{t('Volver a emparejar los jefes', 'Match bosses again')}</button>
-          <button on:click={quitar}>{t('Quitar de la run', 'Remove from run')}</button>
-        </span>
-        {#if reemparejando}<small>{reemparejando}</small>{/if}
-        {#if necesitaArreglo}
-          <p class="lx-rnd-aviso">
-            ⚠ {t('En las ROM hechas antes de la 1.33.1, algunos Pokémon se quedan sin habilidad («(?)», «Ninguna en particular») al evolucionar.', 'In ROMs made before 1.33.1, some Pokémon lose their ability («(?)») when they evolve.')}
-            <button class="lx-rnd-mini" on:click={arreglar}>{t('Arreglar mi ROM', 'Fix my ROM')}</button>
-          </p>
-        {/if}
-        {#if arreglando}<small>{arreglando}</small>{/if}
-      </div>
-    {/if}
+  {#if previo && estado !== 'hecho'}
+    <div class="lx-rnd-previo">
+      <b>{t('Esta run ya tiene una ROM aleatoria', 'This run already has a random ROM')}</b>
+      <span>{previo.rom?.nombre || '—'} · {t('semilla', 'seed')} {previo.semilla} · {new Date(previo.fecha).toLocaleDateString(es ? 'es-ES' : 'en-GB')}</span>
+      <span class="lx-rnd-fila">
+        {#if previo.rom?.ruta && lx?.mostrarArchivo}<button on:click={() => lx.mostrarArchivo(previo.rom.ruta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
+        <button
+          on:click={() => (ajustes = { ...ajustes, semilla: previo.semilla })}
+          title={t('Para rehacer la misma ROM con lo que haya mejorado Lockedex: con la misma ROM original y los mismos ajustes, sale igual hasta donde no ha cambiado nada. Tu .sav sigue valiendo.', 'To redo the same ROM with Lockedex’s improvements: with the same original ROM and settings, it comes out the same wherever nothing changed. Your save still works.')}>{t('Usar su semilla', 'Use its seed')}</button>
+        <button on:click={reemparejar} title={t('Si el equipo de algún jefe no era el que te tocó, vuelve a mirarlo con tu ROM original', 'If a boss team was not the one you faced, check again with your original ROM')}>{t('Volver a emparejar los jefes', 'Match bosses again')}</button>
+        <button on:click={quitar}>{t('Quitar de la run', 'Remove from run')}</button>
+      </span>
+      {#if reemparejando}<small>{reemparejando}</small>{/if}
+      {#if necesitaArreglo}
+        <p class="lx-rnd-aviso">
+          ⚠ {t('En las ROM hechas antes de la 1.33.1, algunos Pokémon se quedan sin habilidad («(?)», «Ninguna en particular») al evolucionar.', 'In ROMs made before 1.33.1, some Pokémon lose their ability («(?)») when they evolve.')}
+          <button class="lx-rnd-mini" on:click={arreglar}>{t('Arreglar mi ROM', 'Fix my ROM')}</button>
+        </p>
+      {/if}
+      {#if arreglando}<small>{arreglando}</small>{/if}
+    </div>
+  {/if}
 
-    {#if estado === 'hecho' && resultado}
-      <div class="lx-rnd-hecho">
-        <b>✓ {t('¡ROM creada!', 'ROM created!')}</b>
-        <p>{resultado.nombre}{resultado.registro?.rom?.registro ? ` + ${resultado.registro.rom.registro}` : ''}</p>
-        <p>{t('Está en la misma carpeta que tu ROM. La original no se ha tocado.', 'It is in the same folder as your ROM. The original is untouched.')}</p>
-        {#if verIniciales}
-          <p>
-            {t('Iniciales:', 'Starters:')} <b>{resultado.registro.iniciales.map(nombre).join(' · ')}</b>
-          </p>
-        {:else}
-          <p>{t('Iniciales: ocultos por el modo sin spoilers (los verás en el juego).', 'Starters: hidden by spoiler-free mode (you will see them in the game).')} <button class="lx-rnd-mini" on:click={() => (verIniciales = true)}>{t('Ver', 'Show')}</button></p>
-        {/if}
-        {#each resultado.registro.avisos || [] as a}<p class="lx-rnd-aviso">⚠ {a}</p>{/each}
-        {#if resultado.guardadoEnRun}
-          <p>{t('La run ya sabe qué sale en cada zona, cuáles son los iniciales y qué llevan los jefes.', 'The run now knows what appears in each area, the starters and the boss teams.')}{cambiaDatos ? t(' El riesgo, el asistente de combate y la Caja usan los tipos, habilidades y movimientos de la ROM nueva.', ' Risk, the battle assistant and the Box use the types, abilities and moves of the new ROM.') : ''}</p>
-        {:else}
-          <p class="lx-rnd-aviso">⚠ {t('La ROM no es del juego de esta run: no se ha guardado nada en la run.', 'The ROM is not this run’s game: nothing was saved in the run.')}</p>
-        {/if}
+  {#if estado === 'hecho' && resultado}
+    <div class="lx-rnd-hecho">
+      <b>✓ {t('¡ROM creada!', 'ROM created!')}</b>
+      <p>{resultado.nombre}{resultado.registro?.rom?.registro ? ` + ${resultado.registro.rom.registro}` : ''}</p>
+      <p>{t('Está en la misma carpeta que tu ROM. La original no se ha tocado.', 'It is in the same folder as your ROM. The original is untouched.')}</p>
+      {#if verIniciales}
+        <p>{t('Iniciales:', 'Starters:')} <b>{resultado.registro.iniciales.map(nombre).join(', ')}</b></p>
+      {:else}
+        <p>{t('Iniciales: ocultos por el modo sin spoilers (los verás en el juego).', 'Starters: hidden by spoiler-free mode (you will see them in the game).')} <button class="lx-rnd-mini" on:click={() => (verIniciales = true)}>{t('Ver', 'Show')}</button></p>
+      {/if}
+      {#each resultado.registro.avisos || [] as aviso}<p class="lx-rnd-aviso">⚠ {aviso}</p>{/each}
+      {#if resultado.guardadoEnRun}
+        <p>{t('La run ya sabe qué sale en cada zona, cuáles son los iniciales y qué llevan los jefes.', 'The run now knows what appears in each area, the starters and the boss teams.')}{cambiaDatos ? t(' El riesgo, el asistente de combate y la Caja usan los tipos, habilidades y movimientos de la ROM nueva.', ' Risk, the battle assistant and the Box use the types, abilities and moves of the new ROM.') : ''}</p>
+      {:else}
+        <p class="lx-rnd-aviso">⚠ {t('La ROM no es del juego de esta run: no se ha guardado nada en la run.', 'The ROM is not this run’s game: nothing was saved in the run.')}</p>
+      {/if}
+      <span class="lx-rnd-fila">
+        {#if lx?.mostrarArchivo}<button on:click={() => lx.mostrarArchivo(resultado.ruta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
+        <button on:click={() => { estado = 'listo'; ajustes = { ...ajustes, semilla: semillaNueva() } }}>{t('Hacer otra', 'Make another')}</button>
+        <button class="lx-rnd-principal" on:click={close}>{t('Listo', 'Done')}</button>
+      </span>
+    </div>
+  {:else if !sePuede}
+    <!-- Paso 1: elegir la ROM original -->
+    <div class="lx-rnd-inicio">
+      <svg class="lx-rnd-cartucho" viewBox="0 0 40 44" aria-hidden="true" shape-rendering="crispEdges">
+        <path d="M4 4h25l7 7v29a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#a0a8b8" stroke="#283850" stroke-width="2" />
+        <rect x="9" y="10" width="22" height="17" fill="#c04870" stroke="#283850" stroke-width="2" />
+        <path d="M14 15h12M14 19h8" stroke="#fff" stroke-width="2" />
+        <path d="M9 36h22" stroke="#283850" stroke-width="2" stroke-dasharray="2 2" />
+      </svg>
+      <div class="lx-rnd-inicio-texto">
+        <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma. Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language. Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
-          {#if lx?.mostrarArchivo}<button on:click={() => lx.mostrarArchivo(resultado.ruta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
-          <button on:click={() => { estado = 'listo'; ajustes = { ...ajustes, semilla: semillaNueva() } }}>{t('Hacer otra', 'Make another')}</button>
-          <button class="lx-rnd-principal" on:click={close}>{t('Listo', 'Done')}</button>
-        </span>
-      </div>
-    {:else}
-      <div class="lx-rnd-paso">
-        <b>1. {t('TU ROM', 'YOUR ROM')}</b>
-        <p class="lx-rnd-nota">{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda (en cualquier idioma). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald (any language). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
-        <span class="lx-rnd-fila">
-          <button on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra…', 'Choose another…') : t('Elegir ROM (.gba)…', 'Choose ROM (.gba)…')}</button>
-          {#if rom}<span>{rom.nombre}</span>{/if}
+          <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba)…', 'Choose ROM (.gba)…')}</button>
+          {#if rom}<small>{rom.nombre}</small>{/if}
         </span>
         {#if estado === 'analizando'}<p>{t('Leyendo la ROM…', 'Reading the ROM…')}</p>{/if}
-        {#if analisis}
-          {#if analisis.juego?.compatible}
-            <p><b>{analisis.juego.nombre}</b> ({analisis.juego.codigo}, {analisis.juego.idioma}{analisis.juego.revision ? `, rev. ${analisis.juego.revision}` : ''})</p>
-            <ul class="lx-rnd-encontrado">
-              {#each ENCONTRADO as [k, e, n, f]}
-                <li class:lx-rnd-falta={!f(analisis)}>{marca(f(analisis))} {t(e, n)}{detalle(f(analisis)) ? ` (${detalle(f(analisis))})` : ''}</li>
-              {/each}
-            </ul>
-            {#if analisis.problemas?.length}
-              <p class="lx-rnd-aviso">⚠ {analisis.problemas.join(' ')} {t('Si es una ROM ya aleatorizada o un hack, usa la original.', 'If it is an already randomized ROM or a hack, use the original.')}</p>
-            {/if}
-            {#if !coincide && juegoRun}
-              <p class="lx-rnd-aviso">⚠ {t(`Esta run es de otro juego: puedes crear la ROM, pero la run no podrá usar su registro.`, `This run is for another game: you can create the ROM, but the run will not use its log.`)}</p>
-            {/if}
-          {:else}
-            <p class="lx-rnd-aviso">⚠ {analisis.problemas?.join(' ')}</p>
-          {/if}
+        {#if analisis && !sePuede}
+          <p class="lx-rnd-aviso">⚠ {analisis.problemas?.join(' ') || t('No encuentro en esta ROM lo que hace falta para aleatorizarla.', 'This ROM is missing what is needed to randomize it.')} {t('Si es una ROM ya aleatorizada o un hack, usa la original.', 'If it is an already randomized ROM or a hack, use the original.')}</p>
         {/if}
       </div>
-
-      {#if sePuede}
-        <div class="lx-rnd-paso">
-          <b>2. {t('QUÉ CAMBIA', 'WHAT CHANGES')}</b>
-          <div class="lx-rnd-grupos">
-            <fieldset disabled={!analisis.salvajes}>
-              <legend>{t('Pokémon salvajes', 'Wild Pokémon')}</legend>
-              <select bind:value={ajustes.salvajes.modo}>
-                <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
-                <option value="unoAuno">{t('1 a 1 por especie', '1-to-1 per species')}</option>
-                <option value="zona">{t('Al azar por zona', 'Random per area')}</option>
-                <option value="fuerza">{t('Por fuerza parecida', 'Similar strength')}</option>
-              </select>
-              <small>{ajustes.salvajes.modo === 'unoAuno' ? t('Cada especie pasa a ser siempre la misma (todos los Zigzagoon, por ejemplo, pasan a ser Ralts).', 'Each species always becomes the same one.') : ajustes.salvajes.modo === 'zona' ? t('Cada zona, sus especies al azar (mismas proporciones).', 'Each area gets its own random species.') : ajustes.salvajes.modo === 'fuerza' ? t('Como el 1 a 1, pero por una de total de estadísticas parecido.', 'Like 1-to-1, but with a similar stat total.') : ''}</small>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.salvajes.mismaEtapa} /> {t('Respetar la etapa (básicos por básicos, finales por finales)', 'Keep the stage (basic for basic, final for final)')}</label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.salvajes.sinLegendarios} /> {t('Sin legendarios', 'No legendaries')}</label>
-              <label>{t('Subir niveles', 'Raise levels')} <select bind:value={ajustes.salvajes.subirNivel}>{#each PCT as p}<option value={p}>{p ? `+${p} %` : t('No', 'No')}</option>{/each}</select></label>
-            </fieldset>
-
-            <fieldset disabled={!analisis.iniciales}>
-              <legend>{t('Iniciales', 'Starters')}</legend>
-              <select bind:value={ajustes.iniciales.modo}>
-                <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
-                <option value="azar">{t('Al azar', 'Random')}</option>
-                <option value="tresEtapas">{t('Al azar, con 3 etapas', 'Random, 3 stages')}</option>
-              </select>
-              <label>{t('Tipos', 'Types')}
-                <select bind:value={ajustes.iniciales.triangulo} disabled={ajustes.iniciales.modo === 'mantener'}>
-                  <option value="no">{t('Cualquiera', 'Any')}</option>
-                  <option value="clasico">{t('Planta, Fuego y Agua', 'Grass, Fire and Water')}</option>
-                  <option value="cualquiera">{t('Triángulo de tipos (cada uno gana al siguiente)', 'Type triangle (each beats the next)')}</option>
-                </select>
-              </label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.iniciales.sinLegendarios} /> {t('Sin legendarios', 'No legendaries')}</label>
-            </fieldset>
-
-            <fieldset disabled={!analisis.entrenadores}>
-              <legend>{t('Entrenadores y jefes', 'Trainers and bosses')}</legend>
-              <select bind:value={ajustes.entrenadores.modo}>
-                <option value="mantener">{t('No cambiar sus Pokémon', 'Keep their Pokémon')}</option>
-                <option value="azar">{t('Al azar', 'Random')}</option>
-                <option value="fuerza">{t('Por fuerza parecida', 'Similar strength')}</option>
-              </select>
-              <label>{t('Líderes y Alto Mando', 'Leaders and Elite Four')}
-                <select bind:value={ajustes.entrenadores.jefes}>
-                  <option value="original">{t('Con su tipo de siempre', 'Their usual type')}</option>
-                  <option value="azar">{t('Con otro tipo al azar', 'Another random type')}</option>
-                  <option value="no">{t('Sin tipo', 'No type')}</option>
-                </select>
-              </label>
-              <label>{t('Los demás', 'Everyone else')}
-                <select bind:value={ajustes.entrenadores.tema}>
-                  <option value="no">{t('Sin tipo', 'No type')}</option>
-                  <option value="clase">{t('Por su clase (Nadador: Agua…)', 'By class (Swimmer: Water…)')}</option>
-                  <option value="azar">{t('Un tipo al azar cada uno', 'A random type each')}</option>
-                </select>
-              </label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.entrenadores.mismaEtapa} /> {t('Respetar la etapa (básicos por básicos, finales por finales)', 'Keep the stage (basic for basic, final for final)')}</label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.entrenadores.rivalInicial} /> {t('El rival lleva su inicial', 'Rival carries their starter')}</label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.entrenadores.sinLegendarios} /> {t('Sin legendarios', 'No legendaries')}</label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.entrenadores.nombres} /> {t('Mezclar los nombres de los entrenadores normales', 'Shuffle regular trainer names')}</label>
-            </fieldset>
-
-            <fieldset disabled={!analisis.entrenadores}>
-              <legend>{t('Dificultad de los combates', 'Battle difficulty')}</legend>
-              <label>{t('Subir niveles', 'Raise levels')} <select bind:value={ajustes.entrenadores.subirNivel}>{#each PCT as p}<option value={p}>{p ? `+${p} %` : t('No', 'No')}</option>{/each}</select></label>
-              <label>{t('Totalmente evolucionados desde', 'Fully evolved from')}
-                <select bind:value={ajustes.entrenadores.evolucionados}>
-                  <option value={0}>{t('No', 'No')}</option>
-                  {#each [25, 30, 35, 40, 45, 50] as n}<option value={n}>{t('Nv.', 'Lv.')} {n}</option>{/each}
-                </select>
-              </label>
-              <label>{t('Objetos equipados', 'Held items')}
-                <select bind:value={ajustes.entrenadores.objetos}>
-                  <option value="mantener">{t('Los de siempre', 'Unchanged')}</option>
-                  <option value="jefes">{t('Solo los jefes', 'Bosses only')}</option>
-                  <option value="importantes">{t('Jefes, rivales y villanos', 'Bosses, rivals and villains')}</option>
-                  <option value="todos">{t('Todos', 'Everyone')}</option>
-                </select>
-              </label>
-              <label>{t('Qué objetos', 'Which items')}
-                <select bind:value={ajustes.entrenadores.objetosClase} disabled={ajustes.entrenadores.objetos === 'mantener'}>
-                  <option value="sensatos">{t('Con sentido (Restos, el de su tipo…)', 'Sensible (Leftovers, type boosters…)')}</option>
-                  <option value="bayas">{t('Solo bayas', 'Berries only')}</option>
-                </select>
-              </label>
-              <label>{t('Pokémon de más · jefes y rivales', 'Extra Pokémon · bosses and rivals')}
-                <select bind:value={ajustes.entrenadores.extraJefes} disabled={!analisis.libre}>{#each [0, 1, 2, 3] as n}<option value={n}>{n ? `+${n}` : t('No', 'No')}</option>{/each}</select>
-              </label>
-              <label>{t('Pokémon de más · el resto', 'Extra Pokémon · everyone else')}
-                <select bind:value={ajustes.entrenadores.extraResto} disabled={!analisis.libre}>{#each [0, 1, 2] as n}<option value={n}>{n ? `+${n}` : t('No', 'No')}</option>{/each}</select>
-              </label>
-              <small>{analisis.libre ? t('Hasta 6 por equipo, al nivel del más fuerte.', 'Up to 6 per team, at the level of the strongest.') : t('No hay espacio libre en esta ROM para Pokémon de más.', 'No free space in this ROM for extra Pokémon.')}</small>
-            </fieldset>
-
-            <fieldset>
-              <legend>{t('Tipos, habilidades y movimientos', 'Types, abilities and moves')}</legend>
-              <label>{t('Tipos', 'Types')}
-                <select bind:value={ajustes.tipos.modo}>
-                  <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
-                  <option value="linea">{t('Al azar, igual en toda la línea evolutiva', 'Random, same for the whole line')}</option>
-                  <option value="azar">{t('Totalmente al azar', 'Fully random')}</option>
-                </select>
-              </label>
-              <label>{t('Habilidades', 'Abilities')}
-                <select bind:value={ajustes.habilidades.modo}>
-                  <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
-                  <option value="linea">{t('Al azar, igual en toda la línea evolutiva', 'Random, same for the whole line')}</option>
-                  <option value="azar">{t('Totalmente al azar', 'Fully random')}</option>
-                </select>
-              </label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} /> {t('Sin Superguarda', 'No Wonder Guard')}</label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} /> {t('Sin habilidades que no hacen nada en combate (Hedor, Más, Menos, Fuga, Ausente…)', 'No abilities that do nothing in battle (Stench, Plus, Minus, Run Away, Truant…)')}</label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} /> {t('Evolucionar sin intercambiar: Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20', 'Evolve without trading: Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20')}</label>
-              <label>{t('Movimientos por nivel', 'Level-up moves')}
-                <select bind:value={ajustes.movimientos.modo}>
-                  <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
-                  <option value="azar">{t('Al azar (siempre con un ataque desde el principio)', 'Random (always an attack from the start)')}</option>
-                </select>
-              </label>
-              <label>{t('De su tipo', 'Of its type')}
-                <select bind:value={ajustes.movimientos.mismoTipo} disabled={ajustes.movimientos.modo === 'mantener'}>
-                  {#each [0, 25, 40, 60, 80] as p}<option value={p}>{p} %</option>{/each}
-                </select>
-              </label>
-              <label title={t('Parte de los movimientos que salen son ataques buenos para el nivel en que se aprenden (ni flojos como Chupavidas ni, al principio, demasiado fuertes); el resto, cualquiera', 'Part of the moves are good attacks for the level they are learnt at; the rest, anything')}>{t('Ataques buenos', 'Good attacks')}
-                <select bind:value={ajustes.movimientos.danino} disabled={ajustes.movimientos.modo === 'mantener'}>
-                  {#each [0, 30, 50, 70, 90] as p}<option value={p}>{p} %</option>{/each}
-                </select>
-              </label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.movimientos.sinMalos} disabled={ajustes.movimientos.modo === 'mantener'} /> {t('Sin movimientos malos (Salpicadura, Canto Mortal, Autodestrucción, Explosión, Ronquido…)', 'No bad moves (Splash, Perish Song, Self-Destruct, Explosion, Snore…)')}</label>
-              {#if cambiaDatos}<small>{t('El riesgo y el asistente de combate usarán los tipos, habilidades y movimientos de la ROM nueva.', 'Risk and the battle assistant will use the types, abilities and moves of the new ROM.')}</small>{/if}
-            </fieldset>
-
-            <fieldset disabled={!analisis.mt && !analisis.compatMT}>
-              <legend>{t('MT, MO y tutores', 'TMs, HMs and tutors')}</legend>
-              <label>{t('Movimientos de las MT', 'TM moves')}
-                <select bind:value={ajustes.mt.modo} disabled={!analisis.mt}>
-                  <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
-                  <option value="azar">{t('Al azar (las MO no cambian)', 'Random (HMs stay)')}</option>
-                </select>
-              </label>
-              <label>{t('Movimientos de los tutores', 'Tutor moves')}
-                <select bind:value={ajustes.tutores.modo} disabled={!analisis.tutores}>
-                  <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
-                  <option value="azar">{t('Al azar', 'Random')}</option>
-                </select>
-              </label>
-              <label>{t('Ataques que hacen daño', 'Damaging moves')}
-                <select bind:value={ajustes.mt.danino} disabled={ajustes.mt.modo === 'mantener' && ajustes.tutores.modo === 'mantener'}>
-                  {#each [30, 45, 60, 75, 90] as p}<option value={p}>{p} %</option>{/each}
-                </select>
-              </label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.mt.campo} disabled={ajustes.mt.modo === 'mantener'} /> {t('Dejar Excavar y Daño Secreto (se usan fuera de combate)', 'Keep Dig and Secret Power (field use)')}</label>
-              <label>{t('Quién aprende cada MT y tutor', 'Who learns each TM and tutor')}
-                <select bind:value={ajustes.compat.modo} disabled={!analisis.compatMT}>
-                  <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
-                  <option value="tipo">{t('Al azar, mejor si es de su tipo', 'Random, favouring its type')}</option>
-                  <option value="azar">{t('Totalmente al azar', 'Fully random')}</option>
-                  <option value="total">{t('Todos pueden aprenderlo todo', 'Everyone learns everything')}</option>
-                </select>
-              </label>
-              <label>{t('Las MO', 'HMs')}
-                <select bind:value={ajustes.compat.mo} disabled={!analisis.compatMT}>
-                  <option value="original">{t('Las aprende quien siempre', 'Usual Pokémon learn them')}</option>
-                  <option value="igual">{t('Como las MT', 'Same as TMs')}</option>
-                  <option value="todos">{t('Todos pueden aprenderlas', 'Everyone can learn them')}</option>
-                </select>
-              </label>
-              <small>{t('Una evolución siempre puede aprender lo que aprendía su preevolución.', 'An evolution can always learn what its pre-evolution could.')}{!analisis.tutores && analisis.juego?.familia === 'rs' ? t(' Rubí y Zafiro no tienen tutores.', ' Ruby and Sapphire have no tutors.') : ''}</small>
-            </fieldset>
-
-            <fieldset disabled={!analisis.objetosSuelo && !analisis.objetosOcultos && !analisis.regalos && !analisis.tiendas}>
-              <legend>{t('Objetos y tiendas', 'Items and shops')}</legend>
-              <label>{t('Objetos del suelo', 'Field items')}
-                <select bind:value={ajustes.objetosSuelo.modo} disabled={!analisis.objetosSuelo && !analisis.objetosOcultos && !analisis.regalos}>
-                  <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
-                  <option value="mezclar">{t('Mezclar los que hay', 'Shuffle them')}</option>
-                  <option value="azar">{t('Al azar (una MT sigue siendo una MT)', 'Random (a TM stays a TM)')}</option>
-                </select>
-              </label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.objetosSuelo.ocultos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetosOcultos} /> {t('También los ocultos (los del Buscaobjetos)', 'Hidden items too (Itemfinder)')}</label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.objetosSuelo.regalos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.regalos} /> {t('Y los que regalan los personajes (la Poción del tour, las MT de los líderes…)', 'And NPC gifts (the tour Potion, leaders’ TMs…)')}</label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.objetosSuelo.pc} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetoPC} /> {t('Y la Poción del PC', 'And the PC Potion')}</label>
-              <label>{t('Tiendas', 'Shops')}
-                <select bind:value={ajustes.tiendas.modo} disabled={!analisis.tiendas}>
-                  <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
-                  <option value="azar">{t('Al azar', 'Random')}</option>
-                </select>
-              </label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.tiendas.basicos} disabled={ajustes.tiendas.modo === 'mantener'} /> {t('Que sigan vendiendo Poké Balls y Pociones', 'Keep selling Poké Balls and Potions')}</label>
-              <small>{t('Los objetos clave y las MO no se tocan nunca. Lo que dicen los personajes al darte algo sigue nombrando el objeto de antes.', 'Key items and HMs are never touched. What NPCs say when giving you something still names the old item.')}</small>
-            </fieldset>
-          </div>
-        </div>
-
-        <div class="lx-rnd-paso">
-          <b>3. {t('CREAR', 'CREATE')}</b>
-          <span class="lx-rnd-fila">
-            <label>{t('Semilla', 'Seed')} <input class="lx-rnd-semilla" bind:value={ajustes.semilla} maxlength="24" /></label>
-            <button on:click={() => (ajustes = { ...ajustes, semilla: semillaNueva() })} title={t('Otra semilla', 'New seed')}>🎲</button>
-            <small>{t('Misma semilla y mismos ajustes = misma ROM.', 'Same seed and settings = same ROM.')}</small>
-          </span>
-          <label class="lx-rnd-nombre">{t('Nombre del archivo', 'File name')}
-            <input bind:value={nombreArchivo} placeholder={rom ? `${rom.nombre.replace(/\.[^.]+$/, '')} (Lockedex ${ajustes.semilla})` : ''} maxlength="120" /><small>.gba</small>
-          </label>
-          <small>{t('Se guarda en la carpeta de tu ROM, sin tocar la original. El .sav del emulador suele llevar el mismo nombre que la ROM.', 'Saved next to your ROM, without touching the original. Emulator saves usually share the ROM name.')}</small>
-          <button class="lx-rnd-principal lx-rnd-crear" disabled={estado === 'creando' || !ajustes.semilla} on:click={crear}>
-            {estado === 'creando' ? t('Creando…', 'Creating…') : t('Crear ROM aleatoria', 'Create random ROM')}
-          </button>
-        </div>
-      {/if}
+    </div>
+  {:else}
+    <!-- La ROM elegida -->
+    <div class="lx-rnd-rom">
+      <svg class="lx-rnd-cartucho lx-rnd-cartucho-mini" viewBox="0 0 40 44" aria-hidden="true" shape-rendering="crispEdges">
+        <path d="M4 4h25l7 7v29a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#a0a8b8" stroke="#283850" stroke-width="3" />
+        <rect x="9" y="10" width="22" height="17" fill="#c04870" stroke="#283850" stroke-width="3" />
+      </svg>
+      <div class="lx-rnd-rom-nombre">
+        <b>{analisis.juego.nombre}</b>
+        <small>{analisis.juego.codigo} · {analisis.juego.idioma}{analisis.juego.revision ? ` · rev. ${analisis.juego.revision}` : ''} · {rom.nombre}</small>
+      </div>
+      <details class="lx-rnd-encontrado">
+        <summary>{t(`Encontrado: ${encontrados} de ${ENCONTRADO.length}`, `Found: ${encontrados} of ${ENCONTRADO.length}`)}</summary>
+        <ul>
+          {#each ENCONTRADO as [k, e, n, f]}
+            <li class:lx-rnd-falta={!f(analisis)}>{marca(f(analisis))} {t(e, n)}{detalle(f(analisis)) ? ` (${detalle(f(analisis))})` : ''}</li>
+          {/each}
+        </ul>
+      </details>
+      <button on:click={elegirRom} disabled={estado === 'creando'}>{t('Cambiar', 'Change')}</button>
+    </div>
+    {#if analisis.problemas?.length}
+      <p class="lx-rnd-aviso lx-rnd-margen">⚠ {analisis.problemas.join(' ')} {t('Si es una ROM ya aleatorizada o un hack, usa la original.', 'If it is an already randomized ROM or a hack, use the original.')}</p>
     {/if}
-    {#if error}<p class="lx-rnd-error">{error}</p>{/if}
-  </div>
+    {#if !coincide && juegoRun}
+      <p class="lx-rnd-aviso lx-rnd-margen">⚠ {t('Esta run es de otro juego: puedes crear la ROM, pero la run no podrá usar su registro.', 'This run is for another game: you can create the ROM, but the run will not use its log.')}</p>
+    {/if}
+
+    <div class="lx-rnd-rapidos">
+      <span>{t('Empezar desde', 'Start from')}</span>
+      {#each RAPIDOS as r}
+        <button class:lx-on={rapido === r.id} title={r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
+      {/each}
+      {#if rapido}<small role="status">{t(`Puesto «${RAPIDOS.find((x) => x.id === rapido)?.nombre}»: retócalo a tu gusto.`, `«${RAPIDOS.find((x) => x.id === rapido)?.nombre}» applied: tweak it as you like.`)}</small>{/if}
+    </div>
+
+    <div class="lx-rnd-editor">
+      <nav class="lx-rnd-menu" aria-label={t('Qué cambiar', 'What to change')}>
+        {#each secciones as sec}
+          <button class:lx-sel={seccion === sec.id} class:lx-cambia={sec.hay && sec.cambia} disabled={!sec.hay} aria-current={seccion === sec.id ? 'true' : undefined} on:click={() => (seccion = sec.id)}>
+            <span>{sec.nombre}</span>
+            <small>{sec.hay ? sec.resumen : t('No está en la ROM', 'Not in this ROM')}</small>
+          </button>
+        {/each}
+      </nav>
+
+      <div class="lx-rnd-panel">
+        {#if actual && !actual.hay}
+          <p class="lx-rnd-nota">{t('Esto no lo he encontrado en tu ROM.', 'I could not find this in your ROM.')}</p>
+        {:else if seccion === 'salvajes'}
+          <h3>{t('Pokémon salvajes', 'Wild Pokémon')}</h3>
+          <Opcion
+            etiqueta={t('Cómo cambian', 'How they change')}
+            opciones={[
+              ['mantener', t('No cambian', 'Unchanged')],
+              ['unoAuno', t('1 a 1', '1-to-1'), t('Cada especie pasa a ser siempre la misma: todos los Zigzagoon, por ejemplo, pasan a ser Ralts.', 'Each species always becomes the same one: every Zigzagoon becomes, say, Ralts.')],
+              ['zona', t('Por zona', 'Per area'), t('Cada zona, sus especies al azar, con las mismas proporciones.', 'Each area gets its own random species, same proportions.')],
+              ['fuerza', t('Por fuerza', 'By strength'), t('Como el 1 a 1, pero por una especie de fuerza parecida (total de estadísticas).', 'Like 1-to-1, but with a species of similar stat total.')]
+            ]}
+            bind:value={ajustes.salvajes.modo} />
+          <Opcion etiqueta={t('Respetar la etapa', 'Keep the stage')} opciones={SI_NO} bind:value={ajustes.salvajes.mismaEtapa} disabled={ajustes.salvajes.modo === 'mantener'} ayuda={t('Básicos por básicos y finales por finales.', 'Basic for basic, final for final.')} />
+          <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.salvajes.sinLegendarios} disabled={ajustes.salvajes.modo === 'mantener'} />
+          <Opcion etiqueta={t('Subir niveles', 'Raise levels')} opciones={PCTS} bind:value={ajustes.salvajes.subirNivel} />
+        {:else if seccion === 'iniciales'}
+          <h3>{t('Iniciales', 'Starters')}</h3>
+          <Opcion
+            etiqueta={t('Cómo cambian', 'How they change')}
+            opciones={[
+              ['mantener', t('No cambian', 'Unchanged')],
+              ['azar', t('Al azar', 'Random')],
+              ['tresEtapas', t('Al azar, 3 etapas', 'Random, 3 stages'), t('Tres Pokémon que evolucionan dos veces, como los de siempre.', 'Three Pokémon that evolve twice, like the usual ones.')]
+            ]}
+            bind:value={ajustes.iniciales.modo} />
+          <Opcion
+            etiqueta={t('Tipos', 'Types')}
+            opciones={[
+              ['no', t('Cualquiera', 'Any')],
+              ['clasico', t('Planta, Fuego y Agua', 'Grass, Fire, Water')],
+              ['cualquiera', t('Triángulo', 'Triangle'), t('Tres tipos en los que cada uno gana al siguiente.', 'Three types where each beats the next.')]
+            ]}
+            bind:value={ajustes.iniciales.triangulo}
+            disabled={ajustes.iniciales.modo === 'mantener'} />
+          <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.iniciales.sinLegendarios} disabled={ajustes.iniciales.modo === 'mantener'} />
+        {:else if seccion === 'entrenadores'}
+          <h3>{t('Entrenadores y jefes', 'Trainers and bosses')}</h3>
+          <Opcion
+            etiqueta={t('Sus Pokémon', 'Their Pokémon')}
+            opciones={[
+              ['mantener', t('No cambian', 'Unchanged')],
+              ['azar', t('Al azar', 'Random')],
+              ['fuerza', t('Por fuerza', 'By strength'), t('Cada Pokémon, por uno de fuerza parecida.', 'Each Pokémon, by one of similar strength.')]
+            ]}
+            bind:value={ajustes.entrenadores.modo} />
+          <Opcion
+            etiqueta={t('Líderes y Alto Mando', 'Leaders and Elite Four')}
+            opciones={[
+              ['original', t('Su tipo de siempre', 'Their usual type')],
+              ['azar', t('Otro tipo al azar', 'Another random type')],
+              ['no', t('Sin tipo', 'No type')]
+            ]}
+            bind:value={ajustes.entrenadores.jefes}
+            disabled={ajustes.entrenadores.modo === 'mantener'} />
+          <Opcion
+            etiqueta={t('Los demás', 'Everyone else')}
+            opciones={[
+              ['no', t('Sin tipo', 'No type')],
+              ['clase', t('Por su clase', 'By class'), t('Nadador con Pokémon de Agua, Cazabichos con Bicho…', 'Swimmers with Water, Bug Catchers with Bug…')],
+              ['azar', t('Un tipo al azar', 'A random type')]
+            ]}
+            bind:value={ajustes.entrenadores.tema}
+            disabled={ajustes.entrenadores.modo === 'mantener'} />
+          <Opcion etiqueta={t('Respetar la etapa', 'Keep the stage')} opciones={SI_NO} bind:value={ajustes.entrenadores.mismaEtapa} disabled={ajustes.entrenadores.modo === 'mantener'} ayuda={t('Básicos por básicos y finales por finales.', 'Basic for basic, final for final.')} />
+          <Opcion etiqueta={t('El rival lleva su inicial', 'Rival carries their starter')} opciones={SI_NO} bind:value={ajustes.entrenadores.rivalInicial} disabled={ajustes.entrenadores.modo === 'mantener'} />
+          <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.entrenadores.sinLegendarios} disabled={ajustes.entrenadores.modo === 'mantener'} />
+          <Opcion etiqueta={t('Mezclar sus nombres', 'Shuffle their names')} opciones={SI_NO} bind:value={ajustes.entrenadores.nombres} ayuda={t('Los de los entrenadores normales; los jefes se quedan con el suyo.', 'Regular trainers only; bosses keep theirs.')} />
+        {:else if seccion === 'dificultad'}
+          <h3>{t('Dificultad de los combates', 'Battle difficulty')}</h3>
+          <Opcion etiqueta={t('Subir niveles', 'Raise levels')} opciones={PCTS} bind:value={ajustes.entrenadores.subirNivel} ayuda={t('El nivel máximo y el riesgo de Lockedex lo tienen en cuenta.', 'Lockedex level caps and risk take it into account.')} />
+          <Opcion etiqueta={t('Totalmente evolucionados desde', 'Fully evolved from')} opciones={[[0, t('No', 'No')], ...[25, 30, 35, 40, 45, 50].map((n) => [n, t(`Nv. ${n}`, `Lv. ${n}`)])]} bind:value={ajustes.entrenadores.evolucionados} />
+          <Opcion
+            etiqueta={t('Objetos equipados', 'Held items')}
+            opciones={[
+              ['mantener', t('Los de siempre', 'Unchanged')],
+              ['jefes', t('Jefes', 'Bosses')],
+              ['importantes', t('Jefes, rivales y villanos', 'Bosses, rivals, villains')],
+              ['todos', t('Todos', 'Everyone')]
+            ]}
+            bind:value={ajustes.entrenadores.objetos} />
+          <Opcion
+            etiqueta={t('Qué objetos', 'Which items')}
+            opciones={[
+              ['sensatos', t('Con sentido', 'Sensible'), t('Restos, el que potencia su tipo, una baya…', 'Leftovers, a type booster, a berry…')],
+              ['bayas', t('Solo bayas', 'Berries only')]
+            ]}
+            bind:value={ajustes.entrenadores.objetosClase}
+            disabled={ajustes.entrenadores.objetos === 'mantener'} />
+          <Opcion etiqueta={t('Pokémon de más: jefes y rivales', 'Extra Pokémon: bosses and rivals')} opciones={[0, 1, 2, 3].map((n) => [n, n ? `+${n}` : t('No', 'No')])} bind:value={ajustes.entrenadores.extraJefes} disabled={!analisis.libre} />
+          <Opcion
+            etiqueta={t('Pokémon de más: el resto', 'Extra Pokémon: everyone else')}
+            opciones={[0, 1, 2].map((n) => [n, n ? `+${n}` : t('No', 'No')])}
+            bind:value={ajustes.entrenadores.extraResto}
+            disabled={!analisis.libre}
+            ayuda={analisis.libre ? t('Hasta 6 por equipo, al nivel del más fuerte.', 'Up to 6 per team, at the level of the strongest.') : t('No hay espacio libre en esta ROM para Pokémon de más.', 'No free space in this ROM for extra Pokémon.')} />
+        {:else if seccion === 'especies'}
+          <h3>{t('Tipos, habilidades y evoluciones', 'Types, abilities and evolutions')}</h3>
+          <Opcion
+            etiqueta={t('Tipos', 'Types')}
+            opciones={[
+              ['mantener', t('No cambian', 'Unchanged')],
+              ['linea', t('En línea', 'Per line'), t('Al azar, iguales en toda la línea evolutiva.', 'Random, the same for the whole evolution line.')],
+              ['azar', t('Al azar', 'Random'), t('Cada especie, los suyos.', 'Each species, its own.')]
+            ]}
+            bind:value={ajustes.tipos.modo} />
+          <Opcion
+            etiqueta={t('Habilidades', 'Abilities')}
+            opciones={[
+              ['mantener', t('No cambian', 'Unchanged')],
+              ['linea', t('En línea', 'Per line'), t('Al azar, iguales en toda la línea evolutiva.', 'Random, the same for the whole evolution line.')],
+              ['azar', t('Al azar', 'Random'), t('Cada especie, las suyas.', 'Each species, its own.')]
+            ]}
+            bind:value={ajustes.habilidades.modo} />
+          <Opcion etiqueta={t('Sin Superguarda', 'No Wonder Guard')} opciones={SI_NO} bind:value={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} />
+          <Opcion etiqueta={t('Sin habilidades inútiles', 'No useless abilities')} opciones={SI_NO} bind:value={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} ayuda={t('Las que no hacen nada en combate: Hedor, Más, Menos, Fuga, Ausente…', 'Those that do nothing in battle: Stench, Plus, Minus, Run Away, Truant…')} />
+          <Opcion etiqueta={t('Evolucionar sin intercambiar', 'Evolve without trading')} opciones={SI_NO} bind:value={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} ayuda={t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20.')} />
+          {#if cambiaDatos}<p class="lx-rnd-nota">{t('El riesgo y el asistente de combate usarán los tipos, habilidades y movimientos de la ROM nueva.', 'Risk and the battle assistant will use the types, abilities and moves of the new ROM.')}</p>{/if}
+        {:else if seccion === 'movimientos'}
+          <h3>{t('Movimientos por nivel', 'Level-up moves')}</h3>
+          <Opcion
+            etiqueta={t('Qué aprenden', 'What they learn')}
+            opciones={[
+              ['mantener', t('No cambian', 'Unchanged')],
+              ['azar', t('Al azar', 'Random'), t('Siempre con un ataque desde el principio.', 'Always with an attack from the start.')]
+            ]}
+            bind:value={ajustes.movimientos.modo} />
+          <Opcion etiqueta={t('De su tipo', 'Of its type')} opciones={PORC([0, 25, 40, 60, 80])} bind:value={ajustes.movimientos.mismoTipo} disabled={ajustes.movimientos.modo === 'mantener'} />
+          <Opcion etiqueta={t('Ataques buenos', 'Good attacks')} opciones={PORC([0, 30, 50, 70, 90])} bind:value={ajustes.movimientos.danino} disabled={ajustes.movimientos.modo === 'mantener'} ayuda={t('Ataques que van con el nivel en que se aprenden: ni flojos como Chupavidas ni, al principio, demasiado fuertes.', 'Attacks that fit the level they are learnt at: not weak like Leech Life, nor too strong early on.')} />
+          <Opcion etiqueta={t('Sin movimientos malos', 'No bad moves')} opciones={SI_NO} bind:value={ajustes.movimientos.sinMalos} disabled={ajustes.movimientos.modo === 'mantener'} ayuda={t('Salpicadura, Canto Mortal, Autodestrucción, Explosión, Ronquido…', 'Splash, Perish Song, Self-Destruct, Explosion, Snore…')} />
+          {#if cambiaDatos}<p class="lx-rnd-nota">{t('El riesgo y el asistente de combate usarán los tipos, habilidades y movimientos de la ROM nueva.', 'Risk and the battle assistant will use the types, abilities and moves of the new ROM.')}</p>{/if}
+        {:else if seccion === 'mt'}
+          <h3>{t('MT, MO y tutores', 'TMs, HMs and tutors')}</h3>
+          <Opcion
+            etiqueta={t('Movimientos de las MT', 'TM moves')}
+            opciones={[
+              ['mantener', t('No cambian', 'Unchanged')],
+              ['azar', t('Al azar', 'Random'), t('Las MO no cambian. Quien te regala una MT dice el movimiento nuevo.', 'HMs stay. Whoever gives you a TM names the new move.')]
+            ]}
+            bind:value={ajustes.mt.modo}
+            disabled={!analisis.mt} />
+          <Opcion etiqueta={t('Dejar Excavar y Daño Secreto', 'Keep Dig and Secret Power')} opciones={SI_NO} bind:value={ajustes.mt.campo} disabled={ajustes.mt.modo === 'mantener'} ayuda={t('Se usan fuera de combate.', 'They are used outside battle.')} />
+          <Opcion
+            etiqueta={t('Movimientos de los tutores', 'Tutor moves')}
+            opciones={[
+              ['mantener', t('No cambian', 'Unchanged')],
+              ['azar', t('Al azar', 'Random')]
+            ]}
+            bind:value={ajustes.tutores.modo}
+            disabled={!analisis.tutores}
+            ayuda={!analisis.tutores && analisis.juego?.familia === 'rs' ? t('Rubí y Zafiro no tienen tutores.', 'Ruby and Sapphire have no tutors.') : ''} />
+          <Opcion etiqueta={t('Que hagan daño', 'Damaging')} opciones={PORC([30, 45, 60, 75, 90])} bind:value={ajustes.mt.danino} disabled={ajustes.mt.modo === 'mantener' && ajustes.tutores.modo === 'mantener'} />
+          <Opcion
+            etiqueta={t('Quién aprende cada MT', 'Who learns each TM')}
+            opciones={[
+              ['mantener', t('Igual', 'Same')],
+              ['tipo', t('Mejor de su tipo', 'Favour its type'), t('Al azar, con más probabilidad si el movimiento es de su tipo.', 'Random, more likely if the move matches its type.')],
+              ['azar', t('Al azar', 'Random')],
+              ['total', t('Todos todo', 'Everyone everything'), t('Todos pueden aprender todas las MT y tutores.', 'Everyone can learn every TM and tutor.')]
+            ]}
+            bind:value={ajustes.compat.modo}
+            disabled={!analisis.compatMT} />
+          <Opcion
+            etiqueta={t('Las MO', 'HMs')}
+            opciones={[
+              ['original', t('Quien siempre', 'Usual Pokémon')],
+              ['igual', t('Como las MT', 'Same as TMs')],
+              ['todos', t('Todos', 'Everyone')]
+            ]}
+            bind:value={ajustes.compat.mo}
+            disabled={!analisis.compatMT}
+            ayuda={t('Una evolución siempre puede aprender lo que aprendía su preevolución.', 'An evolution can always learn what its pre-evolution could.')} />
+        {:else if seccion === 'objetos'}
+          <h3>{t('Objetos y tiendas', 'Items and shops')}</h3>
+          <Opcion
+            etiqueta={t('Objetos del suelo', 'Field items')}
+            opciones={[
+              ['mantener', t('No cambian', 'Unchanged')],
+              ['mezclar', t('Mezclados', 'Shuffled'), t('Los mismos objetos, en otros sitios.', 'The same items, in other places.')],
+              ['azar', t('Al azar', 'Random'), t('Una MT sigue siendo una MT.', 'A TM stays a TM.')]
+            ]}
+            bind:value={ajustes.objetosSuelo.modo}
+            disabled={!analisis.objetosSuelo && !analisis.objetosOcultos && !analisis.regalos} />
+          <Opcion etiqueta={t('También los ocultos', 'Hidden ones too')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.ocultos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetosOcultos} ayuda={t('Los del Buscaobjetos.', 'The Itemfinder ones.')} />
+          <Opcion etiqueta={t('Y los regalos', 'And gifts')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.regalos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.regalos} ayuda={t('Lo que te dan los personajes: la Poción del dependiente, las MT de los líderes…', 'What NPCs give you: the clerk’s Potion, leaders’ TMs…')} />
+          <Opcion etiqueta={t('Y la Poción del PC', 'And the PC Potion')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.pc} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetoPC} />
+          <Opcion
+            etiqueta={t('Tiendas', 'Shops')}
+            opciones={[
+              ['mantener', t('No cambian', 'Unchanged')],
+              ['azar', t('Al azar', 'Random')]
+            ]}
+            bind:value={ajustes.tiendas.modo}
+            disabled={!analisis.tiendas} />
+          <Opcion etiqueta={t('Siguen vendiendo lo básico', 'Keep the basics')} opciones={SI_NO} bind:value={ajustes.tiendas.basicos} disabled={ajustes.tiendas.modo === 'mantener'} ayuda={t('Poké Balls y Pociones.', 'Poké Balls and Potions.')} />
+          <p class="lx-rnd-nota">{t('Los objetos clave y las MO no se tocan nunca.', 'Key items and HMs are never touched.')}</p>
+        {:else if seccion === 'capturas'}
+          <h3>{t('Capturas', 'Catching')}</h3>
+          <Opcion
+            etiqueta={t('Lo difícil que es capturar', 'How hard it is to catch')}
+            opciones={[
+              ['mantener', t('Como siempre', 'As usual')],
+              ['facil', t('Más fácil', 'Easier'), t('Ninguno por debajo de 120 de ratio de captura (un inicial tiene 45; un Zigzagoon, 255).', 'None below a 120 catch rate (a starter has 45; a Zigzagoon, 255).')],
+              ['muyFacil', t('Mucho más fácil', 'Much easier'), t('Ninguno por debajo de 200.', 'None below 200.')],
+              ['maximo', t('Al máximo', 'Maximum'), t('Todos a 255, como un Zigzagoon.', 'All at 255, like a Zigzagoon.')]
+            ]}
+            bind:value={ajustes.capturas.modo} />
+          <Opcion etiqueta={t('También los legendarios', 'Legendaries too')} opciones={SI_NO} bind:value={ajustes.capturas.legendarios} disabled={ajustes.capturas.modo === 'mantener'} />
+          <p class="lx-rnd-nota">{t('Solo sube los que están por debajo; con los PS bajos y un estado sigue siendo más fácil, como siempre.', 'It only raises those below; low HP and a status still help, as usual.')}</p>
+        {/if}
+      </div>
+    </div>
+
+    <footer class="lx-rnd-pie">
+      <label title={t('Misma semilla y mismos ajustes = misma ROM.', 'Same seed and settings = same ROM.')}>
+        <span>{t('Semilla', 'Seed')}</span>
+        <input class="lx-rnd-semilla" bind:value={ajustes.semilla} maxlength="24" />
+        <button on:click={() => (ajustes = { ...ajustes, semilla: semillaNueva() })} title={t('Otra semilla', 'New seed')} aria-label={t('Otra semilla', 'New seed')}>🎲</button>
+      </label>
+      <label class="lx-rnd-nombre" title={t('Se guarda en la carpeta de tu ROM, sin tocar la original. El .sav del emulador suele llevar el mismo nombre que la ROM.', 'Saved next to your ROM, without touching the original. Emulator saves usually share the ROM name.')}>
+        <span>{t('Archivo', 'File')}</span>
+        <input bind:value={nombreArchivo} placeholder={rom ? `${rom.nombre.replace(/\.[^.]+$/, '')} (Lockedex ${ajustes.semilla})` : ''} maxlength="120" /><small>.gba</small>
+      </label>
+      <button class="lx-rnd-principal lx-rnd-crear" disabled={estado === 'creando' || !ajustes.semilla} on:click={crear}>
+        {estado === 'creando' ? t('Creando…', 'Creating…') : t('Crear ROM aleatoria', 'Create random ROM')}
+      </button>
+    </footer>
+  {/if}
+  {#if error}<p class="lx-rnd-error lx-rnd-margen">{error}</p>{/if}
 </section>
 
 <style>
-  .lx-rnd-mini {
-    padding: 0 8px;
-    border: 1px solid currentColor;
-    border-radius: 4px;
-    font-size: 0.9em;
-  }
+  /* Paleta del Randomizer: papel, tinta azul marino, cabecera rosa a rayas y el rojo de lo elegido (como en las
+     opciones de los juegos de GBA) */
   .lx-rnd {
-    width: min(900px, calc(100vw - 32px));
+    --papel: #f8f8f0;
+    --tinta: #283850;
+    --texto: #303840;
+    --rosa: #c04870;
+    --rosa-osc: #682038;
+    --lateral: #e6eaf2;
+    --rojo: #d83030;
+    width: min(940px, calc(100vw - 32px));
     max-height: calc(100vh - 64px);
     overflow-y: auto;
-    background: #f8f8f0;
-    color: #303840;
-    border: 4px solid #283850;
+    background: var(--papel);
+    color: var(--texto);
+    border: 4px solid var(--tinta);
     border-radius: 12px;
     box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.4);
     font-family: 'LX Pixel', 'VT323', monospace;
@@ -553,25 +751,28 @@
     line-height: 22px;
   }
   :global(.dark) .lx-rnd {
-    background: #1c2430;
-    color: #e0e6ee;
+    --papel: #1c2430;
+    --tinta: #8090a8;
+    --texto: #e0e6ee;
+    --lateral: #232d3b;
+    --rojo: #ff7070;
   }
   header {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 8px 14px;
-    background: #c04870;
+    background: var(--rosa);
     background-image: repeating-linear-gradient(45deg, #c84c78 0 8px, #b84068 8px 16px);
     color: #fff;
   }
   h2 {
     font-size: 24px;
     line-height: 26px;
-    text-shadow: 2px 2px 0 #682038;
+    text-shadow: 2px 2px 0 var(--rosa-osc);
   }
   h2 small {
     font-size: 12px;
@@ -580,39 +781,12 @@
   .lx-rnd-x {
     font-size: 18px;
     padding: 0 6px;
-    background: transparent;
-    border: 0;
-    color: #fff;
+    background: transparent !important;
+    border: 0 !important;
+    color: #fff !important;
   }
-  .lx-rnd-cuerpo {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 12px 14px 16px;
-  }
-  .lx-rnd-paso,
-  .lx-rnd-previo,
-  .lx-rnd-hecho {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 10px;
-    border: 2px solid #283850;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.6);
-  }
-  :global(.dark) .lx-rnd-paso,
-  :global(.dark) .lx-rnd-previo,
-  :global(.dark) .lx-rnd-hecho {
-    background: rgba(255, 255, 255, 0.04);
-    border-color: #8090a8;
-  }
-  .lx-rnd-previo {
-    border-style: dashed;
-  }
-  .lx-rnd-hecho > b:first-child {
-    font-size: 24px;
-    color: #2a8a40;
+  .lx-rnd-margen {
+    margin: 0 14px 8px;
   }
   .lx-rnd-fila {
     display: flex;
@@ -626,10 +800,8 @@
     line-height: 18px;
     opacity: 0.8;
   }
-  .lx-rnd-encontrado {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 16px;
+  .lx-rnd-nota {
+    margin-top: 8px;
   }
   .lx-rnd-falta {
     color: #c03828;
@@ -640,101 +812,331 @@
   .lx-rnd-error {
     color: #c03828;
   }
-  .lx-rnd-grupos {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 10px;
-  }
-  fieldset {
-    min-width: 0;
+
+  /* ROM que ya tenía la run y resultado */
+  .lx-rnd-previo,
+  .lx-rnd-hecho {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 6px 10px 8px;
-    border: 2px solid #c0c8d0;
-    border-radius: 6px;
+    gap: 6px;
+    margin: 12px 14px 0;
+    padding: 8px 10px;
+    border: 2px dashed var(--tinta);
+    border-radius: 8px;
   }
-  fieldset:disabled {
+  .lx-rnd-hecho {
+    margin-bottom: 14px;
+    border-style: solid;
+    background: rgba(255, 255, 255, 0.6);
+  }
+  :global(.dark) .lx-rnd-hecho {
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .lx-rnd-hecho > b:first-child {
+    font-size: 24px;
+    color: #2a8a40;
+  }
+
+  /* Paso 1: elegir la ROM */
+  .lx-rnd-inicio {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    margin: 14px;
+    padding: 22px 24px;
+    border: 3px solid var(--tinta);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: inset 0 0 0 3px #d8dce8;
+  }
+  :global(.dark) .lx-rnd-inicio {
+    background: #18202b;
+    box-shadow: inset 0 0 0 3px #2c3746;
+  }
+  .lx-rnd-cartucho {
+    flex: none;
+    width: 84px;
+    height: auto;
+  }
+  .lx-rnd-inicio-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .lx-rnd-inicio-texto > b {
+    font-size: 24px;
+    line-height: 26px;
+  }
+  .lx-rnd-inicio-texto p {
+    max-width: 56ch;
+  }
+
+  /* La ROM elegida, en una tira */
+  .lx-rnd-rom {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin: 12px 14px 8px;
+    padding: 6px 10px;
+    border: 2px solid var(--tinta);
+    border-radius: 8px;
+    background: #fff;
+  }
+  :global(.dark) .lx-rnd-rom {
+    background: #18202b;
+  }
+  .lx-rnd-cartucho-mini {
+    width: 26px;
+  }
+  .lx-rnd-rom-nombre {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1 1 220px;
+  }
+  .lx-rnd-rom-nombre small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lx-rnd-encontrado {
+    position: relative;
+  }
+  .lx-rnd-encontrado summary {
+    cursor: pointer;
+    font-size: 15px;
+    color: #2a8a40;
+  }
+  .lx-rnd-encontrado ul {
+    position: absolute;
+    right: 0;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    width: max-content;
+    max-width: min(560px, 80vw);
+    gap: 0 18px;
+    margin-top: 4px;
+    padding: 8px 12px;
+    border: 2px solid var(--tinta);
+    border-radius: 8px;
+    background: var(--papel);
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.25);
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  .lx-rnd-encontrado li {
+    white-space: nowrap;
+  }
+
+  /* Empezar desde: puntos de partida */
+  .lx-rnd-rapidos {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    margin: 0 14px 10px;
+  }
+  .lx-rnd-rapidos > span {
+    font-size: 15px;
+    opacity: 0.75;
+  }
+  .lx-rnd-rapidos button {
+    padding: 0 10px;
+    border-radius: 999px;
+  }
+  .lx-rnd-rapidos button.lx-on {
+    background: var(--tinta);
+    color: var(--papel);
+  }
+
+  /* El menú de secciones y su panel */
+  .lx-rnd-editor {
+    display: grid;
+    grid-template-columns: 212px minmax(0, 1fr);
+    min-height: 440px;
+    margin: 0 14px 12px;
+    border: 3px solid var(--tinta);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+  }
+  :global(.dark) .lx-rnd-editor {
+    background: #18202b;
+  }
+  .lx-rnd-menu {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+    background: var(--lateral);
+    border-right: 3px solid var(--tinta);
+  }
+  .lx-rnd-menu button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 4px 10px 4px 26px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--texto);
+    text-align: left;
+    font: inherit;
+  }
+  .lx-rnd-menu button small {
+    color: #8090a4;
+    opacity: 1;
+  }
+  .lx-rnd-menu button.lx-cambia small {
+    color: var(--rosa);
+  }
+  :global(.dark) .lx-rnd-menu button.lx-cambia small {
+    color: #f08cb0;
+  }
+  .lx-rnd-menu button:hover:not(:disabled) {
+    background: rgba(40, 56, 80, 0.07);
+  }
+  /* el cursor ▶ del menú del juego, en la sección abierta */
+  .lx-rnd-menu button.lx-sel {
+    background: #fff;
+  }
+  :global(.dark) .lx-rnd-menu button.lx-sel {
+    background: #18202b;
+  }
+  .lx-rnd-menu button.lx-sel::before {
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 9px;
+    border-left: 9px solid var(--rojo);
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+  }
+  .lx-rnd-menu button:disabled {
     opacity: 0.45;
   }
-  legend {
-    padding: 0 4px;
-    font-size: 18px;
-    color: #c04870;
+  .lx-rnd-menu button:focus-visible {
+    outline: 2px solid var(--tinta);
+    outline-offset: -3px;
   }
-  label {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px 6px;
-  }
-  label input[type='checkbox'] {
-    flex: none;
-    margin-top: 4px;
-  }
-  .lx-rnd-casilla {
-    flex-wrap: nowrap;
-    align-items: flex-start;
-  }
-  label select {
-    flex: 1 1 180px;
-  }
-  select,
-  input:not([type='checkbox']) {
-    max-width: 100%;
+  .lx-rnd-panel {
+    padding: 12px 18px 14px;
     min-width: 0;
-    padding: 1px 4px;
-    border: 2px solid #283850;
-    border-radius: 4px;
-    background: #fff;
-    color: #303840;
-    font: inherit;
-    font-size: 16px;
   }
-  :global(.dark) .lx-rnd select,
-  :global(.dark) .lx-rnd input:not([type='checkbox']) {
-    background: #141c26;
-    color: #e0e6ee;
-    border-color: #8090a8;
+  .lx-rnd-panel h3 {
+    margin-bottom: 4px;
+    padding-bottom: 6px;
+    border-bottom: 3px solid var(--tinta);
+    font-size: 22px;
+    line-height: 26px;
   }
-  .lx-rnd-nombre {
+
+  /* Pie fijo: semilla, nombre y crear */
+  .lx-rnd-pie {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 14px;
+    border-top: 3px solid var(--tinta);
+    background: var(--papel);
+  }
+  .lx-rnd-pie label {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-top: 6px;
+  }
+  .lx-rnd-pie label > span {
+    font-size: 15px;
+    opacity: 0.75;
+  }
+  .lx-rnd-nombre {
+    flex: 1 1 240px;
+    min-width: 0;
   }
   .lx-rnd-nombre input {
     flex: 1;
     min-width: 0;
   }
   .lx-rnd-semilla {
-    width: 220px;
+    width: 130px;
     letter-spacing: 1px;
+  }
+  input {
+    max-width: 100%;
+    min-width: 0;
+    padding: 1px 6px;
+    border: 2px solid var(--tinta);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--texto);
+    font: inherit;
+    font-size: 16px;
+  }
+  :global(.dark) .lx-rnd input {
+    background: #141c26;
   }
   button {
     padding: 2px 10px;
-    border: 2px solid #283850;
+    border: 2px solid var(--tinta);
     border-radius: 4px;
     background: #fff;
-    color: #283850;
+    color: var(--tinta);
     font: inherit;
   }
   :global(.dark) .lx-rnd button {
     background: #24303e;
     color: #e0e6ee;
-    border-color: #8090a8;
   }
   button:disabled {
     opacity: 0.5;
   }
+  .lx-rnd-mini {
+    padding: 0 8px;
+    font-size: 0.9em;
+  }
   .lx-rnd-principal {
-    background: #c04870 !important;
+    background: var(--rosa) !important;
     color: #fff !important;
-    border-color: #682038 !important;
+    border-color: var(--rosa-osc) !important;
+    box-shadow: 2px 2px 0 var(--rosa-osc);
   }
   .lx-rnd-crear {
-    align-self: flex-start;
+    margin-left: auto;
     padding: 4px 18px;
-    font-size: 22px;
+    font-size: 21px;
+  }
+
+  @media (max-width: 720px) {
+    .lx-rnd-editor {
+      grid-template-columns: 1fr;
+      min-height: 0;
+    }
+    .lx-rnd-menu {
+      flex-direction: row;
+      overflow-x: auto;
+      padding: 0;
+      border-right: 0;
+      border-bottom: 3px solid var(--tinta);
+    }
+    .lx-rnd-menu button {
+      flex: none;
+      padding: 4px 10px 4px 22px;
+    }
+    .lx-rnd-inicio {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .lx-rnd-crear {
+      margin-left: 0;
+      width: 100%;
+    }
   }
 </style>
