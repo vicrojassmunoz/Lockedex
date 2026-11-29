@@ -294,17 +294,17 @@
             {/if}
             <dt>{t('ORIGEN', 'ORIGIN')}</dt>
             <dd>{origenDe(elegido)}</dd>
+            {#if evos.length}
+              <dt>{t('EVOLUCIÓN', 'EVOLUTION')}</dt>
+              <dd>
+                {#each evos as e, i}{#if i}<br />{/if}{e.nombre} · {e.como}{#if e.ya} <small class="lx-evo-ya">{t('¡al subir de nivel!', 'on next level up!')}</small>{/if}{/each}
+              </dd>
+            {/if}
             {#if habsPosibles && (habsPosibles.normales?.length || habsPosibles.oculta)}
               <dt>{t('HABILIDAD', 'ABILITY')}</dt>
               <dd>
                 {#each habsPosibles.normales || [] as h, i}{#if i}{' / '}{/if}<span class="cursor-help" data-lx-hab={habDe(h)?.en || h}>{nombreHab(h)}</span>{/each}
                 {#if habsPosibles.oculta}<small> · {t('oculta', 'hidden')}: <span class="cursor-help" data-lx-hab={habDe(habsPosibles.oculta)?.en || habsPosibles.oculta}>{nombreHab(habsPosibles.oculta)}</span></small>{/if}
-              </dd>
-            {/if}
-            {#if evos.length}
-              <dt>{t('EVOLUCIÓN', 'EVOLUTION')}</dt>
-              <dd>
-                {#each evos as e, i}{#if i}<br />{/if}{e.nombre} · {e.como}{#if e.ya} <small class="lx-evo-ya">{t('¡al subir de nivel!', 'on next level up!')}</small>{/if}{/each}
               </dd>
             {/if}
             {#if vida(elegido)}

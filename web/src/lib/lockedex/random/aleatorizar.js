@@ -21,6 +21,7 @@
 //   tiendas:      { modo: 'mantener' | 'azar', basicos },
 //   evoluciones:  { imposibles (las de intercambio, por nivel o con piedra) }
 //   capturas:     { modo: 'mantener' | 'facil' | 'muyFacil' | 'maximo', legendarios } (ratio de captura mínimo)
+//   estaticos:    { modo: 'mantener' | 'azar' | 'fuerza', legendarios (legendario por legendario) }: regalos y fijos
 // }
 // datos = { especies (gen3.json: índice interno → { p: alias }), legendarios: Set de alias,
 //           movimientos: { id → { tipo, potencia } }, caracteres (tabla de texto de gen3.json) }
@@ -113,7 +114,8 @@ export const AJUSTES_POR_DEFECTO = {
   objetosSuelo: { modo: 'mantener', ocultos: true, regalos: true, pc: true },
   tiendas: { modo: 'mantener', basicos: true },
   evoluciones: { imposibles: true },
-  capturas: { modo: 'mantener', legendarios: false }
+  capturas: { modo: 'mantener', legendarios: false },
+  estaticos: { modo: 'azar', legendarios: true }
 }
 
 // Ajustes completos: los que faltan (de versiones anteriores del registro), con su valor por defecto
@@ -829,50 +831,46 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     compatCambiada = true
   }
 
-  // 7b. Diálogos: quien regala una MT y los tutores nombran en sus textos el movimiento que enseñaban («Esa MT
-  // contiene TUMBA ROCAS»). Se cambia por el nuevo, con los nombres de la tabla de la ROM (en su idioma). Se
-  // miran los textos (loadword 0 = 0F 00 puntero) cerca de cada «giveitem» de una MT cambiada y de cada
-  // «setvar VAR_0x8005, n» de un tutor cambiado, y solo se tocan los que nombran ese movimiento. Si el texto
-  // crece, se copia al espacio libre y los guiones que lo usaban apuntan a la copia.
-  const dialogos = []
-  const conNombresMov = Number.isInteger(analisis.nombresMov)
-  if ((mtCambiadas || tutCambiados) && !conNombresMov) avisos.push('No encuentro los nombres de los movimientos: los tutores y quien regala MT nombran en sus diálogos el movimiento de antes.')
-  if ((mtCambiadas || tutCambiados) && conNombresMov) {
-    const nombreRom = (id) => {
-      const o = analisis.nombresMov + id * 13
-      const out = []
-      for (let k = 0; k < 12 && b[o + k] !== 0xff; k++) out.push(b[o + k])
-      return out
+  // Textos que nombran algo (un movimiento, una especie) cerca de un guion: se cambia el nombre por el nuevo, con
+  // los nombres de la tabla de la ROM (en su idioma). Se miran los textos (loadword 0 = 0F 00 puntero) de una
+  // ventana y solo se tocan los que lo nombran. Si el texto crece, se copia al espacio libre y los guiones que lo
+  // usaban apuntan a la copia
+  const SEPARADOR = new Set([0x00, 0xfe, 0xfa, 0xfb]) // espacio y saltos de línea
+  const esLetra = (c) => c !== undefined && ((c >= 0x01 && c <= 0x2f) || (c >= 0xa1 && c <= 0xaa) || (c >= 0xbb && c <= 0xee))
+  const leerTexto = (o) => {
+    const out = []
+    for (let k = 0; k < 1000 && o + k < b.length; k++) {
+      out.push(b[o + k])
+      if (b[o + k] === 0xff) return out
     }
-    const SEPARADOR = new Set([0x00, 0xfe, 0xfa, 0xfb]) // espacio y saltos de línea
-    const esLetra = (c) => c !== undefined && ((c >= 0x01 && c <= 0x2f) || (c >= 0xa1 && c <= 0xaa) || (c >= 0xbb && c <= 0xee))
-    const leerTexto = (o) => {
-      const out = []
-      for (let k = 0; k < 1000 && o + k < b.length; k++) {
-        out.push(b[o + k])
-        if (b[o + k] === 0xff) return out
-      }
-      return null
+    return null
+  }
+  const reemplazar = (txt, viejo, nuevo) => {
+    const out = []
+    let n = 0
+    for (let i = 0; i < txt.length; ) {
+      let ok = viejo.length > 0 && i + viejo.length <= txt.length && !esLetra(txt[i - 1]) && !esLetra(txt[i + viejo.length])
+      for (let k = 0; ok && k < viejo.length; k++) ok = viejo[k] === 0x00 ? SEPARADOR.has(txt[i + k]) : txt[i + k] === viejo[k]
+      // el nombre nuevo va como una pieza aparte, para que otro cambio no lo vuelva a cambiar
+      if (ok) {
+        out.push({ bytes: nuevo })
+        i += viejo.length
+        n++
+      } else out.push(txt[i++])
     }
-    const reemplazar = (txt, viejo, nuevo) => {
-      const out = []
-      let n = 0
-      for (let i = 0; i < txt.length; ) {
-        let ok = viejo.length > 0 && i + viejo.length <= txt.length && !esLetra(txt[i - 1]) && !esLetra(txt[i + viejo.length])
-        for (let k = 0; ok && k < viejo.length; k++) ok = viejo[k] === 0x00 ? SEPARADOR.has(txt[i + k]) : txt[i + k] === viejo[k]
-        // el nombre nuevo va como una pieza aparte, para que otro cambio no lo vuelva a cambiar
-        if (ok) {
-          out.push({ bytes: nuevo })
-          i += viejo.length
-          n++
-        } else out.push(txt[i++])
-      }
-      return n ? out : null
-    }
+    return n ? out : null
+  }
+  const nombreDeTabla = (tabla, tam) => (id) => {
+    const o = tabla + id * tam
+    const out = []
+    for (let k = 0; k < tam - 1 && b[o + k] !== 0xff; k++) out.push(b[o + k])
+    return out
+  }
+  const cambiosDeTexto = (nombreDe) => {
     const textos = new Map() // offset del texto → { original, nuevo, cambios }
     const mirar = (desde, hasta, antes, ahora) => {
-      const viejo = nombreRom(antes)
-      const nuevo = nombreRom(ahora)
+      const viejo = nombreDe(antes)
+      const nuevo = nombreDe(ahora)
       if (!viejo.length || !nuevo.length) return
       for (let q = Math.max(0, desde); q < Math.min(b.length - 6, hasta); q++) {
         if (b[q] !== 0x0f || b[q + 1] !== 0x00 || (b[q + 5] !== 0x08 && b[q + 5] !== 0x09)) continue
@@ -891,6 +889,39 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         textos.set(t, x)
       }
     }
+    // escribe los textos cambiados; devuelve los cambios de cada uno y cuántos no cabían
+    const escribir = () => {
+      const hechos = []
+      let sinSitio = 0
+      for (const [t, x] of textos) {
+        const final = x.nuevo.flatMap((c) => (typeof c === 'object' ? c.bytes : [c]))
+        let destino = t
+        if (final.length > x.original.length) {
+          destino = reservar(final.length)
+          if (destino === null) {
+            sinSitio++
+            continue
+          }
+          // los guiones que lo usaban (loadword 0) apuntan a la copia
+          const p = BASE_ROM + t
+          for (const q of buscarTodas(b, [p & 0xff, (p >>> 8) & 0xff, (p >>> 16) & 0xff, (p >>> 24) & 0xff], 1, 200)) if (b[q - 2] === 0x0f && b[q - 1] === 0x00) pon32(b, q, BASE_ROM + destino)
+        }
+        b.set(final, destino)
+        hechos.push({ cambios: x.cambios, movido: destino !== t })
+      }
+      return { hechos, sinSitio }
+    }
+    return { mirar, escribir }
+  }
+
+  // 7b. Diálogos: quien regala una MT y los tutores nombran en sus textos el movimiento que enseñaban («Esa MT
+  // contiene TUMBA ROCAS»). Se miran los textos cerca de cada «giveitem» de una MT cambiada y de cada
+  // «setvar VAR_0x8005, n» de un tutor cambiado
+  const dialogos = []
+  const conNombresMov = Number.isInteger(analisis.nombresMov)
+  if ((mtCambiadas || tutCambiados) && !conNombresMov) avisos.push('No encuentro los nombres de los movimientos: los tutores y quien regala MT nombran en sus diálogos el movimiento de antes.')
+  if ((mtCambiadas || tutCambiados) && conNombresMov) {
+    const { mirar, escribir } = cambiosDeTexto(nombreDeTabla(analisis.nombresMov, 13))
     if (mtCambiadas && analisis.regalos)
       for (const g of analisis.regalos) {
         const k = g.objeto - OBJ.MT01
@@ -901,25 +932,11 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         const k = u16(b, q + 3)
         if (k < tut.n && tutAntes[k] !== tutMovs[k]) mirar(q - 320, q + 80, tutAntes[k], tutMovs[k])
       }
-    let sinSitio = 0
-    for (const [t, x] of textos) {
-      const final = x.nuevo.flatMap((c) => (typeof c === 'object' ? c.bytes : [c]))
-      let destino = t
-      if (final.length > x.original.length) {
-        destino = reservar(final.length)
-        if (destino === null) {
-          sinSitio++
-          continue
-        }
-        // los guiones que lo usaban (loadword 0) apuntan a la copia
-        const p = BASE_ROM + t
-        for (const q of buscarTodas(b, [p & 0xff, (p >>> 8) & 0xff, (p >>> 16) & 0xff, (p >>> 24) & 0xff], 1, 200)) if (b[q - 2] === 0x0f && b[q - 1] === 0x00) pon32(b, q, BASE_ROM + destino)
-      }
-      b.set(final, destino)
-      dialogos.push({ cambios: x.cambios, movido: destino !== t })
-    }
+    const { hechos, sinSitio } = escribir()
+    dialogos.push(...hechos)
     if (sinSitio) avisos.push(`No hay espacio libre para ${sinSitio} diálogos de MT o tutores con el nombre del movimiento nuevo (más largo): nombran el de antes.`)
   }
+
 
   // --- 8. Objetos del suelo ---
   const objetoAlAzar = (pesos) => {
@@ -972,6 +989,44 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     }
   }
 
+  // --- 10. Regalos y Pokémon fijos (el Magikarp de la Ruta 4, Lapras, los fósiles, Snorlax, los legendarios…) ---
+  // Lo último que usa el azar, para que una ROM de antes con su semilla salga igual en todo lo demás. Cada especie
+  // pasa a ser siempre la misma (los tres Voltorb de Nueva Malvalona, los dos Snorlax), con la etapa y los
+  // legendarios como en los salvajes; un legendario, por otro legendario si se pide
+  const registroEstaticos = []
+  if (ajustes.estaticos.modo !== 'mantener' && analisis.estaticos?.length) {
+    const cambio = new Map()
+    const usadas = new Set()
+    const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i))
+    const legendarios = todas.filter(legendario)
+    for (const x of analisis.estaticos) {
+      if (!cambio.has(x.especie)) {
+        const esLeg = legendario(x.especie)
+        let lista = esLeg && ajustes.estaticos.legendarios ? legendarios : normales
+        if (!(esLeg && ajustes.estaticos.legendarios) && ajustes.salvajes.mismaEtapa) {
+          const misma = lista.filter((i) => etapa(i) === etapa(x.especie))
+          if (misma.length) lista = misma
+        }
+        if (ajustes.estaticos.modo === 'fuerza') lista = parecidas(x.especie, lista, usadas)
+        const libres = lista.filter((i) => !usadas.has(i) && i !== x.especie)
+        const n = azar.elegir(libres.length ? libres : lista)
+        usadas.add(n)
+        cambio.set(x.especie, n)
+      }
+      const n = cambio.get(x.especie)
+      pon16(b, x.o, n)
+      for (const q of x.otros || []) pon16(b, q, n)
+      registroEstaticos.push({ antes: alias(x.especie), ahora: alias(n), tipo: x.tipo, nivel: x.nivel })
+    }
+    // y los textos de cerca que la nombran («¡Te vendo un MAGIKARP por solo 500 ¥!», «¿Quieres a HITMONLEE?»)
+    if (Number.isInteger(analisis.nombresEspecies)) {
+      const { mirar, escribir } = cambiosDeTexto(nombreDeTabla(analisis.nombresEspecies, 11))
+      for (const x of analisis.estaticos) mirar(x.o - 400, x.o + 400, x.especie, cambio.get(x.especie))
+      const { sinSitio } = escribir()
+      if (sinSitio) avisos.push(`No hay espacio libre para ${sinSitio} diálogos de regalos con el nombre del Pokémon nuevo (más largo): nombran el de antes.`)
+    }
+  }
+
   // Nombres de los objetos que salen en el registro, sacados de la propia ROM (en su idioma)
   if (analisis.objetos) {
     const usados = new Set([
@@ -1012,6 +1067,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   if (mtCambiadas) registro.mt = mtMovs.slice(0, NUM_MT)
   if (tutCambiados) registro.tutores = tutMovs
   if (dialogos.length) registro.dialogos = dialogos.map((d) => d.cambios)
+  if (registroEstaticos.length) registro.estaticos = registroEstaticos
   if (compatCambiada) {
     registro.compat = {}
     for (const i of todas)
@@ -1082,6 +1138,12 @@ export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nom
   if (r.tutores) {
     L.push('== TUTORES ==')
     r.tutores.forEach((id, k) => L.push(`${String(k + 1).padStart(2)} ${nombreMov(id)}`))
+    L.push('')
+  }
+  if (r.estaticos?.length) {
+    const TIPO = { regalo: 'regalo', huevo: 'huevo', fijo: 'combate fijo' }
+    L.push('== REGALOS Y POKÉMON FIJOS ==')
+    for (const x of r.estaticos) L.push(`${nombre(x.antes)} → ${nombre(x.ahora)} (${TIPO[x.tipo] || x.tipo}, Nv. ${x.nivel})`)
     L.push('')
   }
   if (r.dialogos?.length) {

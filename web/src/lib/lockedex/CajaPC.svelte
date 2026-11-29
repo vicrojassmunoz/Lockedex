@@ -268,20 +268,20 @@
           <div><dt>{t('Naturaleza', 'Nature')}</dt><dd>{traducirNombre(elegido.nature.charAt(0).toUpperCase() + elegido.nature.slice(1))}{#if resumenNaturaleza(elegido.nature, t('es', 'en') === 'es')}<small class="lx-nat-efecto">{resumenNaturaleza(elegido.nature, t('es', 'en') === 'es')}</small>{/if}</dd></div>
         {/if}
         <div><dt>{t('Origen', 'Origin')}</dt><dd>{lugar(elegido)}</dd></div>
+        {#if evos.length}
+          <div>
+            <dt>{t('Evoluciona', 'Evolves')}</dt>
+            <dd class="lx-det-evos">
+              {#each evos as e, i}{#if i}<br />{/if}<b>{e.nombre}</b> · {e.como}{#if e.ya} <small class="lx-evo-ya">{t('¡al subir de nivel!', 'on next level up!')}</small>{/if}{/each}
+            </dd>
+          </div>
+        {/if}
         {#if habsPosibles && (habsPosibles.normales?.length || habsPosibles.oculta)}
           <div>
             <dt>{t('Habilidad', 'Ability')}</dt>
             <dd>
               {#each habsPosibles.normales || [] as h, i}{#if i}{' / '}{/if}<span class="cursor-help" data-lx-hab={habDe(h)?.en || h}>{nombreHab(h)}</span>{/each}
               {#if habsPosibles.oculta}<small> · {t('oculta', 'hidden')}: <span class="cursor-help" data-lx-hab={habDe(habsPosibles.oculta)?.en || habsPosibles.oculta}>{nombreHab(habsPosibles.oculta)}</span></small>{/if}
-            </dd>
-          </div>
-        {/if}
-        {#if evos.length}
-          <div>
-            <dt>{t('Evoluciona', 'Evolves')}</dt>
-            <dd class="lx-det-evos">
-              {#each evos as e, i}{#if i}<br />{/if}<b>{e.nombre}</b> · {e.como}{#if e.ya} <small class="lx-evo-ya">{t('¡al subir de nivel!', 'on next level up!')}</small>{/if}{/each}
             </dd>
           </div>
         {/if}

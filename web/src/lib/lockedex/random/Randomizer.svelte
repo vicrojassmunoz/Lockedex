@@ -76,6 +76,7 @@
 
   const ENCONTRADO = [
     ['salvajes', 'Pokémon salvajes', 'Wild Pokémon', (a) => (a.salvajes ? `${a.salvajes.cabeceras.length} ${t('zonas', 'areas')}` : null)],
+    ['estaticos', 'Regalos y Pokémon fijos', 'Gift and static Pokémon', (a) => (a.estaticos ? `${a.estaticos.length}` : null)],
     ['iniciales', 'Iniciales', 'Starters', (a) => (a.iniciales ? '✓' : null)],
     ['entrenadores', 'Entrenadores', 'Trainers', (a) => (a.entrenadores ? `${a.entrenadores.n}` : null)],
     ['base', 'Tipos y habilidades', 'Types and abilities', (a) => (a.base !== null ? '✓' : null)],
@@ -253,8 +254,11 @@
           id: 'salvajes',
           nombre: t('Salvajes', 'Wild'),
           hay: !!analisis.salvajes,
-          cambia: a.salvajes.modo !== 'mantener' || +a.salvajes.subirNivel > 0,
-          resumen: ({ mantener: IGUAL, unoAuno: t('1 a 1', '1-to-1'), zona: t('Por zona', 'Per area'), fuerza: t('Por fuerza', 'By strength') })[a.salvajes.modo] + (+a.salvajes.subirNivel ? ` · +${a.salvajes.subirNivel} %` : '')
+          cambia: a.salvajes.modo !== 'mantener' || +a.salvajes.subirNivel > 0 || (!!analisis.estaticos && a.estaticos.modo !== 'mantener'),
+          resumen:
+            ({ mantener: IGUAL, unoAuno: t('1 a 1', '1-to-1'), zona: t('Por zona', 'Per area'), fuerza: t('Por fuerza', 'By strength') })[a.salvajes.modo] +
+            (+a.salvajes.subirNivel ? ` · +${a.salvajes.subirNivel} %` : '') +
+            (analisis.estaticos && a.estaticos.modo !== 'mantener' ? t(' · regalos', ' · gifts') : '')
         },
         { id: 'iniciales', nombre: t('Iniciales', 'Starters'), hay: !!analisis.iniciales, cambia: a.iniciales.modo !== 'mantener', resumen: ({ mantener: IGUAL, azar: t('Al azar', 'Random'), tresEtapas: t('Al azar, 3 etapas', 'Random, 3 stages') })[a.iniciales.modo] },
         {
@@ -319,7 +323,8 @@
         objetosSuelo: { modo: 'mantener' },
         tiendas: { modo: 'mantener' },
         evoluciones: { imposibles: true },
-        capturas: { modo: 'facil' }
+        capturas: { modo: 'facil' },
+        estaticos: { modo: 'azar', legendarios: true }
       }
     },
     {
@@ -339,7 +344,8 @@
         objetosSuelo: { modo: 'azar', ocultos: true, regalos: true, pc: true },
         tiendas: { modo: 'mantener' },
         evoluciones: { imposibles: true },
-        capturas: { modo: 'mantener' }
+        capturas: { modo: 'mantener' },
+        estaticos: { modo: 'azar', legendarios: true }
       }
     },
     {
@@ -359,7 +365,8 @@
         objetosSuelo: { modo: 'azar', ocultos: true, regalos: true, pc: true },
         tiendas: { modo: 'azar' },
         evoluciones: { imposibles: true },
-        capturas: { modo: 'mantener' }
+        capturas: { modo: 'mantener' },
+        estaticos: { modo: 'azar', legendarios: false }
       }
     }
   ]
@@ -509,9 +516,34 @@
               ['fuerza', t('Por fuerza', 'By strength'), t('Como el 1 a 1, pero por una especie de fuerza parecida (total de estadísticas).', 'Like 1-to-1, but with a species of similar stat total.')]
             ]}
             bind:value={ajustes.salvajes.modo} />
-          <Opcion etiqueta={t('Respetar la etapa', 'Keep the stage')} opciones={SI_NO} bind:value={ajustes.salvajes.mismaEtapa} disabled={ajustes.salvajes.modo === 'mantener'} ayuda={t('Básicos por básicos y finales por finales.', 'Basic for basic, final for final.')} />
+          <Opcion etiqueta={t('Respetar la etapa', 'Keep the stage')} opciones={SI_NO} bind:value={ajustes.salvajes.mismaEtapa} disabled={ajustes.salvajes.modo === 'mantener' && (ajustes.estaticos.modo === 'mantener' || !analisis.estaticos)} ayuda={t('Básicos por básicos y finales por finales (también en los regalos).', 'Basic for basic, final for final (gifts too).')} />
           <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.salvajes.sinLegendarios} disabled={ajustes.salvajes.modo === 'mantener'} />
           <Opcion etiqueta={t('Subir niveles', 'Raise levels')} opciones={PCTS} bind:value={ajustes.salvajes.subirNivel} />
+          {#if analisis.estaticos}
+            <Opcion
+              etiqueta={t('Regalos y fijos', 'Gifts and statics')}
+              ayuda={analisis.juego?.familia === 'frlg'
+                ? t(
+                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM): el Magikarp de la Ruta 4, Eevee, Lapras, los fósiles, Hitmonlee y Hitmonchan, Snorlax, los legendarios… Cada especie pasa a ser siempre la misma.`,
+                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM): the Route 4 Magikarp, Eevee, Lapras, fossils, Hitmonlee and Hitmonchan, Snorlax, legendaries… Each species always becomes the same one.`
+                  )
+                : t(
+                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM): Castform, Beldum, los fósiles, el huevo de Wynaut, Kecleon, Electrode, los legendarios… Cada especie pasa a ser siempre la misma.`,
+                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM): Castform, Beldum, fossils, the Wynaut egg, Kecleon, Electrode, legendaries… Each species always becomes the same one.`
+                  )}
+              opciones={[
+                ['mantener', t('No cambian', 'Unchanged')],
+                ['azar', t('Al azar', 'Random')],
+                ['fuerza', t('Por fuerza', 'By strength')]
+              ]}
+              bind:value={ajustes.estaticos.modo} />
+            <Opcion
+              etiqueta={t('Legendarios por legendarios', 'Legendary for legendary')}
+              opciones={SI_NO}
+              bind:value={ajustes.estaticos.legendarios}
+              disabled={ajustes.estaticos.modo === 'mantener'}
+              ayuda={t('Mewtwo, Zapdos o Rayquaza pasan a ser otro legendario; si no, un Pokémon normal.', 'Mewtwo, Zapdos or Rayquaza become another legendary; otherwise, a regular Pokémon.')} />
+          {/if}
         {:else if seccion === 'iniciales'}
           <h3>{t('Iniciales', 'Starters')}</h3>
           <Opcion
