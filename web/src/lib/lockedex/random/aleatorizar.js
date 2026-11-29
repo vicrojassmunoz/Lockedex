@@ -267,10 +267,15 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       const n = base[i].habilidades[1] && base[i].habilidades[1] !== base[i].habilidades[0] ? 2 : 1
       if (ajustes.habilidades.modo === 'linea' && padre[i] !== undefined && nuevas[padre[i]]) {
         const p = nuevas[padre[i]]
-        nuevas[i] = n === 2 ? [p[0], p[1] || elegir(2)[1]] : [p[0], 0]
+        nuevas[i] = n === 2 ? [p[0], p[1] || elegir(2)[1]] : [p[0], p[1] || p[0]]
       } else nuevas[i] = elegir(n)
     }
+    // El segundo hueco nunca queda vacío: el juego no tiene plan B (GetAbilityBySpecies lee el hueco del bit de
+    // habilidad tal cual) y un Pokémon con el bit a 1 que evoluciona a una especie sin segunda habilidad se
+    // quedaba sin ninguna («(?)», «Ninguna en particular»). Game Freak repite la primera (Granbull: Intimidación
+    // dos veces); aquí igual
     for (const i of todas) {
+      if (!nuevas[i][1]) nuevas[i] = [nuevas[i][0], nuevas[i][0]]
       base[i].habilidades = nuevas[i]
       b[base[i].o + 22] = nuevas[i][0]
       b[base[i].o + 23] = nuevas[i][1]
@@ -961,7 +966,9 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     avisos,
     iniciales: iniciales.map(alias),
     salvajes: registroSalvajes,
-    entrenadores: registroEntrenadores
+    entrenadores: registroEntrenadores,
+    // 1.33.1: el segundo hueco de habilidad nunca vacío (las ROM de antes se arreglan desde el Randomizer)
+    ...(ajustes.habilidades.modo !== 'mantener' ? { habilidadesDobladas: true } : {})
   }
   if (ajustes.tipos.modo !== 'mantener' || ajustes.habilidades.modo !== 'mantener') {
     registro.especies = {}
@@ -1037,7 +1044,7 @@ export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nom
   }
   if (r.especies) {
     L.push('== TIPOS Y HABILIDADES ==')
-    for (const [a, e] of Object.entries(r.especies)) L.push(`${nombre(a)}: ${e.tipos.join('/')} · ${e.habilidades.join(' / ')}`)
+    for (const [a, e] of Object.entries(r.especies)) L.push(`${nombre(a)}: ${e.tipos.join('/')} · ${[...new Set(e.habilidades)].join(' / ')}`)
     L.push('')
   }
   if (r.mt) {
@@ -1065,7 +1072,7 @@ export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nom
   }
   if (r.evoluciones?.length) {
     const METODO = (m, p) =>
-      ({ 2: 'amistad (de día)', 3: 'amistad (de noche)', 4: `nivel ${p}`, 5: 'intercambio', 6: `intercambio con ${obj(p)}`, 7: `usando ${obj(p)}`, 15: 'belleza' })[m] || `método ${m}`
+      ({ 1: 'amistad', 2: 'amistad (de día)', 3: 'amistad (de noche)', 4: `nivel ${p}`, 5: 'intercambio', 6: `intercambio con ${obj(p)}`, 7: `usando ${obj(p)}`, 15: 'belleza' })[m] || `método ${m}`
     L.push('== EVOLUCIONES CAMBIADAS ==')
     r.evoluciones.forEach((e) => L.push(`${nombre(e.de)} → ${nombre(e.a)}: ${METODO(...e.antes)} → ${METODO(...e.ahora)}`))
     L.push('')
@@ -1082,4 +1089,34 @@ export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nom
     L.push('')
   }
   return L.join('\n')
+}
+
+// Arreglo para las ROM aleatorias hechas antes de la 1.33.1: el segundo hueco de habilidad de las especies con
+// una sola habilidad se quedaba a 0, y un Pokémon con el bit de la segunda que evolucionaba a una de ellas no
+// tenía ninguna («(?)»). Pone en ese hueco la primera, como hace el juego original. Antes comprueba que la ROM
+// es la de este registro (tipos y primera habilidad de cada especie). No toca nada más.
+export const arreglarHabilidades = (rom, analisis, registro, datos) => {
+  const b = new Uint8Array(rom)
+  if (!analisis?.base) return { rom: b, coincide: false, arregladas: 0 }
+  const base = leerBase(b, analisis.base)
+  let iguales = 0
+  let miradas = 0
+  for (let i = 1; i < NUM_ESPECIES; i++) {
+    const e = registro?.especies?.[datos.especies?.[i]?.p]
+    if (!e) continue
+    miradas++
+    const tipos = [...new Set(base[i].tipos.map((t) => TIPOS[t] || 'normal'))].join('/')
+    if (tipos === e.tipos.join('/') && HABILIDADES[base[i].habilidades[0]] === e.habilidades[0]) iguales++
+  }
+  const coincide = miradas > 50 && iguales / miradas >= 0.9
+  let arregladas = 0
+  if (coincide)
+    for (let i = 1; i < NUM_ESPECIES; i++) {
+      const o = base[i].o
+      if (b[o + 22] && !b[o + 23]) {
+        b[o + 23] = b[o + 22]
+        arregladas++
+      }
+    }
+  return { rom: b, coincide, arregladas }
 }

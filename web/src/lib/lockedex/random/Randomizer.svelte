@@ -4,7 +4,7 @@
   // y el registro se quedan en la run: las rutas, los iniciales y los jefes los usan.
   import { onMount, getContext } from 'svelte'
   import { analizarRom, leerEntrenadores } from './rom.js'
-  import { aleatorizar, registroEnTexto, completarAjustes } from './aleatorizar.js'
+  import { aleatorizar, registroEnTexto, completarAjustes, arreglarHabilidades } from './aleatorizar.js'
   import { nivelSpoilers } from '../spoilers.js'
   let verIniciales = !nivelSpoilers()
   import { semillaNueva } from './azar.js'
@@ -184,6 +184,42 @@
     }
   }
 
+  // ROM hecha antes de la 1.33.1 con habilidades aleatorias: el segundo hueco de las especies con una sola
+  // habilidad quedaba vacío y, al evolucionar, algunos Pokémon se quedaban sin ninguna («(?)»). Se arregla la
+  // propia ROM aleatoria, en su sitio (el .sav sigue valiendo), con una copia de seguridad
+  $: necesitaArreglo = !!previo?.especies && !!previo?.ajustes?.habilidades?.modo && previo.ajustes.habilidades.modo !== 'mantener' && !previo.habilidadesDobladas
+  let arreglando = ''
+  const arreglar = async () => {
+    if (!lx?.arreglarRom) return (arreglando = t('Esto solo funciona en la aplicación de escritorio.', 'This only works in the desktop app.'))
+    arreglando = t('Elige tu ROM aleatoria (la que juegas)…', 'Pick your random ROM (the one you play)…')
+    try {
+      const r = await lx.elegirRom()
+      if (!r || r.error) return (arreglando = '')
+      const datosRom = r.datos instanceof Uint8Array ? r.datos : new Uint8Array(r.datos)
+      const an = analizarRom(datosRom)
+      const noEs = t('Esa ROM no es la aleatoria de esta run (tiene que ser la que hizo Lockedex y con la que juegas).', 'That ROM is not this run’s random ROM (it must be the one Lockedex made and you play).')
+      if (!an.base || an.juego?.clave !== previo.juego?.clave) return (arreglando = noEs)
+      const x = arreglarHabilidades(datosRom, an, previo, await datosMotor())
+      if (!x.coincide) return (arreglando = noEs)
+      if (x.arregladas) {
+        const w = await lx.arreglarRom({ ruta: r.ruta, datos: x.rom })
+        if (!w?.ok)
+          return (arreglando =
+            w?.motivo === 'abierta'
+              ? t('No se puede escribir la ROM: ciérrala en el emulador y vuelve a probar.', 'The ROM cannot be written: close it in the emulator and try again.')
+              : t('No se ha podido guardar la ROM.', 'The ROM could not be saved.') + (w?.detalle ? ` (${w.detalle})` : ''))
+        arreglando = t(
+          `Hecho: ${x.arregladas} especies arregladas. Vuelve a abrir la ROM en el emulador; tu partida sigue valiendo. Copia de la de antes: ${w.copia}`,
+          `Done: ${x.arregladas} species fixed. Reopen the ROM in the emulator; your save still works. Backup: ${w.copia}`
+        )
+      } else arreglando = t('Tu ROM ya estaba bien.', 'Your ROM was already fine.')
+      previo = { ...previo, habilidadesDobladas: true }
+      guardarRandom(id, previo)
+    } catch (e) {
+      arreglando = String(e?.message || e)
+    }
+  }
+
   const quitar = () => {
     if (!confirm(t('¿Quitar de esta run los datos de la ROM aleatoria? (La ROM sigue en tu carpeta.)', 'Remove the random ROM data from this run? (The ROM stays in your folder.)'))) return
     borrarRandom(id)
@@ -209,6 +245,13 @@
           <button on:click={quitar}>{t('Quitar de la run', 'Remove from run')}</button>
         </span>
         {#if reemparejando}<small>{reemparejando}</small>{/if}
+        {#if necesitaArreglo}
+          <p class="lx-rnd-aviso">
+            ⚠ {t('En las ROM hechas antes de la 1.33.1, algunos Pokémon se quedan sin habilidad («(?)», «Ninguna en particular») al evolucionar.', 'In ROMs made before 1.33.1, some Pokémon lose their ability («(?)») when they evolve.')}
+            <button class="lx-rnd-mini" on:click={arreglar}>{t('Arreglar mi ROM', 'Fix my ROM')}</button>
+          </p>
+        {/if}
+        {#if arreglando}<small>{arreglando}</small>{/if}
       </div>
     {/if}
 

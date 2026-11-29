@@ -637,6 +637,23 @@ ipcMain.handle('lx:guardar-rom-aleatoria', async (_e, { rutaOriginal, datos, suf
   }
 })
 
+// Arreglo de una ROM aleatoria ya hecha (el Randomizer comprueba antes que es la de la run): se reescribe en su
+// sitio, para que el emulador siga encontrando el .sav, con una copia de seguridad al lado (.gba.bak)
+ipcMain.handle('lx:arreglar-rom', async (_e, { ruta, datos }) => {
+  try {
+    if (!ruta || !/\.gba$/i.test(ruta) || !fs.existsSync(ruta)) return { ok: false, motivo: 'no-existe' }
+    if (!datos || fs.statSync(ruta).size !== datos.length) return { ok: false, motivo: 'tamano' }
+    let copia = `${ruta}.bak`
+    for (let n = 2; fs.existsSync(copia) && n < 100; n++) copia = `${ruta}.${n}.bak`
+    await fsp.copyFile(ruta, copia)
+    await fsp.writeFile(ruta, Buffer.from(datos))
+    return { ok: true, copia: path.basename(copia) }
+  } catch (e) {
+    // en Windows falla si el emulador tiene la ROM abierta y bloqueada
+    return { ok: false, motivo: e?.code === 'EBUSY' || e?.code === 'EPERM' ? 'abierta' : 'error', detalle: String(e?.message || e) }
+  }
+})
+
 ipcMain.handle('lx:mostrar-archivo', (_e, ruta) => {
   if (ruta && fs.existsSync(ruta)) shell.showItemInFolder(ruta)
   return true
