@@ -332,3 +332,12 @@ html.lx-escritorio .lx-nav-vieja {
   text-shadow: 2px 2px 0 #305890;
   box-shadow: inset 0 -3px 0 #68b8e8 !important;
 }
+
+/* Ficha: «¡al subir de nivel!» cuando ya puede evolucionar (nivel o amistad del .sav) */
+.lx-evo-ya {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #f8d030;
+  color: #302010;
+  font-weight: 700;
+}

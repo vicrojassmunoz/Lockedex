@@ -8,6 +8,7 @@
 import { norm } from './datos.js'
 import { emparejar, emparejarRun } from './equipo.js'
 import { leerReglas } from './reglas.js'
+import { leerRandom } from './random/registro.js'
 
 const VIVOS = [1, 2, 3, 6]
 // El mismo Pokémon del .sav (las listas guardan copias, así que no vale comparar referencias)
@@ -45,10 +46,28 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   // El inicial: en muchos juegos su lugar de captura es una ruta o un pueblo (en Esmeralda, la Ruta 101;
   // en RojoFuego, Pueblo Paleta), no la zona «Starter» de la lista. Se reconoce por ser de la línea de
   // uno de los iniciales del juego y haberlo conocido a nivel 5
+  // (en una ROM aleatoria de Lockedex, también los iniciales de la ROM)
   const zonaInicial = (resumen.lugares || []).find((l) => l.name === 'Starter')
-  const lineasIniciales = new Set((zonaInicial?.encounters || []).map((x) => linea(x)).filter(Boolean))
+  const lineasIniciales = new Set([...(zonaInicial?.encounters || []), ...(leerRandom(partida.id)?.iniciales || [])].map((x) => linea(x)).filter(Boolean))
   const esInicial = (s) => !!zonaInicial && lineasIniciales.has(linea(s.especie)) && +s.nivelCaptura === 5
   let inicialVisto = !!(partida.datos || {}).Starter?.pokemon
+
+  // Los caídos (y fallidos) que siguen en la partida, en una caja del PC: no se emparejan como vivos, pero
+  // tampoco son capturas nuevas. Se reconocen por el mote, por el lugar de captura con la misma línea o, el
+  // inicial, por ser de su línea y conocido a nivel 5
+  for (const e of resumen.encuentros) {
+    if (![4, 5, 7].includes(+e.status)) continue
+    const familia = linea(e.pokemon)
+    const deLinea = (c) => norm(c.especie) === norm(e.pokemon) || (!!familia && linea(c.especie) === familia)
+    const c = todos.find(
+      (x) =>
+        !usados.has(x) &&
+        ((e.nickname && norm(x.mote) === norm(e.nickname) && deLinea(x)) ||
+          (norm(x.lugarCaptura) === norm(e.lugar) && deLinea(x)) ||
+          (e.lugar === 'Starter' && +x.nivelCaptura === 5 && deLinea(x)))
+    )
+    if (c) usados.add(c)
+  }
 
   // Capturas que no están en la run, por lugar de captura
   const libres = new Set()

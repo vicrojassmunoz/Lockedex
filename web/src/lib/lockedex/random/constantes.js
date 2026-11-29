@@ -75,6 +75,12 @@ export const NUM_TUTORES = { e: 30, frlg: 15 }
 // Movimientos que no tiene gracia enseñar (Salpicadura, Transformación, Esquema, Forcejeo)
 export const MOVIMIENTOS_INUTILES = [150, 144, 166, 165]
 
+// Movimientos que no se aprenden por nivel con «sin movimientos malos»: no hacen nada en un combate normal
+// contra un Pokémon (Salpicadura, Teletransporte, Refuerzo, Señuelo, Ronquido, Sonámbulo, Pesadilla, Escupir,
+// Tragar, Conversión 2, Esquema, Transformación) o, en un Nuzlocke, debilitan al tuyo (Autodestrucción,
+// Explosión, Canto Mortal, Mismo Destino, Legado, Rabia)
+export const MOVIMIENTOS_MALOS = [150, 100, 270, 266, 173, 214, 171, 255, 256, 176, 166, 144, 120, 153, 195, 194, 262, 288]
+
 // Objetos: los mismos números en las cinco ediciones (pokeemerald/include/constants/items.h)
 export const NUM_OBJETOS = 377
 const rango = (a, z) => Array.from({ length: z - a + 1 }, (_, k) => a + k)

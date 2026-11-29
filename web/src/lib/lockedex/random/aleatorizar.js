@@ -13,7 +13,7 @@
 //                   extraJefes, extraResto (Pokémon de más), nombres (mezclar los nombres) },
 //   tipos:        { modo: 'mantener' | 'linea' | 'azar' },
 //   habilidades:  { modo: 'mantener' | 'linea' | 'azar', sinSuperguarda, sinMalas },
-//   movimientos:  { modo: 'mantener' | 'azar', mismoTipo (%) },
+//   movimientos:  { modo: 'mantener' | 'azar', mismoTipo (%), danino (% de ataques buenos), sinMalos },
 //   mt:           { modo: 'mantener' | 'azar', danino (%), campo (mantener Excavar y Daño Secreto) },
 //   tutores:      { modo: 'mantener' | 'azar' },
 //   compat:       { modo: 'mantener' | 'tipo' | 'azar' | 'total', mo: 'original' | 'igual' | 'todos' },
@@ -42,6 +42,7 @@ import {
   NUM_MO,
   MT_DE_CAMPO,
   MOVIMIENTOS_INUTILES,
+  MOVIMIENTOS_MALOS,
   FORCEJEO,
   OBJ,
   esMT,
@@ -104,7 +105,7 @@ export const AJUSTES_POR_DEFECTO = {
   },
   tipos: { modo: 'mantener' },
   habilidades: { modo: 'mantener', sinSuperguarda: true, sinMalas: true },
-  movimientos: { modo: 'mantener', mismoTipo: 40 },
+  movimientos: { modo: 'mantener', mismoTipo: 40, danino: 60, sinMalos: true },
   mt: { modo: 'mantener', danino: 60, campo: true },
   tutores: { modo: 'mantener' },
   compat: { modo: 'mantener', mo: 'original' },
@@ -201,7 +202,9 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
           else nuevo = { metodo: 4, param: 37 }
         } else if (familia === 'frlg' && e.metodo === 2) nuevo = { metodo: 7, param: 93 }
         else if (familia === 'frlg' && e.metodo === 3) nuevo = { metodo: 7, param: 94 }
-        else if (familia === 'frlg' && e.metodo === 15) nuevo = { metodo: 4, param: 35 }
+        // Feebas → Milotic por belleza: en RojoFuego y VerdeHoja no se puede, y en el resto pide Pokécubos; al Nv. 20,
+        // como Magikarp
+        else if (e.metodo === 15) nuevo = { metodo: 4, param: 20 }
         if (!nuevo) return
         const o = analisis.evoluciones + i * TAM_EVOLUCIONES + k * 8
         pon16(b, o, nuevo.metodo)
@@ -284,11 +287,21 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
 
   // --- 3. Movimientos por nivel ---
   const movs = Object.entries(datos.movimientos || {})
-    .map(([id, m]) => ({ id: +id, tipo: m.tipo === 'fairy' ? 'normal' : m.tipo, potencia: +m.potencia || 0 }))
+    .map(([id, m]) => ({ id: +id, tipo: m.tipo === 'fairy' ? 'normal' : m.tipo, potencia: +m.potencia || 0, precision: +m.precision || 100 }))
     .filter((m) => m.id >= 1 && m.id <= MAX_MOVIMIENTO && m.id !== 165) // sin Forcejeo
-  const danino = movs.filter((m) => m.potencia > 1)
+  // Los que se pueden aprender por nivel: sin los malos si se pide (Salpicadura, Canto Mortal, Autodestrucción…)
+  const movsNivel = ajustes.movimientos.sinMalos ? movs.filter((m) => !MOVIMIENTOS_MALOS.includes(m.id)) : movs
+  const danino = movsNivel.filter((m) => m.potencia > 1)
+  // Ataques «buenos» para el nivel en que se aprenden: ni flojos (Chupavidas, Constricción…) ni, al principio,
+  // demasiado fuertes, y que no fallen mucho
+  const buenos = (nivel) => {
+    const [min, max] = nivel < 20 ? [35, 75] : nivel < 35 ? [55, 100] : [70, 999]
+    return danino.filter((m) => m.potencia >= min && m.potencia <= max && m.precision >= 70)
+  }
   if (ajustes.movimientos.modo === 'azar') {
     const pct = Math.max(0, Math.min(100, +ajustes.movimientos.mismoTipo || 0)) / 100
+    // parte de los movimientos, ataques buenos (con 0 se elige como antes de la 1.33.3: misma ROM con la misma semilla)
+    const pctDanino = Math.max(0, Math.min(100, +ajustes.movimientos.danino || 0)) / 100
     for (const i of todas) {
       const a = apr[i]
       if (!a.o || !a.lista.length) continue
@@ -297,8 +310,10 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       const nueva = a.lista.map(([nivel]) => {
         let m
         for (let k = 0; k < 20; k++) {
-          const lista = azar.prob(pct) ? movs.filter((x) => tipos.includes(x.tipo)) : movs
-          m = azar.elegir(lista.length ? lista : movs)
+          let donde = movsNivel
+          if (pctDanino > 0 && azar.prob(pctDanino)) donde = buenos(nivel).length ? buenos(nivel) : danino
+          const lista = azar.prob(pct) ? donde.filter((x) => tipos.includes(x.tipo)) : donde
+          m = azar.elegir(lista.length ? lista : donde)
           if (!usados.has(m.id)) break
         }
         usados.add(m.id)

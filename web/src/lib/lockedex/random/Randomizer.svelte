@@ -38,7 +38,12 @@
   onMount(async () => {
     partida = leerPartida(id)
     previo = leerRandom(id)
-    if (previo?.ajustes) ajustes = { ...completarAjustes(copia(previo.ajustes)), semilla: semillaNueva() }
+    if (previo?.ajustes) {
+      const prev = copia(previo.ajustes)
+      // una ROM de antes de la 1.33.3 eligió los movimientos sin estas dos opciones: así «Usar su semilla» la repite
+      if (prev.movimientos && prev.movimientos.danino === undefined) prev.movimientos = { ...prev.movimientos, danino: 0, sinMalos: false }
+      ajustes = { ...completarAjustes(prev), semilla: semillaNueva() }
+    }
     try {
       const esp = await cargar('especies.json')
       nombres = Object.fromEntries(Object.entries(esp || {}).map(([k, v]) => [k, es ? v.es : v.en]))
@@ -423,7 +428,7 @@
               </label>
               <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} /> {t('Sin Superguarda', 'No Wonder Guard')}</label>
               <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} /> {t('Sin habilidades que no hacen nada en combate (Hedor, Más, Menos, Fuga, Ausente…)', 'No abilities that do nothing in battle (Stench, Plus, Minus, Run Away, Truant…)')}</label>
-              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} /> {t('Evolucionar sin intercambiar: Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua', 'Evolve without trading: Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone')}</label>
+              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} /> {t('Evolucionar sin intercambiar: Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20', 'Evolve without trading: Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20')}</label>
               <label>{t('Movimientos por nivel', 'Level-up moves')}
                 <select bind:value={ajustes.movimientos.modo}>
                   <option value="mantener">{t('No cambiar', 'Unchanged')}</option>
@@ -435,7 +440,13 @@
                   {#each [0, 25, 40, 60, 80] as p}<option value={p}>{p} %</option>{/each}
                 </select>
               </label>
-              {#if cambiaDatos}<small>{t('Con esto, el riesgo y el asistente de combate dejan de calcularse (los datos de cada especie ya no son los del juego).', 'With this, risk and the battle assistant stop being calculated.')}</small>{/if}
+              <label title={t('Parte de los movimientos que salen son ataques buenos para el nivel en que se aprenden (ni flojos como Chupavidas ni, al principio, demasiado fuertes); el resto, cualquiera', 'Part of the moves are good attacks for the level they are learnt at; the rest, anything')}>{t('Ataques buenos', 'Good attacks')}
+                <select bind:value={ajustes.movimientos.danino} disabled={ajustes.movimientos.modo === 'mantener'}>
+                  {#each [0, 30, 50, 70, 90] as p}<option value={p}>{p} %</option>{/each}
+                </select>
+              </label>
+              <label class="lx-rnd-casilla"><input type="checkbox" bind:checked={ajustes.movimientos.sinMalos} disabled={ajustes.movimientos.modo === 'mantener'} /> {t('Sin movimientos malos (Salpicadura, Canto Mortal, Autodestrucción, Explosión, Ronquido…)', 'No bad moves (Splash, Perish Song, Self-Destruct, Explosion, Snore…)')}</label>
+              {#if cambiaDatos}<small>{t('El riesgo y el asistente de combate usarán los tipos, habilidades y movimientos de la ROM nueva.', 'Risk and the battle assistant will use the types, abilities and moves of the new ROM.')}</small>{/if}
             </fieldset>
 
             <fieldset disabled={!analisis.mt && !analisis.compatMT}>

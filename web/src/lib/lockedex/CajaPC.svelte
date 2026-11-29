@@ -12,10 +12,11 @@
   import { createImgUrl, UNOWN } from '$utils/rewrites'
   import { toDb } from '$utils/link'
   import { summarise } from '$utils/badges'
-  import { t, traducirNombre } from './idioma'
+  import { t, traducirNombre, idioma } from './idioma'
   import { activeGame } from '$lib/store'
   import { leerReglas, sinCalculos } from './reglas.js'
   import { datosRun } from './random/datosRun.js'
+  import { evolucionesDe } from './evoluciones.js'
   import { tiendaParejas, parejaDe, emparejar } from './parejas.js'
   import { tipoCambio, pendienteDeCambio, sePuedeCambiar, esInicial, aplicarCambio, deshacerCambio, eclosionadosDelSav, marcarCambiado } from './cambios.js'
   import { leerPartida, alCambiarDatos, partidaActiva } from './partida.js'
@@ -150,6 +151,18 @@
     const h = d?.cambiaHabilidades ? d.habilidades(alias) : null
     return h?.length ? { normales: [...new Set(h)], oculta: null } : null
   }
+  // Cómo evoluciona (3.ª gen: la tabla del juego con los cambios de la ROM aleatoria)
+  let evos = []
+  let pedidoEvos = 0
+  const cargarEvos = async (alias, s, g, id) => {
+    const n = ++pedidoEvos
+    let r = []
+    try {
+      r = g === 3 && alias ? await evolucionesDe(alias, { partidaId: id, nivel: s?.nivel, amistad: s?.amistad, es: idioma() === 'es' }) : []
+    } catch {}
+    if (n === pedidoEvos) evos = r
+  }
+  $: cargarEvos(elegido?.pokemon, savElegido, gen, $activeGame)
   $: habsPosibles = elegido && !savElegido ? habsRandom(elegido.pokemon) || (tablaHab ? habilidadesDe(tablaHab, elegido.pokemon, gen) : null) : null
   const habDe = (k) => habs[k] || habs[String(k).replace(/[^a-z0-9]/gi, '').toLowerCase()]
   const nombreHab = (k) => (habDe(k) ? (t('es', 'en') === 'es' ? habDe(k).es : habDe(k).en) : traducirNombre(k))
@@ -261,6 +274,14 @@
             <dd>
               {#each habsPosibles.normales || [] as h, i}{#if i}{' / '}{/if}<span class="cursor-help" data-lx-hab={habDe(h)?.en || h}>{nombreHab(h)}</span>{/each}
               {#if habsPosibles.oculta}<small> · {t('oculta', 'hidden')}: <span class="cursor-help" data-lx-hab={habDe(habsPosibles.oculta)?.en || habsPosibles.oculta}>{nombreHab(habsPosibles.oculta)}</span></small>{/if}
+            </dd>
+          </div>
+        {/if}
+        {#if evos.length}
+          <div>
+            <dt>{t('Evoluciona', 'Evolves')}</dt>
+            <dd class="lx-det-evos">
+              {#each evos as e, i}{#if i}<br />{/if}<b>{e.nombre}</b> · {e.como}{#if e.ya} <small class="lx-evo-ya">{t('¡al subir de nivel!', 'on next level up!')}</small>{/if}{/each}
             </dd>
           </div>
         {/if}
