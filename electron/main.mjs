@@ -589,7 +589,15 @@ ipcMain.handle('lx:escribir-sav', async (_e, { ruta, datos, fechaLeida }) => {
 // Randomizer: la ROM del usuario (.gba) se lee y la aleatorizada se guarda AL LADO, con otro nombre.
 // La original no se toca nunca.
 // ---------------------------------------------------------------------------
+let colaRomsPrueba = null
 ipcMain.handle('lx:elegir-rom', async (e) => {
+  // Solo para las pruebas automáticas (con NUZ_DEBUG): varias ROM por turno (LOCKEDEX_ROMS_PRUEBA, separadas por «|»)
+  if (process.env.NUZ_DEBUG && process.env.LOCKEDEX_ROMS_PRUEBA) {
+    colaRomsPrueba ||= process.env.LOCKEDEX_ROMS_PRUEBA.split('|')
+    const r = colaRomsPrueba.shift()
+    colaRomsPrueba.push(r)
+    if (r && fs.existsSync(r)) return { ruta: r, nombre: path.basename(r), tamano: fs.statSync(r).size, datos: new Uint8Array(fs.readFileSync(r)) }
+  }
   // Solo para las pruebas automáticas (con NUZ_DEBUG): una ROM fija en vez del diálogo
   if (process.env.NUZ_DEBUG && process.env.LOCKEDEX_ROM_PRUEBA && fs.existsSync(process.env.LOCKEDEX_ROM_PRUEBA)) {
     const r = process.env.LOCKEDEX_ROM_PRUEBA
@@ -651,6 +659,19 @@ ipcMain.handle('lx:arreglar-rom', async (_e, { ruta, datos }) => {
   } catch (e) {
     // en Windows falla si el emulador tiene la ROM abierta y bloqueada
     return { ok: false, motivo: e?.code === 'EBUSY' || e?.code === 'EPERM' ? 'abierta' : 'error', detalle: String(e?.message || e) }
+  }
+})
+
+// Diagnóstico de una ROM aleatoria (texto, sin la ROM) en Documentos\Lockedex, para mandarlo
+ipcMain.handle('lx:guardar-diagnostico', async (_e, texto) => {
+  try {
+    asegurarCarpetas()
+    const sello = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 13)
+    const ruta = path.join(carpetaDatos(), `diagnostico-rom-${sello}.txt`)
+    await fsp.writeFile(ruta, String(texto), 'utf8')
+    return { ok: true, ruta }
+  } catch (e) {
+    return { ok: false, detalle: String(e?.message || e) }
   }
 })
 

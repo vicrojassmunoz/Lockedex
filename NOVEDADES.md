@@ -1,3 +1,10 @@
+## Novedades de la 1.35.3
+
+- **Randomizer · «Comprobar mi ROM»:** si algo del juego falla en tu ROM aleatoria (por ejemplo, que el Saco de Bayas reinicie el juego), Lockedex la compara byte a byte con la original.
+  - Explica cada cambio por lo que lo hizo: salvajes, entrenadores, objetos, regalos, textos… Aparte aparta los que no sabe explicar.
+  - Guarda un informe de texto en Documentos\Lockedex. Solo lleva trocitos de bytes alrededor de cada cambio, nunca la ROM.
+  - Está en el Randomizer de la run, junto a «Usar su semilla». Si la run no tiene ROM de Lockedex, sale debajo de «Elegir ROM».
+
 ## Novedades de la 1.35.2
 
 - **Arreglo importante · evoluciones en RojoFuego y VerdeHoja:** sin la Pokédex Nacional, estos juegos cancelan cualquier evolución a un Pokémon de después de Mew («¡Anda! ¡X ha dejado de evolucionar!»). En el juego normal solo pasa con unos pocos, como Golbat → Crobat, pero en una ROM aleatoria pasa con casi todos (Aron → Lairon…).
