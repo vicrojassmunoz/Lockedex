@@ -1,3 +1,14 @@
+## Novedades de la 1.35.0
+
+- **Randomizer · regalos y Pokémon fijos:** ahora también cambian los Pokémon que te dan y los que te esperan quietos. En RojoFuego y VerdeHoja: el Magikarp que te venden en la Ruta 4, Eevee, Lapras, los fósiles, Hitmonlee y Hitmonchan, el huevo de Togepi, Snorlax, los Electrode, Hypno y los legendarios. En Rubí, Zafiro y Esmeralda: Castform, Beldum, los fósiles, el huevo de Wynaut, los iniciales de Johto, Kecleon, Voltorb, Electrode, Sudowoodo y los legendarios.
+  - Opción nueva en la sección **Salvajes**: «Regalos y fijos» (no cambian, al azar o por fuerza) y «Legendarios por legendarios».
+  - Cada especie pasa a ser siempre la misma: los dos Snorlax, igual. Respetan «Respetar la etapa», como los salvajes.
+  - Los diálogos que los nombran dicen el Pokémon nuevo («¿Quieres a HITMONLEE?», el vendedor del Magikarp…).
+  - En la fila de su zona sale como sugerencia, con «Regalo» o «Fijo».
+  - El Marowak fantasma de la Torre Pokémon no cambia, porque no se puede capturar.
+  - Si rehaces tu ROM con «Usar su semilla», todo sale igual que antes y solo cambian los regalos y los fijos. Tu .sav sigue valiendo.
+- **Cómo evoluciona, en la Caja:** la fila «Evoluciona» sale justo debajo de «Origen», para todos los Pokémon y todas las formas de evolucionar: nivel, piedra, amistad, intercambio… También sale al elegir un Pokémon en «PC del juego».
+
 ## Novedades de la 1.34.0
 
 - **Randomizer renovado:** se parece al menú de opciones de los juegos.

@@ -11,7 +11,8 @@
   import { leerPartida, alCambiarDatos, partidaActiva } from './partida.js'
   import { norm } from './datos.js'
   import { fetchData } from '$utils/fetchers'
-  import { t, traducirNombre } from './idioma.js'
+  import { t, traducirNombre, idioma } from './idioma.js'
+  import { evolucionesDe } from './evoluciones.js'
 
   export let Pokemon = {}
 
@@ -93,6 +94,18 @@
     const p = pk(x.especie)
     return p ? createImgUrl(p, { shiny: x.variocolor, ext: 'png' }) : UNOWN
   }
+  // Cómo evoluciona (3.ª gen: la tabla del juego con los cambios de la ROM aleatoria)
+  let evos = []
+  let pedidoEvos = 0
+  const cargarEvos = async (p, g, id) => {
+    const n = ++pedidoEvos
+    let r = []
+    try {
+      r = g === 3 && p && !p.huevo ? await evolucionesDe(p.especie, { partidaId: id, nivel: p.nivel, amistad: p.amistad, es: idioma() === 'es' }) : []
+    } catch {}
+    if (n === pedidoEvos) evos = r
+  }
+  $: cargarEvos(elegido, gen, $activeGame)
 </script>
 
 {#if !sav}
@@ -151,6 +164,12 @@
             {t('No está apuntado en la run', 'Not logged in your run')}{elegido.lugarCaptura ? ` (${+elegido.nivelCaptura === 0 ? t('nació en', 'hatched at') : t('capturado en', 'caught at')} ${traducirNombre(elegido.lugarCaptura)})` : ''}
           {/if}
         </p>
+        {#if evos.length}
+          <p class="lx-cj-evos">
+            <b>{t('Evoluciona', 'Evolves')}</b>
+            {#each evos as e, i}{#if i}<br />{/if}{e.nombre} · {e.como}{#if e.ya} <small class="lx-evo-ya">{t('¡al subir de nivel!', 'on next level up!')}</small>{/if}{/each}
+          </p>
+        {/if}
         <FichaSav s={elegido} {gen} />
       {:else}
         <p class="lx-cj-nota">{t('Elige un Pokémon de tu partida.', 'Pick a Pokémon from your save.')}</p>
@@ -297,5 +316,17 @@
   }
   .lx-cj-run {
     margin-top: 4px;
+  }
+  .lx-cj-evos {
+    margin: 4px 0;
+    font-size: 0.92em;
+    line-height: 1.35;
+  }
+  .lx-cj-evos b {
+    display: block;
+    font-size: 0.8em;
+    opacity: 0.7;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
   }
 </style>

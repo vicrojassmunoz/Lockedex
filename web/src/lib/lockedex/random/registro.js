@@ -47,6 +47,25 @@ const mapas = () =>
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({})))
 
+// Zona de cada regalo y Pokémon fijo de las ROM originales (por la especie de antes; los nombres, los de la lista
+// de zonas de la app). Los dos Snorlax o los Kecleon de dos rutas pasan a ser la misma especie: sale en las dos
+const ZONAS_ESTATICO = {
+  frlg: {
+    magikarp: ['Route 4'], eevee: ['Celadon City'], lapras: ['Saffron City'], hitmonlee: ['Saffron City'], hitmonchan: ['Saffron City'],
+    omanyte: ['Cinnabar Island'], kabuto: ['Cinnabar Island'], aerodactyl: ['Cinnabar Island'], togepi: ['Five Island'],
+    snorlax: ['Route 12', 'Route 16'], electrode: ['Power Plant'], zapdos: ['Power Plant'], moltres: ['One Island'],
+    articuno: ['Seafoam Islands'], mewtwo: ['Cerulean Cave'], hypno: ['Three Island']
+  },
+  hoenn: {
+    chikorita: ['Littleroot Town'], cyndaquil: ['Littleroot Town'], totodile: ['Littleroot Town'], lileep: ['Rustboro City'],
+    anorith: ['Rustboro City'], wynaut: ['Lavaridge Town'], castform: ['Route 119'], beldum: ['Mossdeep City'],
+    kecleon: ['Route 119', 'Route 120'], electrode: ['Lilycove City'], voltorb: ['New Mauville'], sudowoodo: ['Battle Frontier'],
+    regirock: ['Route 111'], regice: ['Route 105'], registeel: ['Route 120'], kyogre: ['Cave of Origin'], groudon: ['Cave of Origin'],
+    rayquaza: ['Sky Pillar']
+  }
+}
+const METODO_ESTATICO = { regalo: 'gift', huevo: 'gift-egg', fijo: 'static' }
+
 // Encuentros de cada zona con el formato de encuentros.js: { zona: { alias normalizado: [[método, mín, máx, prob, []]] } }
 // y la lista de especies de cada zona (alias tal cual, para las sugerencias de la fila)
 const cache = new Map()
@@ -85,6 +104,19 @@ export const encuentrosDeRegistro = async (r) => {
     zonas[zona] = {}
     for (const [a, porMetodo] of Object.entries(porAlias))
       zonas[zona][a] = Object.entries(porMetodo).map(([m, f]) => [m, f.min, f.max, Math.round(f.prob / (cabeceras[zona][m] || 1)), []])
+  }
+  // los regalos y fijos, en su zona
+  const deEstaticos = ZONAS_ESTATICO[['fr', 'lg'].includes(r.juego?.clave) ? 'frlg' : 'hoenn']
+  for (const x of r.estaticos || []) {
+    for (const zona of deEstaticos[x.antes] || []) {
+      especies[zona] ||= []
+      if (!especies[zona].includes(x.ahora)) especies[zona].push(x.ahora)
+      const a = norm(x.ahora)
+      const m = METODO_ESTATICO[x.tipo] || 'gift'
+      zonas[zona] ||= {}
+      zonas[zona][a] ||= []
+      if (!zonas[zona][a].some((f) => f[0] === m)) zonas[zona][a].push([m, x.nivel || 5, x.nivel || 5, 100, []])
+    }
   }
   if (r.iniciales?.length) {
     especies.Starter = [...r.iniciales]

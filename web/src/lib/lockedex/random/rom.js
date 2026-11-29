@@ -445,6 +445,75 @@ const buscarRegalosAdditem = (b) => {
   }
   return out
 }
+// Pokémon regalados y fijos: «givemon» (79 especie nivel objeto y 9 ceros: el Magikarp del Centro Pokémon de la
+// Ruta 4, Lapras, Eevee, los fósiles, Beldum…), «giveegg» (7A especie: el huevo de Togepi o de Wynaut) y
+// «setwildbattle» (B6 especie nivel objeto) con el grito de la misma especie cerca (Snorlax, Voltorb, los
+// legendarios…). Con cada uno, los sitios del guion cercanos que
+// nombran esa especie (setvar, bufferspeciesname, showmonpic, playmoncry), que cambian con él (otros)
+const buscarEstaticos = (b) => {
+  const out = []
+  const vale = (e) => e >= 1 && e < NUM_ESPECIES && especieValida(e)
+  // Lo que nombra la misma especie cerca: «setvar» con ella (para el mote o «huyó») y su grito justo al lado; su nombre en un
+  // texto («bufferspeciesname») y su foto («showmonpic») pueden ir en otro trozo del guion del mismo mapa
+  const otrosDe = (i, e, propio) => {
+    const otros = []
+    for (let k = Math.max(0, i - 400); k < Math.min(b.length - 6, i + 400); k++) {
+      if (k === propio) continue
+      const cerca = k >= i - 64 && k < i + 96
+      // «setvar VAR_0x8004, ZAPDOS» antes de «¡ZAPDOS huyó!» va un poco más lejos
+      if (k >= i - 64 && k < i + 160 && b[k] === 0x16 && (b[k + 2] === 0x40 || b[k + 2] === 0x80) && u16(b, k + 3) === e) otros.push(k + 3)
+      else if (b[k] === 0x7d && b[k + 1] <= 2 && u16(b, k + 2) === e) otros.push(k + 2)
+      else if (b[k] === 0x75 && u16(b, k + 1) === e && b[k + 3] < 32 && b[k + 4] < 32) otros.push(k + 1)
+      else if (cerca && b[k] === 0xa1 && u16(b, k + 1) === e && b[k + 4] === 0 && b[k + 3] <= 16) otros.push(k + 1)
+    }
+    return [...new Set(otros)].filter((q) => q !== propio)
+  }
+  const recorrer = (op, fn) => {
+    let i = b.indexOf(op)
+    while (i !== -1 && i + 16 <= b.length) {
+      fn(i)
+      i = b.indexOf(op, i + 1)
+    }
+  }
+  recorrer(0x79, (i) => {
+    const e = u16(b, i + 1)
+    if (!vale(e) || b[i + 3] < 1 || b[i + 3] > 100 || u16(b, i + 4) >= NUM_OBJETOS) return
+    for (let k = 6; k < 15; k++) if (b[i + k] !== 0) return
+    out.push({ o: i + 1, especie: e, nivel: b[i + 3], tipo: 'regalo', otros: otrosDe(i, e, i + 1) })
+  })
+  recorrer(0x7a, (i) => {
+    const e = u16(b, i + 1)
+    // en pret va seguido de «release; end» (Rubí, Zafiro, Esmeralda) o de «textcolor; playfanfare» (RojoFuego, VerdeHoja)
+    const sigue = (b[i + 3] === 0x6c && b[i + 4] === 0x02) || (b[i + 3] === 0xc7 && b[i + 4] <= 3 && b[i + 5] === 0x31)
+    if (vale(e) && sigue) out.push({ o: i + 1, especie: e, nivel: 5, tipo: 'huevo', otros: otrosDe(i, e, i + 1) })
+  })
+  recorrer(0xb6, (i) => {
+    const e = u16(b, i + 1)
+    if (!vale(e) || b[i + 3] < 1 || b[i + 3] > 100 || u16(b, i + 4) >= NUM_OBJETOS) return
+    // casi todos tocan el grito de la especie justo antes del combate (en pret, todos menos el Marowak fantasma y
+    // Latias/Latios de Rubí y Zafiro): sin él no se toca, que B6 puede salir en cualquier dato
+    // (el modo «de combate», 2: el Marowak fantasma de la Torre solo llora al final y no se puede capturar)
+    const otros = otrosDe(i, e, i + 1)
+    if (otros.some((q) => b[q - 1] === 0xa1 && b[q + 2] === 2)) out.push({ o: i + 1, especie: e, nivel: b[i + 3], tipo: 'fijo', otros })
+  })
+  // Regalos a elegir con la especie en una variable (el Dojo de Azafrán: «showmonpic HITMONLEE» y justo después
+  // «setvar VAR_TEMP_1, HITMONLEE»; luego «givemon VAR_TEMP_1, 25» en un guion común)
+  const vistos = new Set(out.flatMap((x) => [x.o, ...x.otros]))
+  recorrer(0x75, (i) => {
+    const e = u16(b, i + 1)
+    if (!vale(e) || b[i + 3] >= 32 || b[i + 4] >= 32) return
+    const k = i + 5
+    if (b[k] !== 0x16 || (b[k + 2] !== 0x40 && b[k + 2] !== 0x80) || u16(b, k + 3) !== e || vistos.has(k + 3)) return
+    // el «givemon» de esa variable cerca, para el nivel
+    let nivel = null
+    for (let q = Math.max(0, i - 400); q < Math.min(b.length - 15, i + 400) && nivel === null; q++)
+      if (b[q] === 0x79 && b[q + 1] === b[k + 1] && b[q + 2] === b[k + 2] && b[q + 3] >= 1 && b[q + 3] <= 100) nivel = b[q + 3]
+    if (nivel === null) return
+    vistos.add(k + 3)
+    out.push({ o: k + 3, especie: e, nivel, tipo: 'regalo', otros: otrosDe(i, e, k + 3) })
+  })
+  return out.length ? out : null
+}
 const buscarRegalos = (b) => {
   const todos = [...(buscarItemsDeGuion(b, 0, 0) || []), ...buscarRegalosAdditem(b)]
   return todos.length >= 10 ? todos : null
@@ -571,6 +640,7 @@ export const analizarRom = (b) => {
     objetosSuelo: buscarObjetosSuelo(b),
     objetosOcultos: buscarObjetosOcultos(b),
     regalos: buscarRegalos(b),
+    estaticos: buscarEstaticos(b),
     objetoPC: buscarObjetoPC(b),
     tiendas: buscarTiendas(b),
     libre: buscarEspacioLibre(b),
