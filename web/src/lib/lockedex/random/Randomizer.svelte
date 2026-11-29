@@ -223,12 +223,42 @@
           `Done: ${hechos.join(' and ')}. Reopen the ROM in the emulator; your save still works. Backup: ${w.copia}`
         )
       } else if (x.sinEvoNacional)
-        return (arreglando = t('No encuentro en tu ROM dónde el juego impide evolucionar sin la Pokédex Nacional. Mándame la ROM o el nombre exacto de la versión y lo miro.', 'I cannot find where the game blocks evolving without the National Dex in your ROM.'))
+        return (arreglando = t('No encuentro en tu ROM dónde el juego impide evolucionar sin la Pokédex Nacional, así que no la he tocado.', 'I cannot find where the game blocks evolving without the National Dex in your ROM, so it was left untouched.'))
       else arreglando = t('Tu ROM ya estaba bien.', 'Your ROM was already fine.')
       previo = { ...previo, ...(falta.habilidades ? { habilidadesDobladas: true } : {}), ...(falta.evoNacional && !x.sinEvoNacional ? { evoNacional: true } : {}) }
       guardarRandom(id, previo)
     } catch (e) {
       arreglando = String(e?.message || e)
+    }
+  }
+
+  // «Comprobar mi ROM»: compara la aleatoria con la original y guarda un informe de texto (sin la ROM) en
+  // Documentos\Lockedex, para mandarlo cuando algo del juego falla
+  let comprobando = ''
+  let informeRuta = ''
+  const comprobar = async () => {
+    informeRuta = ''
+    if (!lx?.guardarDiagnostico) return (comprobando = t('Esto solo funciona en la aplicación de escritorio.', 'This only works in the desktop app.'))
+    try {
+      comprobando = t('1 de 2: elige tu ROM original, la que no está aleatorizada…', '1 of 2: pick your original ROM, the one that is not randomized…')
+      const o = await lx.elegirRom()
+      if (!o || o.error) return (comprobando = '')
+      comprobando = t('2 de 2: ahora tu ROM aleatoria, la que juegas…', '2 of 2: now your random ROM, the one you play…')
+      const r = await lx.elegirRom()
+      if (!r || r.error) return (comprobando = '')
+      comprobando = t('Comparando…', 'Comparing…')
+      await new Promise((ok) => setTimeout(ok, 30))
+      const { diagnosticarRom } = await import('./diagnostico.js')
+      const original = o.datos instanceof Uint8Array ? o.datos : new Uint8Array(o.datos)
+      const aleatoria = r.datos instanceof Uint8Array ? r.datos : new Uint8Array(r.datos)
+      const texto = `Lockedex ${lx.version || ''}\nOriginal: ${o.nombre}\nAleatoria: ${r.nombre}\n\n` + diagnosticarRom({ original, aleatoria, registro: previo, datos: await datosMotor() })
+      const w = await lx.guardarDiagnostico(texto)
+      if (!w?.ok) return (comprobando = t('No se ha podido guardar el informe.', 'The report could not be saved.') + (w?.detalle ? ` (${w.detalle})` : ''))
+      informeRuta = w.ruta
+      const sin = texto.match(/== SIN EXPLICAR \((\d+)\)/)?.[1]
+      comprobando = t(`Informe guardado en Documentos\\Lockedex (${sin ?? '?'} cambios sin explicar).`, `Report saved in Documents\\Lockedex (${sin ?? '?'} unexplained changes).`)
+    } catch (e) {
+      comprobando = String(e?.message || e)
     }
   }
 
@@ -405,6 +435,7 @@
           on:click={() => (ajustes = { ...ajustes, semilla: previo.semilla })}
           title={t('Para rehacer la misma ROM con lo que haya mejorado Lockedex: con la misma ROM original y los mismos ajustes, sale igual hasta donde no ha cambiado nada. Tu .sav sigue valiendo.', 'To redo the same ROM with Lockedex’s improvements: with the same original ROM and settings, it comes out the same wherever nothing changed. Your save still works.')}>{t('Usar su semilla', 'Use its seed')}</button>
         <button on:click={reemparejar} title={t('Si el equipo de algún jefe no era el que te tocó, vuelve a mirarlo con tu ROM original', 'If a boss team was not the one you faced, check again with your original ROM')}>{t('Volver a emparejar los jefes', 'Match bosses again')}</button>
+        <button on:click={comprobar} title={t('Compara tu ROM aleatoria con la original y guarda un informe para mandar si algo del juego falla', 'Compares your random ROM with the original and saves a report to send if something in the game breaks')}>{t('Comprobar mi ROM', 'Check my ROM')}</button>
         <button on:click={quitar}>{t('Quitar de la run', 'Remove from run')}</button>
       </span>
       {#if reemparejando}<small>{reemparejando}</small>{/if}
@@ -420,6 +451,12 @@
         </p>
       {/if}
       {#if arreglando}<small>{arreglando}</small>{/if}
+      {#if comprobando}
+        <small>
+          {comprobando}
+          {#if informeRuta}<button class="lx-rnd-mini" on:click={() => lx.mostrarArchivo(informeRuta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
+        </small>
+      {/if}
     </div>
   {/if}
 
@@ -464,6 +501,18 @@
         {#if estado === 'analizando'}<p>{t('Leyendo la ROM…', 'Reading the ROM…')}</p>{/if}
         {#if analisis && !sePuede}
           <p class="lx-rnd-aviso">⚠ {analisis.problemas?.join(' ') || t('No encuentro en esta ROM lo que hace falta para aleatorizarla.', 'This ROM is missing what is needed to randomize it.')} {t('Si es una ROM ya aleatorizada o un hack, usa la original.', 'If it is an already randomized ROM or a hack, use the original.')}</p>
+        {/if}
+        {#if !previo}
+          <p class="lx-rnd-nota">
+            {t('¿Algo falla en una ROM aleatoria que ya juegas?', 'Something broken in a random ROM you already play?')}
+            <button class="lx-rnd-mini" on:click={comprobar}>{t('Comprobar mi ROM', 'Check my ROM')}</button>
+          </p>
+          {#if comprobando}
+            <small>
+              {comprobando}
+              {#if informeRuta}<button class="lx-rnd-mini" on:click={() => lx.mostrarArchivo(informeRuta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
+            </small>
+          {/if}
         {/if}
       </div>
     </div>
@@ -857,6 +906,11 @@
   }
 
   /* ROM que ya tenía la run y resultado */
+  .lx-rnd-nota {
+    margin-top: 0.6rem;
+    font-size: 0.85em;
+    color: #4a5568;
+  }
   .lx-rnd-previo,
   .lx-rnd-hecho {
     display: flex;

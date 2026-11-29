@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('lockedex', {
   guardarRomAleatoria: (datos) => ipcRenderer.invoke('lx:guardar-rom-aleatoria', datos),
   arreglarRom: (datos) => ipcRenderer.invoke('lx:arreglar-rom', datos),
   mostrarArchivo: (ruta) => ipcRenderer.invoke('lx:mostrar-archivo', ruta),
+  guardarDiagnostico: (texto) => ipcRenderer.invoke('lx:guardar-diagnostico', texto),
   alCambiarSav: (cb) => {
     const f = (_e, ruta) => cb(ruta)
     ipcRenderer.on('lx:sav-cambiado', f)
