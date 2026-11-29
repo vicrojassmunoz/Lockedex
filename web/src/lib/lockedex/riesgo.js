@@ -7,6 +7,7 @@ import { moveResistance } from '$utils/advice/advisor-types'
 import { movimientos, habilidades, tipos as tiposEs, norm, aprendizaje, clavePokemon } from './datos.js'
 import { idioma } from './idioma.js'
 import { efectividad } from './tiposHabilidad.js'
+import { opcionesCalc, jefeConDatosRun, equipoConDatosRun } from './random/datosRun.js'
 
 const es = () => idioma() === 'es'
 const pct = (x) => Math.round(x * 100)
@@ -74,7 +75,8 @@ const riesgoPorTipos = (jefe, equipo, tt, gen = 9) => {
 }
 
 // --- Cálculo de daño real -----------------------------------------------------------------
-const riesgoConCalculadora = async (jefe, equipo, gen, cap) => {
+// random: datos de la ROM aleatoria de la run (random/datosRun.js), para los tipos y habilidades de cada especie
+const riesgoConCalculadora = async (jefe, equipo, gen, cap, random = null) => {
   const calc = await import('@smogon/calc')
   const g = calc.Generations.get(gen)
   const [movs, habs] = await Promise.all([movimientos(), habilidades()])
@@ -92,15 +94,24 @@ const riesgoConCalculadora = async (jefe, equipo, gen, cap) => {
   const nuestros = equipo
     .map((y) => {
       const moves = (y.movimientos || []).map((id) => movPorId[id]).filter(Boolean)
-      const p = crear(y.especie || y.alias, {
-        level: y.nivel,
-        nature: nombreBonito(y.naturaleza || 'hardy'),
-        ivs: y.ivs,
-        evs: y.evs,
-        ability: habs[y.habilidad]?.en || y.habilidadNombre,
-        item: y.objeto || undefined,
-        moves
-      })
+      const habilidad = habs[norm(y.habilidad)]?.en || habs[y.habilidad]?.en
+      const p = crear(
+        y.especie || y.alias,
+        opcionesCalc(
+          random,
+          y.especie || y.alias,
+          {
+            level: y.nivel,
+            nature: nombreBonito(y.naturaleza || 'hardy'),
+            ivs: y.ivs,
+            evs: y.evs,
+            ability: habilidad || y.habilidadNombre,
+            item: y.objeto || undefined,
+            moves
+          },
+          { habilidadSegura: !!habilidad }
+        )
+      )
       return p ? { y, p, moves } : null
     })
     .filter(Boolean)
@@ -142,15 +153,23 @@ const riesgoConCalculadora = async (jefe, equipo, gen, cap) => {
     // (el peor caso). Naturaleza: la real en la 3.ª gen y en Platino («nat», calculada como en el juego); si no, neutra.
     // EVs: 0, que es lo que llevan los entrenadores de los juegos hasta la 5.ª gen.
     const iv = Number.isFinite(+b.iv) && b.iv !== null && b.iv !== '' ? +b.iv : 31
-    const pb = crear(b.name, {
-      level: nivelJefe(b, cap),
-      ability: b.ability?.name,
-      item: b.held?.name,
-      ivs: { hp: iv, atk: iv, def: iv, spa: iv, spd: iv, spe: iv },
-      evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
-      ...(b.nat ? { nature: nombreBonito(b.nat) } : {}),
-      moves: movsJefe
-    })
+    const pb = crear(
+      b.name,
+      opcionesCalc(
+        random,
+        b.name,
+        {
+          level: nivelJefe(b, cap),
+          ability: b.ability?.name,
+          item: b.held?.name,
+          ivs: { hp: iv, atk: iv, def: iv, spa: iv, spd: iv, spe: iv },
+          evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+          ...(b.nat ? { nature: nombreBonito(b.nat) } : {}),
+          moves: movsJefe
+        },
+        { hueco: b.hueco || 0 }
+      )
+    )
     const nb = nombreBonito(b.name)
     const clima = CLIMA[String(b.ability?.name || '').toLowerCase().replace(/-/g, ' ')]
     campo = clima ? new calc.Field({ weather: clima }) : undefined
@@ -238,9 +257,10 @@ export const probablesANivel = (lista = [], nivel = 100) => {
 
 // Completa niveles y movimientos que falten: tus Pokémon al nivel máximo del combate (o al del jefe) con
 // lo que aprenden por nivel; el jefe, con lo que aprende a su nivel si sus datos no traen movimientos
-export const completarConAprendizaje = async (jefe, equipo, grupo, cap) => {
+// random: con una ROM aleatoria de Lockedex, sus movimientos por nivel (random/datosRun.js)
+export const completarConAprendizaje = async (jefe, equipo, grupo, cap, random = null) => {
   if (!grupo) return null
-  const [movs, tabla] = await Promise.all([movimientos(), aprendizaje(grupo)])
+  const [movs, tabla] = await Promise.all([movimientos(), random ? random.aprendizaje(grupo) : aprendizaje(grupo)])
   const porNivel = tabla?.nivel || {}
   if (!Object.keys(porNivel).length) return null
   const nivelesJefe = jefe.pokemon.map((b) => nivelJefe(b, cap)).filter((n) => n && !isNaN(n))
@@ -267,7 +287,7 @@ export const completarConAprendizaje = async (jefe, equipo, grupo, cap) => {
 // equipo: [{ nombre, alias, especie, types, nivel?, movimientos?, naturaleza?, ivs?, evs?, habilidad? }]
 const cacheRiesgo = new Map()
 export const calcularRiesgo = (args) => {
-  const { jefe, equipo = [], gen, cap, grupo } = args
+  const { jefe, equipo = [], gen, cap, grupo, random } = args
   if (!jefe?.pokemon?.length || !equipo.length) return Promise.resolve(null)
   const firma = JSON.stringify([
     jefe.name,
@@ -276,13 +296,17 @@ export const calcularRiesgo = (args) => {
     gen,
     cap,
     grupo,
+    random?.firma || null,
     idioma()
   ])
   if (!cacheRiesgo.has(firma)) cacheRiesgo.set(firma, calcularRiesgoSinCache(args))
   return cacheRiesgo.get(firma)
 }
 
-const calcularRiesgoSinCache = async ({ jefe, equipo = [], gen = 3, cap = null, grupo = null }) => {
+// random: datos de la ROM aleatoria de la run (tipos, habilidades y movimientos por nivel de cada especie)
+const calcularRiesgoSinCache = async ({ jefe: jefeDatos, equipo: equipoDatos = [], gen = 3, cap = null, grupo = null, random = null }) => {
+  const jefe = jefeConDatosRun(random, jefeDatos)
+  const equipo = equipoConDatosRun(random, equipoDatos)
   const tt = await tiposEs()
   const conDatos =
     equipo.every((y) => y.nivel && y.movimientos?.length) &&
@@ -290,12 +314,12 @@ const calcularRiesgoSinCache = async ({ jefe, equipo = [], gen = 3, cap = null, 
 
   let r
   try {
-    if (conDatos) r = await riesgoConCalculadora(jefe, equipo, gen, cap)
+    if (conDatos) r = await riesgoConCalculadora(jefe, equipo, gen, cap, random)
     else {
       // Sin .sav: movimientos probables por nivel y la misma calculadora; si no hay datos, por tipos
-      const completo = await completarConAprendizaje(jefe, equipo, grupo, cap)
+      const completo = await completarConAprendizaje(jefe, equipo, grupo, cap, random)
       if (completo) {
-        r = await riesgoConCalculadora(completo.jefe, completo.equipo, gen, cap)
+        r = await riesgoConCalculadora(completo.jefe, completo.equipo, gen, cap, random)
         r.modo = 'estimado'
       } else r = riesgoPorTipos(jefe, equipo, tt, gen)
     }

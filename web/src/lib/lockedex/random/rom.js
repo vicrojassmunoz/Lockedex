@@ -320,6 +320,41 @@ const largoTexto = (b, o, max = 260) => {
   for (let k = 0; k < max && o + k < b.length; k++) if (b[o + k] === 0xff) return k
   return -1
 }
+
+// Nombres de las especies (gSpeciesNames): textos de 11 bytes seguidos, el primero «??????????». Con ellos se
+// calcula la naturaleza de los Pokémon de los entrenadores como lo hace el juego (en el idioma de la ROM)
+const NADA = [0xac, 0xac, 0xac, 0xac, 0xac, 0xac, 0xac, 0xac, 0xac, 0xac, 0xff]
+const esNombreEspecie = (b, o) => {
+  if (b[o] < 0xbb || b[o] > 0xd4) return false // empieza por mayúscula
+  const n = largoTexto(b, o, 11)
+  return n > 0 && n <= 10
+}
+// Nombres de los movimientos (gMoveNames): textos de 13 bytes seguidos, el primero «-». Para cambiar en los
+// diálogos de los tutores y de quien regala una MT el nombre del movimiento que enseñaban
+const buscarNombresMov = (b) => {
+  let i = b.indexOf(0xae)
+  while (i !== -1 && i < b.length - 13 * 40) {
+    if (b[i + 1] === 0xff) {
+      let ok = true
+      for (let k = 1; ok && k <= 30; k++) {
+        const o = i + k * 13
+        const n = largoTexto(b, o, 13)
+        if (b[o] < 0xbb || b[o] > 0xd4 || n <= 0 || n > 12) ok = false
+      }
+      if (ok) return i
+    }
+    i = b.indexOf(0xae, i + 1)
+  }
+  return null
+}
+const buscarNombresEspecies = (b) => {
+  for (const p of buscarTodas(b, NADA, 1, 300)) {
+    let ok = true
+    for (let k = 1; ok && k <= 30; k++) if (!esNombreEspecie(b, p + k * 11)) ok = false
+    if (ok) return p
+  }
+  return null
+}
 const buscarDescripcionesMov = (b) => {
   const n = MAX_MOVIMIENTO
   // uno detrás de otro, en el orden de la tabla o al revés (el compilador de Rubí y Zafiro puede dejar los
@@ -489,6 +524,8 @@ export const analizarRom = (b) => {
     tutores: buscarTutores(b, juego.familia),
     objetos: buscarObjetos(b),
     descripcionesMov: buscarDescripcionesMov(b),
+    nombresEspecies: buscarNombresEspecies(b),
+    nombresMov: buscarNombresMov(b),
     objetosSuelo: buscarObjetosSuelo(b),
     objetosOcultos: buscarObjetosOcultos(b),
     regalos: buscarRegalos(b),

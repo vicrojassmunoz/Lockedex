@@ -74,7 +74,7 @@
     await new Promise((r) => setTimeout(r, 30))
     try {
       if (modo === 'jefe' && datos.jefe && !duelos)
-        duelos = await duelosContraJefe(datos.jefe, datos.candidatos, { gen: datos.gen, cap: datos.cap, grupo: partida.info.grupo })
+        duelos = await duelosContraJefe(datos.jefe, datos.candidatos, { gen: datos.gen, cap: datos.cap, grupo: partida.info.grupo, random: datos.random })
       const r = buscarEquipo(datos.candidatos, ctx(), fijos)
       propuesta = r.equipo
       chips = motivos(propuesta, ctx())
@@ -82,7 +82,7 @@
       if (modo === 'jefe' && datos.jefe) {
         const comoRiesgo = (eq) =>
           eq.map((c) => ({ nombre: c.nombre, alias: c.alias, especie: c.especie, types: c.types, nivel: c.nivelCalc, movimientos: c.movimientos, naturaleza: c.naturaleza, habilidad: c.habilidad, ivs: c.ivs, evs: c.evs }))
-        const args = { jefe: datos.jefe, gen: datos.gen, cap: datos.cap, grupo: partida.info.grupo }
+        const args = { jefe: datos.jefe, gen: datos.gen, cap: datos.cap, grupo: partida.info.grupo, random: datos.random }
         ;[riesgoAhora, riesgoNuevo] = await Promise.all([
           actuales.length ? calcularRiesgo({ ...args, equipo: comoRiesgo(actuales) }) : null,
           calcularRiesgo({ ...args, equipo: comoRiesgo(propuesta) })

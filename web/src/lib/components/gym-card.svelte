@@ -61,8 +61,9 @@
 
   // Lockedex: Randomlocke (equipos de jefes aleatorizados, apuntados a mano)
   import { leerReglas, ajustarEquipoJefe, sinCalculos, capDelCombate } from '$lib/lockedex/reglas.js'
-  import { leerEquiposJefes, leerTiposJefes, comoJefe, apuntadoAMano } from '$lib/lockedex/jefes.js'
-  import { cargarCalc, urlSprite, cargarPokedex } from '$lib/lockedex/analista.js'
+  import { leerEquiposJefes, leerTiposJefes, apuntadoAMano, jefeParaCalculo } from '$lib/lockedex/jefes.js'
+  import { datosRun, jefeConDatosRun } from '$lib/lockedex/random/datosRun.js'
+  import { urlSprite, cargarPokedex } from '$lib/lockedex/analista.js'
   import { infoJuego } from '$lib/lockedex/datos.js'
   import EquipoJefe from '$lib/lockedex/EquipoJefe.svelte'
 
@@ -80,12 +81,8 @@
   }
   $: aleatorio = !!(reglasRun.randomlocke && reglasRun.entrenadoresAleatorios)
   $: if (browser && aleatorio && !Object.keys(pokedexRun).length) cargarPokedex(game).then((p) => (pokedexRun = p))
-  const jefeParaRiesgo = async () => {
-    if (!aleatorio) return boss
-    if (!equipoReal?.length) return null
-    const datos = await cargarCalc(infoJuego(game)?.gen || 9)
-    return comoJefe(name, equipoReal, datos)
-  }
+  // El de la liga o, en Randomlocke, el apuntado o el del registro de la ROM (jefes.js)
+  const jefeParaRiesgo = () => jefeParaCalculo({ partidaId: $activeGame, valor: id, nombre: name, liga: boss, gen: infoJuego(game)?.gen || 9, reglas: reglasRun })
   const apuntarEquipo = () =>
     open(EquipoJefe, {
       partidaId: $activeGame,
@@ -120,10 +117,10 @@
       const actual = await equipoActual()
       if (!actual) return
       leerRandom()
-      const jefeRiesgo = sinCalculos(reglasRun) ? null : await jefeParaRiesgo()
+      const jefeRiesgo = sinCalculos(reglasRun, $activeGame) ? null : await jefeParaRiesgo()
       if (type === 'elite-four') capLiga = await capDelCombate(actual.partida, actual.resumen, id)
       const cap = type === 'elite-four' && capLiga ? capLiga : levelCap
-      riesgo = jefeRiesgo ? await calcularRiesgo({ jefe: jefeRiesgo, equipo: actual.eq.miembros, gen: actual.partida.info.gen, cap, grupo: actual.partida.info.grupo }) : null
+      riesgo = jefeRiesgo ? await calcularRiesgo({ jefe: jefeRiesgo, equipo: actual.eq.miembros, gen: actual.partida.info.gen, cap, grupo: actual.partida.info.grupo, random: datosRun($activeGame) }) : null
     } catch (e) {
       console.error('[riesgo]', e)
     }
@@ -154,7 +151,7 @@
   // Pantalla de combate (Plan, Duelo y Tipos): la abren el VS, el medidor de riesgo y «Comparar con mi equipo»
   const abrirCombate = async (pestana = 'plan', comparar = null) => {
     leerRandom()
-    const sinCalc = sinCalculos(reglasRun)
+    const sinCalc = sinCalculos(reglasRun, $activeGame)
     const jefeRiesgo = sinCalc ? null : await jefeParaRiesgo()
     // Randomlocke sin el equipo real apuntado: primero hay que apuntarlo
     if (aleatorio && !jefeRiesgo && !sinCalc) return apuntarEquipo()
@@ -189,8 +186,9 @@
 
       img = bossToImage(data);
 
-      // Randomlocke con los niveles de los jefes subidos: el equipo ya con el nivel ajustado
-      pokemon = ajustarEquipoJefe(data.pokemon, leerReglas($activeGame))
+      // Randomlocke con los niveles de los jefes subidos: el equipo ya con el nivel ajustado; con una ROM
+      // aleatoria de Lockedex que cambia tipos o habilidades, los de cada especie en la ROM
+      pokemon = jefeConDatosRun(datosRun($activeGame), { pokemon: ajustarEquipoJefe(data.pokemon, leerReglas($activeGame)) }).pokemon
       name = data.name
       speciality = data.speciality
 
@@ -412,7 +410,7 @@
             </div>
             <button class="lx-random-boton" on:click|stopPropagation={apuntarEquipo}>Editar equipo apuntado</button>
           {:else}
-            <p>{sinCalculos(reglasRun)
+            <p>{sinCalculos(reglasRun, $activeGame)
               ? tr('Randomlocke: el equipo de este jefe es aleatorio. Puedes apuntarlo para tenerlo a mano (con tipos aleatorizados no se calcula el riesgo).', 'Randomlocke: this boss team is random. You can log it for reference (risk is not calculated with randomized types).')
               : tr('Randomlocke: el equipo de este jefe es aleatorio. Apúntalo cuando lo veas para calcular el riesgo.', 'Randomlocke: this boss team is random. Log it when you see it to calculate risk.')}</p>
             <button class="lx-random-boton" on:click|stopPropagation={apuntarEquipo}>Apuntar equipo real</button>

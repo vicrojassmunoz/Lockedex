@@ -3,15 +3,40 @@ import { getGen } from '$store'
 
 import { DATA } from '$utils/rewrites'
 import { normalise } from '$utils/string'
+import { datosRunActiva } from '$lib/lockedex/random/datosRun.js'
 
 const data = {}
+// Lockedex: en una run con ROM aleatoria de Lockedex que cambia los tipos, la Pokédex lleva los tipos de la
+// ROM (los del registro): así la Caja, el análisis de tipos, el equipo y los consejos usan los de la run
+const conTiposRun = {}
+const conTiposDeRun = (base, gen) => {
+  const random = datosRunActiva()
+  if (!base || !random?.cambiaTipos) return base
+  const k = `${gen}|${random.firma}`
+  if (!conTiposRun[k]) {
+    const nuevo = new Map()
+    const de = (d) => {
+      if (!d) return d
+      if (!nuevo.has(d)) {
+        const t = random.tipos(d.alias) || random.tipos(d.name)
+        nuevo.set(d, t ? { ...d, types: [...t] } : d)
+      }
+      return nuevo.get(d)
+    }
+    const r = { idMap: {}, aliasMap: {}, nameMap: {} }
+    for (const m of Object.keys(r)) for (const [c, d] of Object.entries(base[m] || {})) r[m][c] = de(d)
+    conTiposRun[k] = r
+  }
+  return conTiposRun[k]
+}
+
 export const fetchData = async () => {
   if (!browser) return
 
   const gen = await getGen()
   const uri = `${DATA}/pokemon/${gen}.json`
 
-  if (data[gen]) return data[gen] // Return the raw data if it exists
+  if (data[gen]) return conTiposDeRun(data[gen], gen) // Return the raw data if it exists
 
   if (!data[uri]) {
     console.time(`data:${gen}`)
@@ -31,7 +56,7 @@ export const fetchData = async () => {
   }
 
   data[gen] = await data[uri]
-  return data[gen]
+  return conTiposDeRun(data[gen], gen)
 }
 
 const league = {}

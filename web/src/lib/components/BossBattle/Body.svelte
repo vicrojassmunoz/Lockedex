@@ -36,7 +36,7 @@
 
     <!-- Randomlocke con tipos aleatorizados: el análisis y las recomendaciones salen de los tipos del juego
          original, así que no se enseñan -->
-    {#if sinCalculos(leerReglas($activeGame))}
+    {#if sinCalculos(leerReglas($activeGame), $activeGame)}
       <p class="lx-sin-tipos">Con tipos aleatorizados no se analizan los tipos de los equipos.</p>
     {:else}
     <Accordion className="md:-ml-4 -mb-2 py-2">

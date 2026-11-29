@@ -13,7 +13,7 @@ export const leerRandom = (id) => {
   }
 }
 // Si no cabe, se quita lo que la app no usa (está entero en el registro de texto junto a la ROM)
-const PRESCINDIBLE = ['compat', 'tiendas', 'objetosSuelo', 'mtTodas']
+const PRESCINDIBLE = ['dialogos', 'compat', 'tiendas', 'objetosSuelo', 'mtTodas']
 export const guardarRandom = (id, r) => {
   const copia = { ...r }
   for (let k = 0; ; k++) {
@@ -115,6 +115,8 @@ export const equiposDelRandom = (r, inicial = 'fire', nombreMov = (id) => id) =>
     out[valor] = e.equipo.map((m) => ({
       especie: m.especie,
       nivel: m.nivel,
+      ...(Number.isFinite(m.iv) ? { iv: m.iv } : {}),
+      ...(m.nat ? { nat: m.nat } : {}),
       ...(m.movimientos?.length ? { movimientos: m.movimientos.map(nombreMov).filter(Boolean) } : {}),
       ...(m.objeto && r.nombresObjetos?.[m.objeto] ? { objeto: r.nombresObjetos[m.objeto] } : {})
     }))

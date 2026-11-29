@@ -17,6 +17,8 @@ import { leerReglas, capDelCombate, ajustarEquipoJefe } from './reglas.js'
 import { leerParejas, parejaDe } from './parejas.js'
 import { cargarLiga } from './partida.js'
 import { calcularRiesgo, probablesANivel } from './riesgo.js'
+import { datosRun } from './random/datosRun.js'
+import { jefeParaCalculo } from './jefes.js'
 
 const TODOS = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy']
 export const tiposDeGen = (gen = 3) => TODOS.filter((t) => !(gen < 2 && ['dark', 'steel'].includes(t)) && !(gen < 6 && t === 'fairy'))
@@ -57,10 +59,13 @@ export const prepararCandidatos = async (partida, resumen) => {
   const info = partida.info || {}
   const gen = info.gen || 3
   const reglas = leerReglas(partida.id)
-  const [pk, movs, tabla, habs, tablaHabs] = await Promise.all([fetchData(), movimientos(), aprendizaje(info.grupo), cargarHabs(), cargarHabilidadesEspecie()])
-  // id de habilidad (la del .sav) → su clave
+  // ROM aleatoria de Lockedex: tipos, habilidades y movimientos por nivel de cada especie en la ROM
+  const random = datosRun(partida.id)
+  const [pk, movs, tabla, habs, tablaHabs] = await Promise.all([fetchData(), movimientos(), random ? random.aprendizaje(info.grupo) : aprendizaje(info.grupo), cargarHabs(), cargarHabilidadesEspecie()])
+  // habilidad del .sav (su clave, «speed-boost», o su número) → clave de la tabla de habilidades
   const habPorId = {}
   for (const [k, h] of Object.entries(habs || {})) habPorId[h.id] = k
+  const habDelSav = (h) => (h === undefined || h === null || h === '' ? null : habPorId[h] || (habs?.[norm(h)] ? norm(h) : null))
   const porNivel = tabla?.nivel || {}
   const movPorId = {}
   for (const [k, m] of Object.entries(movs || {})) movPorId[m.id] = { ...m, clave: k }
@@ -78,7 +83,10 @@ export const prepararCandidatos = async (partida, resumen) => {
       cap = await capDelCombate(partida, resumen, sig.value)
       const liga = await cargarLiga(partida.juego, partida.datos?.__starter || 'fire')
       const d = liga?.[sig.value]
-      if (d?.pokemon?.length) jefe = { ...d, valor: sig.value, pokemon: ajustarEquipoJefe(d.pokemon, reglas) }
+      // el de la liga o, en Randomlocke, el apuntado o el del registro de la ROM (jefes.js)
+      const deLiga = d?.pokemon?.length ? { ...d, pokemon: ajustarEquipoJefe(d.pokemon, reglas) } : null
+      const j = await jefeParaCalculo({ partidaId: partida.id, valor: sig.value, nombre: d?.name || sig.name, liga: deLiga, gen, reglas })
+      if (j?.pokemon?.length) jefe = { ...j, valor: sig.value }
     } catch (e) {
       console.error('[equilibrar] jefe', e)
     }
@@ -105,9 +113,12 @@ export const prepararCandidatos = async (partida, resumen) => {
       alias: p.alias || e.pokemon,
       especie: s?.especie || e.pokemon,
       imgId: p.imgId,
-      types: (p.types || []).map((t) => t.toLowerCase()),
-      // la habilidad del .sav si se sabe; si no, las que puede tener su especie en este juego
-      habilidades: habilidadesPara(tablaHabs, p.alias || e.pokemon, gen, s?.habilidad ? habPorId[s.habilidad] : null),
+      types: ((random?.cambiaTipos && random.tipos(p.alias || e.pokemon)) || p.types || []).map((t) => t.toLowerCase()),
+      // la habilidad del .sav si se sabe; si no, las que puede tener su especie en este juego (o en la ROM)
+      habilidades:
+        habDelSav(s?.habilidad) ? [habDelSav(s.habilidad)]
+        : random?.cambiaHabilidades && random.habilidades(p.alias || e.pokemon)?.length ? random.habilidades(p.alias || e.pokemon).map(norm)
+        : habilidadesPara(tablaHabs, p.alias || e.pokemon, gen, null),
       base: p.baseStats || { hp: 50, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 },
       total: p.total || 300,
       nivel,
@@ -139,7 +150,7 @@ export const prepararCandidatos = async (partida, resumen) => {
   }
   const parejas = reglas.wedlocke ? leerParejas(partida.id) : []
   if (reglas.wedlocke) notas.push({ clave: 'wedlocke' })
-  return { candidatos, cap, jefe, reglas, notas, gen, parejas, conSav: !!sav }
+  return { candidatos, cap, jefe, reglas, notas, gen, parejas, conSav: !!sav, random }
 }
 
 // --- Puntuación «general» -----------------------------------------------------------------------
@@ -202,7 +213,7 @@ const puntuarGeneral = (equipo, gen) => {
 // valor de un duelo: 3 gana con margen, 2 gana, 1 ajustado, 0 pierde; −0,5 si le hacen KO de un golpe
 const valorDuelo = (f) => (f.ganas ? (f.margen >= 1 ? 3 : 2) : f.tu <= f.el + 1 && f.tu < 99 ? 1 : 0) - (f.recibe >= 1 ? 0.5 : 0)
 
-export const duelosContraJefe = async (jefe, candidatos, { gen, cap, grupo }) => {
+export const duelosContraJefe = async (jefe, candidatos, { gen, cap, grupo, random = null }) => {
   const r = await calcularRiesgo({
     jefe,
     equipo: candidatos.map((c) => ({
@@ -220,7 +231,8 @@ export const duelosContraJefe = async (jefe, candidatos, { gen, cap, grupo }) =>
     })),
     gen,
     cap,
-    grupo
+    grupo,
+    random
   })
   // tabla[índice del Pokémon del jefe][lugar] = duelo
   return (r?.matriz || []).map((m) => {

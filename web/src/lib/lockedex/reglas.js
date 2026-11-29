@@ -6,6 +6,7 @@ import { nombreJefe } from './spoilers.js'
 import { claveSav } from './equipo.js'
 import { nivelMaximo, cargarLiga } from './partida.js'
 import { leerParejas, parejaDe } from './parejas.js'
+import { datosRun } from './random/datosRun.js'
 
 const es = () => idioma() === 'es'
 const clave = (id) => `lockedex.reglas.${id}`
@@ -37,7 +38,7 @@ export const REGLAS = [
   { id: 'randomlocke', grupo: 'variantes', es: 'Randomlocke (juego aleatorizado)', en: 'Randomlocke (randomized game)', desc: ['Puedes registrar cualquier Pokémon en cada ruta y no se muestran sugerencias de encuentros.', 'Any Pokémon can be logged on each route and encounter suggestions are off.'] },
   { id: 'entrenadoresAleatorios', grupo: 'variantes', depende: 'randomlocke', es: 'Entrenadores también aleatorizados', en: 'Trainers randomized too', desc: ['Oculta los equipos de los jefes; puedes apuntar el equipo real cuando lo veas.', 'Hides boss teams; you can log the real team when you see it.'] },
   { id: 'nivelesJefes', grupo: 'variantes', depende: 'randomlocke', tipo: 'opciones', opciones: [['', 'Como el original', 'As original'], ['10', '+10 %', '+10%'], ['20', '+20 %', '+20%'], ['30', '+30 %', '+30%'], ['50', '+50 %', '+50%']], es: 'Niveles de los jefes', en: 'Boss levels', desc: ['Si el randomizer subió el nivel de los entrenadores: el nivel máximo, la barra de EXP, los equipos y el riesgo usan el nivel ajustado.', 'If the randomizer raised trainer levels: level caps, the EXP bar, teams and risk use the adjusted level.'] },
-  { id: 'datosAleatorios', grupo: 'variantes', depende: 'randomlocke', es: 'Tipos, habilidades o movimientos aleatorizados', en: 'Types, abilities or moves randomized', desc: ['El riesgo y el asistente de combate salen de los datos de cada especie; con esto activado no se calculan (no serían fiables).', 'Risk and the battle assistant come from species data; with this on they are not calculated (they would be wrong).'] }
+  { id: 'datosAleatorios', grupo: 'variantes', depende: 'randomlocke', es: 'Tipos, habilidades o movimientos aleatorizados', en: 'Types, abilities or moves randomized', desc: ['El riesgo y el asistente de combate salen de los datos de cada especie; con esto activado no se calculan (no serían fiables). Con una ROM del randomizer de Lockedex sí: usan los tipos, habilidades y movimientos de la ROM.', 'Risk and the battle assistant come from species data; with this on they are not calculated (they would be wrong). With a ROM from the Lockedex randomizer they are: they use the ROM types, abilities and moves.'] }
 ]
 
 // Randomlocke con niveles de jefes cambiados: factor y ajuste de un nivel o de un equipo de jefe
@@ -113,8 +114,9 @@ export const capDelCombate = async (partida, resumen, valorJefe) => {
   return capTramo(lista, desde, liga, leerReglas(partida.id))?.nivel || null
 }
 
-// Con tipos, habilidades o movimientos aleatorizados, los cálculos con datos de las especies no valen
-export const sinCalculos = (reglas) => !!(reglas?.randomlocke && reglas?.datosAleatorios)
+// Con tipos, habilidades o movimientos aleatorizados, los cálculos con datos de las especies no valen… salvo
+// que la ROM sea del randomizer de Lockedex: su registro dice cómo es cada especie (random/datosRun.js)
+export const sinCalculos = (reglas, partidaId = null) => !!(reglas?.randomlocke && reglas?.datosAleatorios) && !datosRun(partidaId)
 
 export const GRUPOS_REGLAS = {
   clausulas: ['Cláusulas', 'Clauses'],

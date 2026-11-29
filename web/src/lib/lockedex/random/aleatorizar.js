@@ -58,7 +58,7 @@ import {
   CINTA_ELECCION,
   especieValida
 } from './constantes.js'
-import { leerBase, leerEvoluciones, leerAprendizaje, leerEntrenadores, leerEntrenador, pon16, pon32, u16, u32, BASE_ROM, TAM_OBJETO } from './rom.js'
+import { leerBase, leerEvoluciones, leerAprendizaje, leerEntrenadores, leerEntrenador, pon16, pon32, u16, u32, BASE_ROM, TAM_OBJETO, buscarTodas } from './rom.js'
 
 // Tabla de tipos de la 3.ª gen: a quién pega fuerte cada tipo (para el triángulo de iniciales)
 const FUERTE = {
@@ -430,6 +430,15 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     }
   }
 
+  // Espacio libre del final de la ROM: para los equipos con Pokémon de más y los textos que crecen
+  const libre = analisis.libre ? { ...analisis.libre } : null
+  const reservar = (n) => {
+    if (!libre || libre.inicio + n > libre.fin) return null
+    const o = libre.inicio
+    libre.inicio = (libre.inicio + n + 3) & ~3
+    return o
+  }
+
   // --- 6. Entrenadores ---
   const registroEntrenadores = []
   const nombresObjetos = {}
@@ -449,13 +458,6 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     // 6a. Pokémon extra y hueco para el objeto. Un equipo con objeto ocupa lo mismo que sin él (el objeto
     // va en el relleno), así que eso se cambia en su sitio; con Pokémon de más, el equipo se copia al
     // espacio libre y el entrenador apunta allí
-    let libre = analisis.libre ? { ...analisis.libre } : null
-    const reservar = (n) => {
-      if (!libre || libre.inicio + n > libre.fin) return null
-      const o = libre.inicio
-      libre.inicio = (libre.inicio + n + 3) & ~3
-      return o
-    }
     const compartido = new Map() // equipo → entrenadores que lo usan
     for (const e of originales)
       if (e.tam) {
@@ -656,6 +658,8 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         equipo: e.miembros.map((m) => ({
           especie: alias(m.esp),
           nivel: m.nivel,
+          // IV de todas sus estadísticas (el juego guarda 0–255 y lo pasa a 0–31)
+          iv: Math.floor((u16(b, m.o) * 31) / 255),
           ...(m.movs ? { movimientos: m.movs.filter(Boolean) } : {}),
           ...(m.objeto ? { objeto: m.objeto } : {})
         }))
@@ -679,12 +683,38 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         }
       }
     }
+
+    // 6e. Naturaleza de cada Pokémon de los entrenadores, como la calcula el juego (CreateNPCTrainerParty de
+    // pret): personalidad = base + (hash << 8), con base 0x80 en combates dobles, 0x78 si es entrenadora y 0x88
+    // si no; el hash acumula, Pokémon a Pokémon, los caracteres del nombre del entrenador y los del nombre de la
+    // especie (en la ROM, en su idioma). Naturaleza = personalidad % 25. La habilidad siempre es la primera (el
+    // bit bajo de la personalidad es 0 con las tres bases)
+    if (Number.isInteger(analisis.nombresEspecies)) {
+      const suma = (o, max) => {
+        let t = 0
+        for (let k = 0; k < max && b[o + k] !== 0xff; k++) t += b[o + k]
+        return t
+      }
+      for (const e of ent) {
+        const r = registroEntrenadores[e.i]
+        if (!r || !e.miembros?.length) continue
+        const base = b[e.o + 0x18] ? 0x80 : b[e.o + 2] & 0x80 ? 0x78 : 0x88
+        const deNombre = suma(e.o + 4, 12)
+        let h = 0
+        e.miembros.forEach((m, k) => {
+          h = (h + deNombre + suma(analisis.nombresEspecies + m.esp * 11, 11)) >>> 0
+          const pv = (base + ((h << 8) >>> 0)) >>> 0
+          if (r.equipo[k]) r.equipo[k].nat = NATURALEZAS[pv % 25]
+        })
+      }
+    }
   }
 
   // --- 7. MT, tutores y compatibilidad ---
   const movPorId = new Map(movs.map((m) => [m.id, m]))
   const leer16s = (o, n) => Array.from({ length: n }, (_, k) => u16(b, o + k * 2))
   const mtMovs = analisis.mt ? leer16s(analisis.mt.offsets[0], NUM_MT + NUM_MO) : [...MT_ORIGINALES]
+  const mtAntes = [...mtMovs]
   const moMovs = mtMovs.slice(NUM_MT)
   const pctDanino = Math.max(0, Math.min(100, +ajustes.mt.danino || 0)) / 100
   // n movimientos distintos que no estén en «prohibidos»; un porcentaje de ataques de potencia 50 o más
@@ -720,13 +750,13 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   }
   const tut = analisis.tutores
   const tutMovs = tut ? leer16s(tut.movimientos[0], tut.n) : []
+  const tutAntes = [...tutMovs]
   let tutCambiados = false
   if (tut && ajustes.tutores.modo === 'azar') {
     const nuevos = elegirMovimientos(tut.n, new Set([...mtMovs, FORCEJEO]))
     nuevos.forEach((id, k) => (tutMovs[k] = id))
     for (const o of tut.movimientos) tutMovs.forEach((id, k) => pon16(b, o + k * 2, id))
     tutCambiados = true
-    avisos.push('Los tutores enseñan sus movimientos nuevos, aunque al hablarles nombren el de antes.')
   }
   // Compatibilidad: una lista de casillas (MT01…MO08, tutores) por especie
   const compat = ajustes.compat
@@ -766,6 +796,98 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       }
     }
     compatCambiada = true
+  }
+
+  // 7b. Diálogos: quien regala una MT y los tutores nombran en sus textos el movimiento que enseñaban («Esa MT
+  // contiene TUMBA ROCAS»). Se cambia por el nuevo, con los nombres de la tabla de la ROM (en su idioma). Se
+  // miran los textos (loadword 0 = 0F 00 puntero) cerca de cada «giveitem» de una MT cambiada y de cada
+  // «setvar VAR_0x8005, n» de un tutor cambiado, y solo se tocan los que nombran ese movimiento. Si el texto
+  // crece, se copia al espacio libre y los guiones que lo usaban apuntan a la copia.
+  const dialogos = []
+  const conNombresMov = Number.isInteger(analisis.nombresMov)
+  if ((mtCambiadas || tutCambiados) && !conNombresMov) avisos.push('No encuentro los nombres de los movimientos: los tutores y quien regala MT nombran en sus diálogos el movimiento de antes.')
+  if ((mtCambiadas || tutCambiados) && conNombresMov) {
+    const nombreRom = (id) => {
+      const o = analisis.nombresMov + id * 13
+      const out = []
+      for (let k = 0; k < 12 && b[o + k] !== 0xff; k++) out.push(b[o + k])
+      return out
+    }
+    const SEPARADOR = new Set([0x00, 0xfe, 0xfa, 0xfb]) // espacio y saltos de línea
+    const esLetra = (c) => c !== undefined && ((c >= 0x01 && c <= 0x2f) || (c >= 0xa1 && c <= 0xaa) || (c >= 0xbb && c <= 0xee))
+    const leerTexto = (o) => {
+      const out = []
+      for (let k = 0; k < 1000 && o + k < b.length; k++) {
+        out.push(b[o + k])
+        if (b[o + k] === 0xff) return out
+      }
+      return null
+    }
+    const reemplazar = (txt, viejo, nuevo) => {
+      const out = []
+      let n = 0
+      for (let i = 0; i < txt.length; ) {
+        let ok = viejo.length > 0 && i + viejo.length <= txt.length && !esLetra(txt[i - 1]) && !esLetra(txt[i + viejo.length])
+        for (let k = 0; ok && k < viejo.length; k++) ok = viejo[k] === 0x00 ? SEPARADOR.has(txt[i + k]) : txt[i + k] === viejo[k]
+        // el nombre nuevo va como una pieza aparte, para que otro cambio no lo vuelva a cambiar
+        if (ok) {
+          out.push({ bytes: nuevo })
+          i += viejo.length
+          n++
+        } else out.push(txt[i++])
+      }
+      return n ? out : null
+    }
+    const textos = new Map() // offset del texto → { original, nuevo, cambios }
+    const mirar = (desde, hasta, antes, ahora) => {
+      const viejo = nombreRom(antes)
+      const nuevo = nombreRom(ahora)
+      if (!viejo.length || !nuevo.length) return
+      for (let q = Math.max(0, desde); q < Math.min(b.length - 6, hasta); q++) {
+        if (b[q] !== 0x0f || b[q + 1] !== 0x00 || (b[q + 5] !== 0x08 && b[q + 5] !== 0x09)) continue
+        const t = u32(b, q + 2) - BASE_ROM
+        if (t < 0 || t >= b.length) continue
+        let x = textos.get(t)
+        if (!x) {
+          const original = leerTexto(t)
+          if (!original) continue
+          x = { original, nuevo: original, cambios: [] }
+        }
+        const r = reemplazar(x.nuevo, viejo, nuevo)
+        if (!r) continue
+        x.nuevo = r
+        x.cambios.push([antes, ahora])
+        textos.set(t, x)
+      }
+    }
+    if (mtCambiadas && analisis.regalos)
+      for (const g of analisis.regalos) {
+        const k = g.objeto - OBJ.MT01
+        if (k >= 0 && k < NUM_MT + NUM_MO && mtAntes[k] !== mtMovs[k]) mirar(g.o - 220, g.o + 140, mtAntes[k], mtMovs[k])
+      }
+    if (tutCambiados)
+      for (const q of buscarTodas(b, [0x16, 0x05, 0x80], 1, 5000)) {
+        const k = u16(b, q + 3)
+        if (k < tut.n && tutAntes[k] !== tutMovs[k]) mirar(q - 320, q + 80, tutAntes[k], tutMovs[k])
+      }
+    let sinSitio = 0
+    for (const [t, x] of textos) {
+      const final = x.nuevo.flatMap((c) => (typeof c === 'object' ? c.bytes : [c]))
+      let destino = t
+      if (final.length > x.original.length) {
+        destino = reservar(final.length)
+        if (destino === null) {
+          sinSitio++
+          continue
+        }
+        // los guiones que lo usaban (loadword 0) apuntan a la copia
+        const p = BASE_ROM + t
+        for (const q of buscarTodas(b, [p & 0xff, (p >>> 8) & 0xff, (p >>> 16) & 0xff, (p >>> 24) & 0xff], 1, 200)) if (b[q - 2] === 0x0f && b[q - 1] === 0x00) pon32(b, q, BASE_ROM + destino)
+      }
+      b.set(final, destino)
+      dialogos.push({ cambios: x.cambios, movido: destino !== t })
+    }
+    if (sinSitio) avisos.push(`No hay espacio libre para ${sinSitio} diálogos de MT o tutores con el nombre del movimiento nuevo (más largo): nombran el de antes.`)
   }
 
   // --- 8. Objetos del suelo ---
@@ -855,6 +977,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   }
   if (mtCambiadas) registro.mt = mtMovs.slice(0, NUM_MT)
   if (tutCambiados) registro.tutores = tutMovs
+  if (dialogos.length) registro.dialogos = dialogos.map((d) => d.cambios)
   if (compatCambiada) {
     registro.compat = {}
     for (const i of todas)
@@ -870,6 +993,8 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   if (Object.keys(nombresObjetos).length) registro.nombresObjetos = nombresObjetos
   return { rom: b, registro }
 }
+
+const NATURALEZAS = ['hardy', 'lonely', 'brave', 'adamant', 'naughty', 'bold', 'docile', 'relaxed', 'impish', 'lax', 'timid', 'hasty', 'serious', 'jolly', 'naive', 'modest', 'mild', 'quiet', 'bashful', 'rash', 'calm', 'gentle', 'sassy', 'careful', 'quirky']
 
 const texto = (bytes, tabla) => {
   if (!bytes || !tabla) return ''
@@ -923,6 +1048,11 @@ export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nom
   if (r.tutores) {
     L.push('== TUTORES ==')
     r.tutores.forEach((id, k) => L.push(`${String(k + 1).padStart(2)} ${nombreMov(id)}`))
+    L.push('')
+  }
+  if (r.dialogos?.length) {
+    L.push('== DIÁLOGOS CON EL MOVIMIENTO NUEVO ==')
+    for (const c of r.dialogos) L.push(c.map(([x, y]) => `${nombreMov(x)} → ${nombreMov(y)}`).join(', '))
     L.push('')
   }
   if (r.compat) {

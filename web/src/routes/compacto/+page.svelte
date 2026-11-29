@@ -8,8 +8,9 @@
   import { leerReglas, ajustarNivel, ajustarEquipoJefe, sinCalculos, limiteObjetos, capTramo, posicionJefe, origenCap } from '$lib/lockedex/reglas.js'
   import { leerParejas, parejaDe } from '$lib/lockedex/parejas.js'
   import { estadoRun, registrarDerrota, vidasRestantes, contarCaidos } from '$lib/lockedex/derrotas.js'
-  import { leerEquiposJefes, comoJefe } from '$lib/lockedex/jefes.js'
-  import { cargarCalc, cargarPokedex } from '$lib/lockedex/analista.js'
+  import { jefeParaCalculo } from '$lib/lockedex/jefes.js'
+  import { cargarPokedex } from '$lib/lockedex/analista.js'
+  import { datosRun } from '$lib/lockedex/random/datosRun.js'
   import { nivelSpoilers, leerRevelados, revelar, verEquipo, verJefe, verZona } from '$lib/lockedex/spoilers.js'
   import { idioma, iniciarTraduccion, traducirNombre } from '$lib/lockedex/idioma.js'
   import { COLOR_TIPO } from '$lib/lockedex/colores.js'
@@ -88,13 +89,12 @@
     const nivel = c?.nivel ?? ajustarNivel(nivelMaximo(datos), reglas)
     aleatorio = !!(reglas.randomlocke && reglas.entrenadoresAleatorios)
     const datosAj = datos && { ...datos, pokemon: ajustarEquipoJefe(datos.pokemon, reglas) }
-    let paraRiesgo = datosAj
-    if (sinCalculos(reglas)) paraRiesgo = null
-    if (aleatorio) {
-      const real = leerEquiposJefes(partida.id)[jefe.value]
-      paraRiesgo = real?.length && !sinCalculos(reglas) ? await comoJefe(jefe.boss || jefe.name, real, await cargarCalc(partida.info.gen || 9)) : null
-    }
-    const r = paraRiesgo ? await calcularRiesgo({ jefe: paraRiesgo, equipo: equipoActual, gen: partida.info.gen, cap: nivel, grupo: partida.info.grupo }) : null
+    // El de la liga o, en Randomlocke, el apuntado o el del registro de la ROM; con una ROM aleatoria de
+    // Lockedex, con los tipos, habilidades y movimientos de la ROM
+    const paraRiesgo = sinCalculos(reglas, partida.id)
+      ? null
+      : await jefeParaCalculo({ partidaId: partida.id, valor: jefe.value, nombre: jefe.boss || jefe.name, liga: datosAj, gen: partida.info.gen || 9, reglas })
+    const r = paraRiesgo ? await calcularRiesgo({ jefe: paraRiesgo, equipo: equipoActual, gen: partida.info.gen, cap: nivel, grupo: partida.info.grupo, random: datosRun(partida.id) }) : null
     if (jefe?.value !== visto) return // se cambió de jefe mientras se calculaba
     datosJefe = datosAj
     cap = nivel

@@ -1,3 +1,17 @@
+## Novedades de la 1.33.0
+
+- **Randomlocke con tipos, habilidades o movimientos aleatorizados:** si la ROM la hizo el randomizer de Lockedex, vuelven a funcionar:
+  - el riesgo;
+  - el asistente de combate (Plan y Duelo);
+  - la ventana compacta;
+  - «Equilibrar equipo».
+
+  Usan los tipos, las habilidades y los movimientos por nivel que tiene cada especie en tu ROM, sacados del registro. La Caja, el menú de equipo y el análisis de tipos también enseñan los de la ROM. Vale también para las ROM que ya tenías hechas. Con una ROM de otro randomizer sigue sin calcularse, porque Lockedex no sabe cómo es cada especie.
+- **Naturalezas e IVs de los entrenadores de tu ROM aleatoria:** Lockedex calcula la naturaleza de cada Pokémon de los entrenadores como lo hace el juego, que depende del nombre del entrenador y de la especie en el idioma de tu ROM. También lee sus IVs. El riesgo y el duelo los usan. Solo en las ROM que hagas a partir de ahora.
+- **Diálogos de las MT y de los tutores:** quien te regala una MT y los tutores ya dicen el nombre del movimiento nuevo, con los nombres de tu ROM. Si el nombre nuevo es más largo, el texto se copia al espacio libre de la ROM. Solo en las ROM que hagas a partir de ahora.
+- **Arreglo · equipos de jefes apuntados:** en una run con ROM aleatoria, apuntar el equipo de un jefe guardaba con él todos los del registro como apuntados a mano. Se veían aunque el modo sin spoilers los ocultara, y «Volver a emparejar los jefes» no los cambiaba. Ya no pasa, y los que se guardaron así vuelven a contar como del registro.
+- **Guía:** el aviso del modo sin spoilers dice el nombre del juego en español.
+
 ## Novedades de la 1.32.0
 
 - **Randomizer: evoluciones sin intercambiar** (casilla nueva, marcada por defecto):

@@ -10,6 +10,7 @@
   import { COLOR_TIPO } from './colores.js'
   import { leerReglas, recordatorios, capDelCombate } from './reglas.js'
   import { leerParejas, parejaDe } from './parejas.js'
+  import { datosRun } from './random/datosRun.js'
   // Se exportan para que la pantalla de combate los enseñe en su propia barra (con el asistente incrustado)
   export let reglasActivas = []
   // Lo que el plan haría y tus reglas no dejan: quién queda fuera del cálculo y por qué
@@ -59,7 +60,9 @@
     capRegla = capRegla || cap
     const eq = await equipoCompleto(partida, resumen)
     movs = await movimientos()
-    const tabla = await aprendizaje(info.grupo)
+    // ROM aleatoria de Lockedex: lo que aprende cada especie en la ROM (y sus tipos y habilidades en el riesgo)
+    const random = datosRun(partida.id)
+    const tabla = random ? await random.aprendizaje(info.grupo) : await aprendizaje(info.grupo)
     const porNivel = tabla?.nivel || {}
 
     miembros = eq.miembros.map((m) => {
@@ -111,7 +114,7 @@
         es ? 'Nadie de tu equipo cumple tus reglas para este combate: el plan de abajo cuenta con todos igualmente.' : 'Nobody in your team meets your rules for this battle: the plan below uses everyone anyway.'
       )
     }
-    riesgo = await calcularRiesgo({ jefe, equipo: validos, gen: info.gen, cap, grupo: info.grupo })
+    riesgo = await calcularRiesgo({ jefe, equipo: validos, gen: info.gen, cap, grupo: info.grupo, random })
     // Wedlocke: si el plan cuenta con los dos de una pareja, avisa (solo puede combatir uno)
     if (reglas.wedlocke && riesgo?.consejos?.length) {
       const parejas = leerParejas(partida.id)

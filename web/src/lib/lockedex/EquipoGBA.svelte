@@ -16,6 +16,7 @@
   import { leerPartida, alCambiarDatos, partidaActiva } from './partida.js'
   import { norm, habilidades as cargarHabs } from './datos.js'
   import { cargarHabilidadesEspecie, habilidadesDe } from './tiposHabilidad.js'
+  import { datosRun } from './random/datosRun.js'
   import { leerReglas, sinCalculos } from './reglas.js'
   import { origenDe } from './origen.js'
   import { resumenNaturaleza } from './naturalezas.js'
@@ -61,7 +62,7 @@
     return alCambiarDatos(() => ((sav = leerSavGuardado(id)), version++))
   })
   $: gen = partidaActiva()?.info?.gen || 3
-  $: conTipos = !sinCalculos(leerReglas(id))
+  $: conTipos = !sinCalculos(leerReglas(id), id)
   $: pk = (alias) => pkdx?.aliasMap?.[norm(alias)] || pkdx?.nameMap?.[norm(alias)] || null
   $: linea = (x) => pk(x)?.evoline || null
   $: delSav = (version, emparejarRun(sav, leerPartida(id)?.datos || {}, linea))
@@ -219,7 +220,13 @@
 
   $: datosFicha = elegido ? pk(elegido.pokemon) : null
   $: savFicha = deSav(elegido)
-  $: habsPosibles = elegido && !savFicha && tablaHab ? habilidadesDe(tablaHab, elegido.pokemon, gen) : null
+  // (en una ROM aleatoria de Lockedex con las habilidades cambiadas, las de esa ROM)
+  const habsRandom = (alias) => {
+    const d = datosRun(id)
+    const h = d?.cambiaHabilidades ? d.habilidades(alias) : null
+    return h?.length ? { normales: [...new Set(h)], oculta: null } : null
+  }
+  $: habsPosibles = elegido && !savFicha ? habsRandom(elegido.pokemon) || (tablaHab ? habilidadesDe(tablaHab, elegido.pokemon, gen) : null) : null
   $: fijo = (p, d) => createImgUrl(d || { name: p?.pokemon }, { shiny: p?.status === 6, ext: 'png' })
 </script>
 
