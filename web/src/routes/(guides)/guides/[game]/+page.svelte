@@ -9,13 +9,16 @@
   import GamesData from '$lib/data/games.json'
   import { nivelSpoilers, juegoActivo } from '$lib/lockedex/spoilers.js'
   import { t } from '$lib/lockedex/idioma.js'
+  import { nombreJuego } from '$lib/lockedex/juegos.js'
 
   // Modo sin spoilers: la guía del juego de tu run lo enseña todo (Pokémon de cada ruta y equipos de
   // los jefes), así que primero se avisa
   let avisoSpoilers = null // null hasta saberlo, para no enseñar la guía ni un instante
+  let nombreRun = '' // el juego de tu run, con su nombre en español («Esmeralda»)
   onMount(() => {
     const juego = juegoActivo()
     avisoSpoilers = !!juego && nivelSpoilers() > 0 && GamesData[juego]?.lid === game.lid
+    if (juego) nombreRun = nombreJuego(juego, GamesData[juego])
   })
   // el fondo de Pokémon se carga al verlo (antes lo hacía el script de la cabecera, cuando la guía ya
   // venía pintada del servidor)
@@ -106,7 +109,7 @@
   <div class="lx-guia-spoilers" data-lx-original>
     <div>
       <b>{t('Modo sin spoilers', 'Spoiler-free mode')}</b>
-      <p>{t(`Tu run es de ${game.title} y tienes activado el modo sin spoilers. Esta guía enseña los Pokémon de cada ruta y los equipos de todos los jefes.`, `Your run is ${game.title} and spoiler-free mode is on. This guide shows every route's Pokémon and every boss team.`)}</p>
+      <p>{t(`Tu run es de ${nombreRun || game.title} y tienes activado el modo sin spoilers. Esta guía enseña los Pokémon de cada ruta y los equipos de todos los jefes.`, `Your run is ${nombreRun || game.title} and spoiler-free mode is on. This guide shows every route's Pokémon and every boss team.`)}</p>
       <span>
         <a href="/guides">{t('Volver a las guías', 'Back to guides')}</a>
         <button on:click={() => (avisoSpoilers = false)}>{t('Verla igualmente', 'Show it anyway')}</button>

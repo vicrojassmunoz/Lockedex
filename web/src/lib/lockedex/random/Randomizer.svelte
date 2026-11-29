@@ -119,7 +119,7 @@
       registro.rom = { original: rom.nombre, nombre: w.nombre, ruta: w.ruta, registro: w.registro }
       if (coincide) {
         guardarRandom(id, registro)
-        // La run pasa a ser Randomlocke con lo que se ha aleatorizado (el riesgo no se calcula si cambian los datos)
+        // La run pasa a ser Randomlocke con lo que se ha aleatorizado (con datos cambiados, el riesgo usa los del registro)
         const reglas = leerReglas(id)
         guardarReglas(id, {
           ...reglas,
@@ -226,7 +226,7 @@
         {/if}
         {#each resultado.registro.avisos || [] as a}<p class="lx-rnd-aviso">⚠ {a}</p>{/each}
         {#if resultado.guardadoEnRun}
-          <p>{t('La run ya sabe qué sale en cada zona, cuáles son los iniciales y qué llevan los jefes.', 'The run now knows what appears in each area, the starters and the boss teams.')}{cambiaDatos ? t(' Como cambian tipos, habilidades o movimientos, el riesgo y el asistente de combate no se calculan.', ' Since types, abilities or moves change, risk and the battle assistant are not calculated.') : ''}</p>
+          <p>{t('La run ya sabe qué sale en cada zona, cuáles son los iniciales y qué llevan los jefes.', 'The run now knows what appears in each area, the starters and the boss teams.')}{cambiaDatos ? t(' El riesgo, el asistente de combate y la Caja usan los tipos, habilidades y movimientos de la ROM nueva.', ' Risk, the battle assistant and the Box use the types, abilities and moves of the new ROM.') : ''}</p>
         {:else}
           <p class="lx-rnd-aviso">⚠ {t('La ROM no es del juego de esta run: no se ha guardado nada en la run.', 'The ROM is not this run’s game: nothing was saved in the run.')}</p>
         {/if}

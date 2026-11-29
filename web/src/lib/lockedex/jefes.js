@@ -1,6 +1,8 @@
 // Equipos de jefes apuntados a mano (Randomlocke)
 import { movimientos } from './datos.js'
 import { leerRandom, equiposDelRandom, tiposDelRandom } from './random/registro.js'
+import { datosRun } from './random/datosRun.js'
+import { cargarCalc } from './analista.js'
 
 const clave = (id) => `lockedex.jefes.${id}`
 
@@ -13,21 +15,23 @@ const inicialDe = (partidaId) => {
     return 'fire'
   }
 }
-// ¿Ese equipo lo apuntó el usuario (lo ha visto), o viene del registro del randomizer?
-export const apuntadoAMano = (partidaId, jefeId) => {
-  if (typeof window === 'undefined' || !partidaId) return false
+// Los apuntados a mano. Hasta la 1.33.0, al guardar uno se guardaban con él todos los del registro de la ROM;
+// esos se reconocen porque llevan la especie como en el registro («torchic»), y los apuntados con el nombre de
+// la calculadora («Torchic»): no cuentan como apuntados
+const formatoRegistro = (equipo) => Array.isArray(equipo) && equipo.length > 0 && equipo.every((p) => /^[a-z0-9-]+$/.test(String(p?.especie || '')))
+const leerAMano = (partidaId) => {
+  if (typeof window === 'undefined' || !partidaId) return {}
+  let todos = {}
   try {
-    return !!(JSON.parse(localStorage.getItem(clave(partidaId)) || '{}') || {})[jefeId]?.length
-  } catch {
-    return false
-  }
+    todos = JSON.parse(localStorage.getItem(clave(partidaId)) || '{}') || {}
+  } catch {}
+  return Object.fromEntries(Object.entries(todos).filter(([, eq]) => !formatoRegistro(eq)))
 }
+// ¿Ese equipo lo apuntó el usuario (lo ha visto), o viene del registro del randomizer?
+export const apuntadoAMano = (partidaId, jefeId) => !!leerAMano(partidaId)[jefeId]?.length
 export const leerEquiposJefes = (partidaId) => {
   if (typeof window === 'undefined' || !partidaId) return {}
-  let aMano = {}
-  try {
-    aMano = JSON.parse(localStorage.getItem(clave(partidaId)) || '{}') || {}
-  } catch {}
+  const aMano = leerAMano(partidaId)
   const r = leerRandom(partidaId)
   if (!r?.jefes) return aMano
   return { ...equiposDelRandom(r, inicialDe(partidaId), nombreMovimiento), ...aMano }
@@ -50,8 +54,9 @@ const nombreMovimiento = (id) => {
   return porId?.[id] || null
 }
 
+// Solo guarda los apuntados a mano (antes se colaban todos los del registro de la ROM)
 export const guardarEquipoJefe = (partidaId, jefeId, equipo) => {
-  const todos = leerEquiposJefes(partidaId)
+  const todos = leerAMano(partidaId)
   if (equipo?.length) todos[jefeId] = equipo
   else delete todos[jefeId]
   localStorage.setItem(clave(partidaId), JSON.stringify(todos))
@@ -66,7 +71,8 @@ export const claseSegunGen = (clase, tipo, gen) =>
     ? TIPOS_FISICOS.includes(String(tipo).toLowerCase()) ? 'physical' : 'special'
     : clase
 
-export const comoJefe = async (nombre, equipo, datosCalc) => {
+// random: datos de la ROM aleatoria de Lockedex (random/datosRun.js), con los tipos de cada especie en la ROM
+export const comoJefe = async (nombre, equipo, datosCalc, random = null) => {
   const movs = await movimientos()
   const norm = (s = '') => ('' + s).toLowerCase().replace(/[^a-z0-9]/g, '')
   return {
@@ -76,7 +82,10 @@ export const comoJefe = async (nombre, equipo, datosCalc) => {
       return {
         name: p.especie,
         level: p.nivel,
-        types: sp?.tipos || [],
+        ...(Number.isInteger(p.hueco) ? { hueco: p.hueco } : {}),
+        ...(p.nat ? { nat: p.nat } : {}),
+        ...(Number.isFinite(p.iv) ? { iv: p.iv } : {}),
+        types: (random?.cambiaTipos && random.tipos(p.especie)) || sp?.tipos || [],
         moves: (p.movimientos || [])
           .map((m) => movs[norm(m)])
           .filter(Boolean)
@@ -84,4 +93,17 @@ export const comoJefe = async (nombre, equipo, datosCalc) => {
       }
     })
   }
+}
+
+// El jefe con el que calcular en una run: el de la liga (ya con los niveles de la regla) o, en Randomlocke
+// con entrenadores aleatorios, el apuntado a mano o el del registro de la ROM (null si no se sabe). Con una
+// ROM aleatoria de Lockedex que cambia tipos, habilidades o movimientos, el del registro también cuando los
+// entrenadores no se tocaron: sus movimientos son los de la ROM.
+export const jefeParaCalculo = async ({ partidaId, valor, nombre, liga = null, gen = 3, reglas = {} }) => {
+  const aleatorio = !!(reglas.randomlocke && reglas.entrenadoresAleatorios)
+  const random = datosRun(partidaId)
+  const real = leerEquiposJefes(partidaId)[valor]
+  if (!aleatorio && !(random && real?.length)) return liga
+  if (!real?.length) return null
+  return comoJefe(nombre || liga?.name || valor, real, await cargarCalc(gen || 9), random)
 }

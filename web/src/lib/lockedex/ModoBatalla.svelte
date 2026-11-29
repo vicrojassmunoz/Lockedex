@@ -6,6 +6,7 @@
   import { fetchData } from '$utils/fetchers'
   import { movimientos, habilidades, norm } from './datos.js'
   import { completarConAprendizaje } from './riesgo.js'
+  import { datosRunActiva, opcionesCalc, jefeConDatosRun, equipoConDatosRun } from './random/datosRun.js'
   import { COLOR_TIPO } from './colores.js'
   import { efectoNaturaleza } from './naturalezas.js'
   import { idioma, traducirNombre } from './idioma.js'
@@ -45,6 +46,8 @@
   let habs = {}
   let pk = null
   let datos = null // { jefe, equipo } completados con lo que aprenden por nivel
+  // ROM aleatoria de Lockedex: tipos, habilidades y movimientos por nivel de cada especie en la ROM
+  let random = null
 
   let tuIdx = 0
   let suIdx = +suInicial || 0
@@ -60,7 +63,8 @@
   let firma = ''
   $: cargar(jefe, equipo)
   const cargar = async (j, eq) => {
-    const f = JSON.stringify([j?.name, (j?.pokemon || []).map((p) => [p.name, p.level]), eq.map((y) => [y.lugar, y.especie, y.nivel])])
+    random = datosRunActiva()
+    const f = JSON.stringify([j?.name, (j?.pokemon || []).map((p) => [p.name, p.level]), eq.map((y) => [y.lugar, y.especie, y.nivel]), random?.firma || null])
     if (!j?.pokemon?.length || !eq.length || f === firma) return
     firma = f
     try {
@@ -68,8 +72,9 @@
       g = calc.Generations.get(gen)
       movPorId = {}
       for (const [k, m] of Object.entries(movs)) movPorId[m.id] = { ...m, clave: k }
-      const eqBase = eq.map((y) => ({ ...y, nivel: y.nivel || null }))
-      datos = (await completarConAprendizaje(j, eqBase, grupo, cap)) || { jefe: j, equipo: eqBase }
+      const eqBase = equipoConDatosRun(random, eq.map((y) => ({ ...y, nivel: y.nivel || null })))
+      const jBase = jefeConDatosRun(random, j)
+      datos = (await completarConAprendizaje(jBase, eqBase, grupo, cap, random)) || { jefe: jBase, equipo: eqBase }
       if (tuIdx >= datos.equipo.length) tuIdx = 0
       if (suIdx >= datos.jefe.pokemon.length) suIdx = 0
       const t = datos.equipo[tuIdx]
@@ -107,9 +112,9 @@
   ]
   const mejora = (m) => ({ atk: m.atq, spa: m.atq, def: m.def, spd: m.def, spe: m.vel })
 
-  const crear = (nombre, opciones) => {
+  const crear = (nombre, opciones, extra = {}) => {
     try {
-      return new calc.Pokemon(g, nombreBonito(nombre), opciones)
+      return new calc.Pokemon(g, nombreBonito(nombre), opcionesCalc(random, nombre, opciones, extra))
     } catch {
       return null
     }
@@ -133,12 +138,12 @@
         nature: nombreBonito(y.naturaleza || 'hardy'),
         ivs: y.ivs,
         evs: y.evs,
-        ability: habs[y.habilidad]?.en || y.habilidadNombre,
+        ability: habs[norm(y.habilidad)]?.en || habs[y.habilidad]?.en || y.habilidadNombre,
         item: y.objeto || undefined,
         moves: misMovs,
         status: estadoTuyo,
         boosts: mejora(mejoraTuya)
-      }),
+      }, { habilidadSegura: !!(habs[norm(y.habilidad)] || habs[y.habilidad]) }),
       psTuyo
     )
     const iv = Number.isFinite(+b.iv) && b.iv !== null && b.iv !== '' ? +b.iv : 31
@@ -154,7 +159,7 @@
         moves: susMovs,
         status: estadoSuyo,
         boosts: mejora(mejoraSuya)
-      }),
+      }, { hueco: b.hueco || 0 }),
       psSuyo
     )
     if (!pt || !ps) return { fallo: true }

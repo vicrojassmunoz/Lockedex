@@ -271,7 +271,7 @@
           class="relative -my-2 flex snap-start flex-row items-center gap-x-2 md:mt-0"
         >
           <!-- Randomlocke con tipos aleatorizados: el análisis de tipos saldría con los tipos del juego original -->
-          {#if !sinCalculos(leerReglas($runActiva))}
+          {#if !sinCalculos(leerReglas($runActiva), $runActiva)}
             <AnalysisModal box={Object.values(Pokemon)}>
               <small>Box</small>
             </AnalysisModal>

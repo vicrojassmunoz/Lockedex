@@ -15,6 +15,7 @@
   import { t, traducirNombre } from './idioma'
   import { activeGame } from '$lib/store'
   import { leerReglas, sinCalculos } from './reglas.js'
+  import { datosRun } from './random/datosRun.js'
   import { tiendaParejas, parejaDe, emparejar } from './parejas.js'
   import { tipoCambio, pendienteDeCambio, sePuedeCambiar, esInicial, aplicarCambio, deshacerCambio, eclosionadosDelSav, marcarCambiado } from './cambios.js'
   import { leerPartida, alCambiarDatos, partidaActiva } from './partida.js'
@@ -23,7 +24,6 @@
   import { efectoNaturaleza, resumenNaturaleza } from './naturalezas.js'
   import { leerSavGuardado, emparejarRun } from './equipo.js'
   import { cargarHabilidadesEspecie, habilidadesDe } from './tiposHabilidad.js'
-  import { leerRandom } from './random/registro.js'
   import { habilidades as cargarHabs } from './datos.js'
   import { fetchData } from '$utils/fetchers'
 
@@ -146,7 +146,8 @@
   // Sin .sav: las habilidades que puede tener su especie en ese juego
   // (en una ROM aleatoria de Lockedex con las habilidades cambiadas, las de esa ROM)
   const habsRandom = (alias) => {
-    const h = leerRandom($activeGame)?.especies?.[alias]?.habilidades
+    const d = datosRun($activeGame)
+    const h = d?.cambiaHabilidades ? d.habilidades(alias) : null
     return h?.length ? { normales: [...new Set(h)], oculta: null } : null
   }
   $: habsPosibles = elegido && !savElegido ? habsRandom(elegido.pokemon) || (tablaHab ? habilidadesDe(tablaHab, elegido.pokemon, gen) : null) : null
@@ -239,7 +240,7 @@
             <h3>{traducirNombre(datos.name)}</h3>
           {/if}
           <!-- con tipos aleatorizados, los del juego original no valen -->
-          {#if !sinCalculos(leerReglas($activeGame))}
+          {#if !sinCalculos(leerReglas($activeGame), $activeGame)}
             <div class="lx-det-tipos">
               {#each datos.types || [] as tipo}
                 <TypeLogo type={tipo.toLowerCase()} />
