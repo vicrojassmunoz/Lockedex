@@ -12,6 +12,7 @@
   import { idioma, traducirNombre } from './idioma.js'
   import { partidaActiva, cargarRutas, resumirPartida } from './partida.js'
   import { calcularCambiosSav, parcheCambiosSav, parcheAutomatico } from './sincronizar.js'
+  import { parcheLugaresDelSav } from './lugares.js'
   import { encolarEscenas } from './escenasPendientes.js'
   import { getGameStore, patch } from '$lib/store'
   import { fetchData } from '$utils/fetchers'
@@ -30,11 +31,18 @@
   // Calcula los cambios con la run y aplica los seguros; devuelve lo que hay que preguntar o avisar
   let contexto = null
   const sincronizar = async (sav) => {
-    const partida = partidaActiva()
+    let partida = partidaActiva()
     if (!partida?.info) return {}
-    const [rutas, pkdx] = await Promise.all([cargarRutas(partida.info.lid), fetchData()])
-    const resumen = resumirPartida(partida, rutas)
+    let [rutas, pkdx] = await Promise.all([cargarRutas(partida.info.lid), fetchData()])
     const linea = (e) => (pkdx?.aliasMap?.[norm(e)] || pkdx?.nameMap?.[norm(e)])?.evoline || null
+    // Antes de la 1.35.1, una captura en Ciudad Carmín se apuntaba como «Vermilion City» (el nombre del .sav),
+    // aparte de la «Vermillion City» de la lista: se junta con la de la lista
+    const arreglo = parcheLugaresDelSav(partida.datos, (rutas || []).map((r) => r.name), linea)
+    if (arreglo) {
+      getGameStore(partida.id).update(patch(arreglo))
+      partida = partidaActiva() || partida
+    }
+    const resumen = resumirPartida(partida, rutas)
     const cambios = calcularCambiosSav({ partida, resumen, sav, pkdx })
     const seguros = cambios.filter((c) => c.tipo === 'actualizar')
     const caidos = cambios.filter((c) => c.tipo === 'caido')

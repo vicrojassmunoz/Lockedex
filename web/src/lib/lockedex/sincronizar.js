@@ -9,6 +9,7 @@ import { norm } from './datos.js'
 import { emparejar, emparejarRun } from './equipo.js'
 import { leerReglas } from './reglas.js'
 import { leerRandom } from './random/registro.js'
+import { mismoLugar, zonaDeLaLista } from './lugares.js'
 
 const VIVOS = [1, 2, 3, 6]
 // El mismo Pokémon del .sav (las listas guardan copias, así que no vale comparar referencias)
@@ -63,13 +64,14 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
       (x) =>
         !usados.has(x) &&
         ((e.nickname && norm(x.mote) === norm(e.nickname) && deLinea(x)) ||
-          (norm(x.lugarCaptura) === norm(e.lugar) && deLinea(x)) ||
+          (mismoLugar(x.lugarCaptura, e.lugar) && deLinea(x)) ||
           (e.lugar === 'Starter' && +x.nivelCaptura === 5 && deLinea(x)))
     )
     if (c) usados.add(c)
   }
 
   // Capturas que no están en la run, por lugar de captura
+  const nombresZonas = (resumen.lugares || []).map((l) => l.name).filter(Boolean)
   const libres = new Set()
   for (const s of todos) {
     if (usados.has(s) || !s.lugarCaptura) continue
@@ -77,13 +79,14 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
       if (info(s.especie)) lista.push({ tipo: 'eclosion', lugar: null, s })
       continue
     }
-    let lugar = s.lugarCaptura
+    // con el nombre de la zona en la lista de la run («Vermillion City», «One Island»…)
+    let lugar = zonaDeLaLista(s.lugarCaptura, nombresZonas)
     if (esInicial(s)) {
       if (inicialVisto) continue
       inicialVisto = true
       lugar = 'Starter'
     }
-    if (resumen.encuentros.find((e) => norm(e.lugar) === norm(lugar))) continue
+    if (resumen.encuentros.find((e) => norm(e.lugar) === norm(lugar) || mismoLugar(s.lugarCaptura, e.lugar))) continue
     if ((partida.datos || {})[lugar]?.pokemon) continue
     if (libres.has(lugar)) continue
     libres.add(lugar)

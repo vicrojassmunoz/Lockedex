@@ -11,6 +11,9 @@
   import { cargarRutas, cargarLiga, nivelMaximo, partidaActiva, resumirPartida } from '$lib/lockedex/partida.js'
   import { spoilers, revelados, revelar, verEquipo, verJefe } from '$lib/lockedex/spoilers.js'
   import { calcularRiesgo } from '$lib/lockedex/riesgo.js'
+  import { leerReglas } from '$lib/lockedex/reglas.js'
+  import { jefeParaCalculo, leerEquiposJefes } from '$lib/lockedex/jefes.js'
+  import { datosRun } from '$lib/lockedex/random/datosRun.js'
   import { equipoActual, leerSavGuardado } from '$lib/lockedex/equipo.js'
   import { idioma, traducirNombre } from '$lib/lockedex/idioma.js'
   import * as A from '$lib/lockedex/analista.js'
@@ -67,7 +70,13 @@
   $: jefes = rutas
     .map((r, indice) => ({ ...r, indice }))
     .filter((r) => r.type === 'gym' && liga[r.value])
-    .map((r) => ({ valor: '' + r.value, nombre: liga[r.value].name, lugar: r.name, grupo: r.group, indice: r.indice, cap: nivelMaximo(liga[r.value]) }))
+    .map((r) => ({ valor: '' + r.value, nombre: liga[r.value].name, lugar: r.name, grupo: r.group, indice: r.indice, cap: capDe(r.value) }))
+  // en Randomlocke, el nivel de su equipo de verdad (si se sabe)
+  $: equiposRun = conRandom ? leerEquiposJefes(runActiva.id) : {}
+  $: capDe = (v) => {
+    const real = equiposRun[v]
+    return real?.length ? Math.max(...real.map((p) => +p.nivel || 0)) : nivelMaximo(liga[v])
+  }
   $: gruposJefes = Object.entries(
     jefes.reduce((a, j) => {
       const g = GRUPOS[j.grupo] || t('Otros', 'Others')
@@ -89,10 +98,26 @@
   $: ocultoEquipo = deLaRun && !!jefeValor && !verEquipo($spoilers, $revelados, jefeValor, vencidos.has(String(jefeValor)))
   $: ocultoJefe = deLaRun && !!jefeValor && !verJefe($spoilers, $revelados, jefeValor, vencidos.has(String(jefeValor)))
   $: nombreVisible = (j) => (!deLaRun || verJefe($spoilers, $revelados, j.valor, vencidos.has(String(j.valor))) ? j.nombre : '???')
-  $: jefe = jefeValor ? liga[jefeValor] : null
+  // En una run Randomlocke (el juego elegido es el de la run), el jefe de verdad: el del registro de la ROM
+  // aleatoria o el apuntado a mano (jefes.js), no el del juego original. null: no se sabe qué lleva
+  $: reglasRun = deLaRun ? leerReglas(runActiva.id) : {}
+  $: randomRun = deLaRun ? datosRun(runActiva.id) : null
+  $: conRandom = deLaRun && (!!(reglasRun.randomlocke && reglasRun.entrenadoresAleatorios) || !!randomRun)
+  let jefeRun = null
+  let pedidoJefe = 0
+  const buscarJefeRun = async () => {
+    const n = ++pedidoJefe
+    const base = jefeValor ? liga[jefeValor] : null
+    const r = conRandom && base ? await jefeParaCalculo({ partidaId: runActiva.id, valor: jefeValor, nombre: base.name, liga: base, gen: info?.gen || 3, reglas: reglasRun }).catch(() => null) : null
+    if (n === pedidoJefe) jefeRun = r
+  }
+  $: if (listo) (jefeValor, liga, conRandom, buscarJefeRun())
+  $: jefeLiga = jefeValor ? liga[jefeValor] : null
+  $: jefe = !jefeLiga ? null : conRandom ? jefeRun : jefeLiga
+  $: sinEquipoRun = !!jefeLiga && conRandom && !jefeRun
   $: jefeInfo = jefes.find((j) => j.valor === jefeValor)
   $: cap = jefe ? nivelMaximo(jefe) : null
-  $: srcJefe = typeof jefe?.img === 'string' ? jefe.img : jefe?.img?.src
+  $: srcJefe = typeof jefeLiga?.img === 'string' ? jefeLiga.img : jefeLiga?.img?.src
   $: imgJefe = srcJefe?.startsWith('/leaders/') ? `/assets/img${srcJefe}.png` : srcJefe?.startsWith('http') ? srcJefe : null
 
   const sprite = (nombre) => A.urlSprite(pokedex, nombre) || '/assets/img/pokemon/base-201-question.png'
@@ -291,17 +316,17 @@
       if (!jefe || !datosCalc || ocultoEquipo) return (riesgo = null)
       calculando = true
       const miembros = await A.paraCalculo(equipo, datosCalc, delta)
-      riesgo = miembros.length ? await calcularRiesgo({ jefe, equipo: miembros, gen: info.gen, cap, grupo: info.grupo }) : null
+      riesgo = miembros.length ? await calcularRiesgo({ jefe, equipo: miembros, gen: info.gen, cap, grupo: info.grupo, random: randomRun }) : null
       const otro = guardados.find((g) => g.id === comparar)
       if (otro) {
         const mOtro = await A.paraCalculo(otro.equipo, datosCalc, delta)
-        riesgoComparado = mOtro.length ? await calcularRiesgo({ jefe, equipo: mOtro, gen: info.gen, cap, grupo: info.grupo }) : null
+        riesgoComparado = mOtro.length ? await calcularRiesgo({ jefe, equipo: mOtro, gen: info.gen, cap, grupo: info.grupo, random: randomRun }) : null
       } else riesgoComparado = null
       calculando = false
       A.guardarActual({ clave, inicial, jefeValor, equipo, delta })
     }, 350)
   }
-  $: if (listo) (jefe, datosCalc, equipo, delta, comparar, ocultoEquipo, recalcular())
+  $: if (listo) (jefe, datosCalc, equipo, delta, comparar, ocultoEquipo, randomRun, recalcular())
 
   onMount(async () => {
     ;[movs, habs, nats] = await Promise.all([cargarMovs(), cargarHabs(), A.naturalezasLista()])
@@ -440,9 +465,9 @@
     </div>
   </section>
 
-  {#if jefe && ocultoEquipo}
+  {#if jefeLiga && ocultoEquipo}
     <section class="lx-a-panel lx-a-rival lx-a-oculto" data-lx-original>
-      <p>{ocultoJefe ? t('Modo sin spoilers: este jefe está oculto.', 'Spoiler-free mode: this boss is hidden.') : t(`Modo sin spoilers: el equipo de ${jefe.name} está oculto.`, `Spoiler-free mode: ${jefe.name}'s team is hidden.`)}</p>
+      <p>{ocultoJefe ? t('Modo sin spoilers: este jefe está oculto.', 'Spoiler-free mode: this boss is hidden.') : t(`Modo sin spoilers: el equipo de ${jefeLiga.name} está oculto.`, `Spoiler-free mode: ${jefeLiga.name}'s team is hidden.`)}</p>
       <button class="lx-a-revelar" on:click={() => revelar('jefes', jefeValor)}>{ocultoJefe ? t('Revelar jefe', 'Reveal boss') : t('Revelar equipo', 'Reveal team')}</button>
     </section>
   {:else if jefe}
@@ -459,6 +484,11 @@
       <div class="lx-a-rival-menu">
         <MenuEquipo pokemon={jefe.pokemon} comparar={false} />
       </div>
+      {#if conRandom}<small class="lx-a-run">{t('El equipo de tu Randomlocke, con los datos de tu ROM.', 'The team in your Randomlocke, with your ROM’s data.')}</small>{/if}
+    </section>
+  {:else if sinEquipoRun}
+    <section class="lx-a-panel lx-a-rival lx-a-oculto">
+      <p>{t(`No sé qué equipo lleva ${jefeLiga.name} en tu Randomlocke. Apúntalo en su tarjeta de la partida y aquí saldrá el combate de verdad.`, `I don't know ${jefeLiga.name}'s team in your Randomlocke. Log it on their card in your run and the real battle will show up here.`)}</p>
     </section>
   {/if}
 
@@ -741,6 +771,11 @@
 </main>
 
 <style>
+  .lx-a-run {
+    display: block;
+    margin-top: 0.4rem;
+    color: #6b7280;
+  }
   .lx-a-oculto {
     display: flex;
     flex-direction: column;

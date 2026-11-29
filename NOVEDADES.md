@@ -1,3 +1,9 @@
+## Novedades de la 1.35.1
+
+- **Analista en Randomlocke:** si eliges el juego de tu run, el jefe es el de tu ROM aleatoria (o el que apuntaste a mano), no el del juego original. El cálculo usa los tipos, habilidades y movimientos de tu ROM, y la lista de jefes dice el nivel de verdad. Si no se sabe qué equipo lleva, te lo dice en vez de enseñarte el original.
+- **Arreglo · capturas repetidas al leer el .sav:** el juego llama al sitio «Vermilion City» y la lista de zonas, «Vermillion City» (igual con Fucsia). Por eso una captura en Ciudad Carmín se apuntaba aparte y saltaba la cláusula de especie contra sí misma. Ahora se apuntan en su zona de la lista. Los sitios de las Islas Sete (Camino Ascuas, Bosque Baya, Laberinto Acuático…) y algunas cuevas de Hoenn van a la zona que los contiene.
+  - Las entradas repetidas que ya tenías se juntan solas la próxima vez que guardes en el emulador o pulses «Recargar .sav».
+
 ## Novedades de la 1.35.0
 
 - **Randomizer · regalos y Pokémon fijos:** ahora también cambian los Pokémon que te dan y los que te esperan quietos. En RojoFuego y VerdeHoja: el Magikarp que te venden en la Ruta 4, Eevee, Lapras, los fósiles, Hitmonlee y Hitmonchan, el huevo de Togepi, Snorlax, los Electrode, Hypno y los legendarios. En Rubí, Zafiro y Esmeralda: Castform, Beldum, los fósiles, el huevo de Wynaut, los iniciales de Johto, Kecleon, Voltorb, Electrode, Sudowoodo y los legendarios.
