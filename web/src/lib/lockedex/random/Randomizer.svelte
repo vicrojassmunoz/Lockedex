@@ -241,6 +241,9 @@
         <span>{previo.rom?.nombre || '—'} · {t('semilla', 'seed')} {previo.semilla} · {new Date(previo.fecha).toLocaleDateString(es ? 'es-ES' : 'en-GB')}</span>
         <span class="lx-rnd-fila">
           {#if previo.rom?.ruta && lx?.mostrarArchivo}<button on:click={() => lx.mostrarArchivo(previo.rom.ruta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
+          <button
+            on:click={() => (ajustes = { ...ajustes, semilla: previo.semilla })}
+            title={t('Para rehacer la misma ROM con lo que haya mejorado Lockedex: con la misma ROM original y los mismos ajustes, sale igual hasta donde no ha cambiado nada. Tu .sav sigue valiendo.', 'To redo the same ROM with Lockedex’s improvements: with the same original ROM and settings, it comes out the same wherever nothing changed. Your save still works.')}>{t('Usar su semilla', 'Use its seed')}</button>
           <button on:click={reemparejar} title={t('Si el equipo de algún jefe no era el que te tocó, vuelve a mirarlo con tu ROM original', 'If a boss team was not the one you faced, check again with your original ROM')}>{t('Volver a emparejar los jefes', 'Match bosses again')}</button>
           <button on:click={quitar}>{t('Quitar de la run', 'Remove from run')}</button>
         </span>
