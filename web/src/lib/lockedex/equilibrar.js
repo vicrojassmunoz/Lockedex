@@ -44,15 +44,28 @@ const rol = (m) => {
   return mejor ? mejor.clase : m.base.atk >= m.base.spa ? 'physical' : 'special'
 }
 
+// Con memoria: el constructor en vivo prueba cientos de equipos en cada clic
+const memoEf = new Map()
 const ef = (atq, def) => {
-  try {
-    return moveResistance(atq, def)
-  } catch {
-    return 1
+  const k = `${atq}|${def.join('/')}`
+  let v = memoEf.get(k)
+  if (v === undefined) {
+    try {
+      v = moveResistance(atq, def)
+    } catch {
+      v = 1
+    }
+    memoEf.set(k, v)
   }
+  return v
 }
 // Lo que recibe un miembro del equipo: con su habilidad (Levitación, Absorbe Agua, Sebo…)
-const recibe = (x, m, gen) => efectividad(x, m.types, m.habilidades, gen)
+const recibe = (x, m, gen) => {
+  const memo = (m._recibe ||= {})
+  const k = `${x}${gen}`
+  if (!(k in memo)) memo[k] = efectividad(x, m.types, m.habilidades, gen)
+  return memo[k]
+}
 
 /**
  * Candidatos de la run: los vivos (equipo y caja) con tipos, estadísticas base, nivel y movimientos.
@@ -111,6 +124,13 @@ export const prepararCandidatos = async (partida, resumen) => {
       .map((id) => movPorId[id])
       .filter((m) => m && m.clase !== 'status' && (m.potencia || 0) > 0)
       .map((m) => ({ tipo: m.tipo, potencia: m.potencia, clase: categoria(m, gen), clave: m.clave, es: m.es, en: m.en }))
+    // ataques que aprenderá por nivel más adelante (para los consejos: «aprende Terremoto al Nv. 45»)
+    const aprendeLuego = (porNivel[clavePokemon(p.alias || e.pokemon, porNivel)] || [])
+      .filter(([nv]) => nv > nivelCalc && nv <= nivelCalc + 15)
+      .map(([nv, k]) => ({ nivel: nv, m: movs[k] }))
+      .filter(({ m }) => m && m.clase !== 'status' && (m.potencia || 0) >= 60 && !ataques.some((a) => a.clave === m.clave))
+      .map(({ nivel: nv, m }) => ({ nivel: nv, tipo: m.tipo, potencia: m.potencia, clase: categoria(m, gen), es: m.es, en: m.en }))
+      .slice(0, 8)
     return {
       lugar: e.lugar,
       nombre: e.nickname || p.name || e.pokemon,
@@ -129,6 +149,7 @@ export const prepararCandidatos = async (partida, resumen) => {
       nivelCalc,
       movimientos: ids,
       ataques,
+      aprendeLuego,
       estimado,
       naturaleza: s?.naturaleza,
       habilidad: s?.habilidad,
@@ -302,7 +323,7 @@ export const puntuar = (equipo, ctx) =>
 
 // --- Búsqueda -------------------------------------------------------------------------------------
 // Wedlocke: nunca los dos de una pareja en el equipo
-const permitido = (equipo, c, ctx) => {
+export const permitido = (equipo, c, ctx) => {
   if (!ctx.parejas?.length) return true
   const otra = parejaDe(ctx.parejas, c.lugar)
   return !otra || !equipo.some((m) => m.lugar === otra)
@@ -374,8 +395,11 @@ export const motivos = (equipo, ctx) => {
     if (resiste.length) chips.push({ clave: 'resiste', tipos: resiste.slice(0, 3) })
     if (m === masRapido) chips.push({ clave: 'rapido' })
     if (m === masFuerte) chips.push({ clave: 'fuerte' })
-    const parecidos = (ctx.candidatos || []).filter((o) => !equipo.includes(o) && mismosTipos(o, m) && Number.isFinite(o.fuerza) && o.fuerza < m.fuerza)
-    if (parecidos.length) chips.push({ clave: 'mejorQue', nombres: parecidos.sort((x, y) => y.fuerza - x.fuerza).slice(0, 2).map((o) => o.nombre) })
+    // solo si la elección no era obvia: el de fuera se le acerca (un Pidgeot frente a un Noctowl, no un Rattata)
+    const parecido = (ctx.candidatos || [])
+      .filter((o) => !equipo.includes(o) && mismosTipos(o, m) && Number.isFinite(o.fuerza) && o.fuerza < m.fuerza && o.fuerza >= m.fuerza * 0.75)
+      .sort((x, y) => y.fuerza - x.fuerza)[0]
+    if (parecido) chips.push({ clave: 'mejorQue', nombres: [parecido.nombre] })
     if (ctx.modo === 'jefe' && ctx.duelos?.length) {
       const gana = ctx.duelos.filter(({ duelos: d }) => (d[m.lugar]?.valor || 0) >= 2 && equipo.every((o) => (d[o.lugar]?.valor || 0) <= d[m.lugar].valor)).map(({ jefe }) => jefe.name)
       if (gana.length) chips.push({ clave: 'gana', nombres: gana.slice(0, 3) })
@@ -397,4 +421,142 @@ export const resumenEquipo = (equipo, gen) => {
     especiales: a.especiales,
     rapidos: a.rapidos
   }
+}
+
+// --- Constructor en vivo: análisis completo y consejos -------------------------------------------
+// Para el equipo que se está montando (cambia con cada clic): tipos, estadísticas, amenazas y consejos.
+const NOMBRE_STAT = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']
+const golpe = (m, a) => (a.potencia || 0) * (m.types.includes(a.tipo) ? 1.5 : 1)
+const mejorGolpe = (m, clase = null) => {
+  let mejor = null
+  for (const a of m.ataques) if ((!clase || a.clase === clase) && (!mejor || golpe(m, a) > golpe(m, mejor))) mejor = a
+  return mejor
+}
+const media = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0)
+
+export const analisisEquipo = (equipo, ctx) => {
+  const gen = ctx.gen
+  // Tipos: lo que pega (el mejor golpe del equipo contra ese tipo) y lo que recibe cada uno
+  const tipos = tiposDeGen(gen).map((x) => {
+    let pega = 0
+    let quien = null
+    let mov = null
+    for (const m of equipo)
+      for (const a of m.ataques) {
+        const v = ef(a.tipo, [x])
+        if (v > pega || (v === pega && mov && golpe(m, a) > golpe(quien, mov))) (pega = v), (quien = m), (mov = a)
+      }
+    const debiles = []
+    const resisten = []
+    const inmunes = []
+    for (const m of equipo) {
+      const v = recibe(x, m, gen)
+      if (v === 0) inmunes.push(m)
+      else if (v >= 2) debiles.push(m)
+      else if (v <= 0.5) resisten.push(m)
+    }
+    return { tipo: x, pega, quien, mov, debiles, resisten, inmunes }
+  })
+  // Estadísticas: media de las base del equipo, la mediana de la Caja y quién destaca en cada una
+  const todos = ctx.candidatos || equipo
+  const stats = NOMBRE_STAT.map((k) => {
+    const mejor = [...equipo].sort((x, y) => (y.stats?.[k] || 0) - (x.stats?.[k] || 0))[0]
+    const caja = todos.map((c) => c.base?.[k] || 0).sort((x, y) => x - y)
+    return { k, media: Math.round(media(equipo.map((m) => m.base?.[k] || 0))), caja: caja[Math.floor(caja.length / 2)] || 0, mejor, valor: mejor?.stats?.[k] || 0 }
+  })
+  const fisicos = equipo.filter((m) => m.ataques.length && rol(m) === 'physical')
+  const especiales = equipo.filter((m) => m.ataques.length && rol(m) === 'special')
+  // Amenazas por tipo: varios débiles y nadie que lo aguante, o media plantilla débil
+  const amenazas = tipos
+    .filter((x) => (x.debiles.length >= 2 && !x.resisten.length && !x.inmunes.length) || x.debiles.length >= 3)
+    .sort((a, b) => b.debiles.length - a.debiles.length || a.resisten.length + a.inmunes.length - (b.resisten.length + b.inmunes.length))
+  // Contra el próximo jefe: a cuántos de tu equipo gana cada uno de los suyos y tu mejor respuesta
+  const rivales = (ctx.duelos || []).map(({ jefe, duelos: d }) => {
+    const valor = (m) => d[m.lugar]?.valor ?? 0
+    const pierden = equipo.filter((m) => valor(m) <= 0)
+    const respuesta = [...equipo].sort((x, y) => valor(y) - valor(x))[0]
+    return { jefe, pierden, respuesta: respuesta && valor(respuesta) >= 2 ? respuesta : null, ko: equipo.filter((m) => (d[m.lugar]?.recibe || 0) >= 1) }
+  })
+  return { tipos, stats, fisicos, especiales, amenazas, rivales }
+}
+
+// El mejor cambio de uno (sacar a alguien del equipo y meter a uno de fuera) que cumpla una condición
+export const mejorCambio = (equipo, ctx, cumple = () => true, { fijos = new Set(), quien = null } = {}) => {
+  const base = puntuar(equipo, ctx)
+  let mejor = null
+  const fuera = (ctx.candidatos || []).filter((c) => !equipo.includes(c) && cumple(c))
+  const huecos = equipo.length < 6 ? [-1] : []
+  for (let i = 0; i < equipo.length; i++) if (!fijos.has(equipo[i].lugar) && (!quien || equipo[i] === quien)) huecos.push(i)
+  for (const c of fuera)
+    for (const i of huecos) {
+      const resto = i < 0 ? equipo : equipo.filter((_, j) => j !== i)
+      if (!permitido(resto, c, ctx)) continue
+      const prueba = i < 0 ? [...equipo, c] : [...equipo.slice(0, i), c, ...equipo.slice(i + 1)]
+      const d = puntuar(prueba, ctx) - base
+      if (!mejor || d > mejor.delta) mejor = { entra: c, sale: i < 0 ? null : equipo[i], delta: d }
+    }
+  return mejor
+}
+
+// Lo que gana o pierde el equipo si ese candidato entra en el hueco i (o se añade si i es -1)
+export const deltaCambio = (equipo, i, c, ctx) => {
+  const prueba = i < 0 || i >= equipo.length ? [...equipo, c] : [...equipo.slice(0, i), c, ...equipo.slice(i + 1)]
+  return puntuar(prueba, ctx) - puntuar(equipo, ctx)
+}
+
+// Consejos para el equipo que se está montando. Cada uno: { clave, tono ('mal' | 'ojo' | 'bien'), …datos,
+// cambio?: { sale, entra } } (el cambio que lo arregla, para probarlo con un clic)
+export const consejosEquipo = (equipo, ctx, { fijos = new Set() } = {}) => {
+  const out = []
+  if (!equipo.length) return out
+  const a = analisisEquipo(equipo, ctx)
+  const gen = ctx.gen
+  const conCambio = (c, cumple, quien = null) => {
+    const x = mejorCambio(equipo, ctx, cumple, { fijos, quien })
+    if (x && x.delta > -1.5) c.cambio = x
+    out.push(c)
+  }
+  // 1. El mejor cambio posible, si mejora de verdad
+  const top = mejorCambio(equipo, ctx, () => true, { fijos })
+  if (top && top.delta >= 0.8) out.push({ clave: 'mejorCambio', tono: 'bien', cambio: top })
+  // 2. Amenazas por tipo
+  for (const x of a.amenazas.slice(0, 3))
+    conCambio({ clave: 'debilidad', tono: x.debiles.length >= 3 ? 'mal' : 'ojo', tipo: x.tipo, debiles: x.debiles }, (c) => recibe(x.tipo, c, gen) <= 0.5)
+  // 3. Tipos a los que nadie pega ni neutro
+  for (const x of a.tipos.filter((x) => equipo.length >= 3 && x.pega < 1).slice(0, 2))
+    conCambio({ clave: 'sinRespuesta', tono: 'ojo', tipo: x.tipo }, (c) => c.ataques.some((at) => ef(at.tipo, [x.tipo]) >= 2))
+  // 4. Ataques que no van con sus estadísticas
+  // (solo con los movimientos del .sav: sin él son una suposición; y si su mejor estadística de ataque es buena)
+  for (const m of equipo) {
+    if (!m.stats || !m.ataques.length || m.estimado || Math.max(m.base?.atk || 0, m.base?.spa || 0) < 70) continue
+    const clase = m.stats.atk >= m.stats.spa * 1.2 ? 'physical' : m.stats.spa >= m.stats.atk * 1.2 ? 'special' : null
+    if (!clase) continue
+    const suyo = mejorGolpe(m, clase)
+    const otro = mejorGolpe(m, clase === 'physical' ? 'special' : 'physical')
+    const luego = (m.aprendeLuego || []).find((x) => x.clase === clase)
+    if (!suyo) out.push({ clave: 'sinGolpe', tono: 'mal', m, clase, otro, luego })
+    else if (golpe(m, suyo) < 75 && otro && golpe(m, otro) > golpe(m, suyo)) out.push({ clave: 'golpeFlojo', tono: 'ojo', m, clase, mov: suyo, otro, luego })
+  }
+  // 5. Sin ataques de su tipo
+  for (const m of equipo)
+    if (!m.estimado && m.ataques.length && !m.ataques.some((at) => m.types.includes(at.tipo)))
+      out.push({ clave: 'sinStab', tono: 'ojo', m, luego: (m.aprendeLuego || []).find((x) => m.types.includes(x.tipo)) })
+  // 6. Reparto físico / especial
+  if (equipo.length >= 4 && !a.especiales.length) conCambio({ clave: 'sinEspeciales', tono: 'ojo' }, (c) => c.ataques.length && rol(c) === 'special')
+  if (equipo.length >= 4 && !a.fisicos.length) conCambio({ clave: 'sinFisicos', tono: 'ojo' }, (c) => c.ataques.length && rol(c) === 'physical')
+  // 7. Velocidad
+  if (equipo.length >= 4 && !equipo.some((m) => (m.base?.spe || 0) >= 85)) conCambio({ clave: 'lento', tono: 'ojo' }, (c) => (c.base?.spe || 0) >= 85)
+  // 8. Muy por debajo de nivel
+  const niveles = equipo.map((m) => m.nivel).filter(Boolean)
+  const nivelMedio = media(niveles)
+  for (const m of equipo) if (m.nivel && niveles.length >= 3 && m.nivel <= nivelMedio - 8) out.push({ clave: 'nivelBajo', tono: 'ojo', m, nivelMedio: Math.round(nivelMedio) })
+  // 9. Sin ataques todavía
+  for (const m of equipo) if (!m.ataques.length && !m.estimado) out.push({ clave: 'sinAtaques', tono: 'mal', m })
+  // 10. Contra el jefe: los suyos que ganan a medio equipo
+  for (const [i, r] of a.rivales.entries())
+    if (r.pierden.length >= Math.ceil(equipo.length / 2) && out.filter((c) => c.clave === 'rival').length < 2)
+      conCambio({ clave: 'rival', tono: 'mal', rival: r.jefe, indice: i, pierden: r.pierden }, (c) => (ctx.duelos[i]?.duelos[c.lugar]?.valor || 0) >= 2)
+  // los que llevan arreglo primero, luego por gravedad
+  const peso = { mal: 0, ojo: 1, bien: 2 }
+  return out.sort((x, y) => (x.clave === 'mejorCambio' ? -1 : y.clave === 'mejorCambio' ? 1 : peso[x.tono] - peso[y.tono]))
 }

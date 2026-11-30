@@ -281,10 +281,10 @@
             <button
               class="lx-equilibrar"
               data-lx-original
-              title={t('Propone los 6 que mejor se complementan de tu Caja y tu equipo', 'Suggests the 6 that complement each other best from your box and team')}
+              title={t('Monta tu equipo con la Caja: tipos, estadísticas, amenazas y consejos al momento', 'Build your team from the box: types, stats, threats and tips as you go')}
               on:click={() => open(EquipoEquilibrado, { aplicar: (lugares) => setTeam(lugares) })}
             >
-              {t('Equilibrar equipo', 'Balance team')}
+              {t('Construir equipo', 'Team builder')}
             </button>
           {/if}
 

@@ -1,3 +1,15 @@
+## Novedades de la 1.37.0
+
+- **Construir equipo** (antes «Equilibrar equipo», en la Caja): ahora es un constructor en vivo.
+  - Empieza con tu equipo. Toca «Cambiar» en cualquiera y elige de la Caja: cada opción sale marcada con ▲ si mejora el equipo o ▼ si lo empeora. También puedes dejar huecos vacíos y añadir.
+  - **Todo se recalcula al momento:**
+    - **Tipos:** a qué tipos pegas supereficaz, cuántos son débiles a cada uno y quién lo aguanta. Las columnas en rojo son amenazas; pasa el ratón para ver quién.
+    - **Estadísticas base del equipo:** cada una frente a lo normal en tu Caja, con el mejor en cada una y quién pega físico o especial.
+    - **Amenazas:** tipos que pillan a varios sin que nadie los aguante. Contra el próximo jefe, a cuántos de tu equipo gana cada uno de los suyos y tu mejor respuesta.
+    - **Consejos:** «Tu Dragonair tiene mucho Ataque y ningún ataque físico», «6 débiles a Planta y nadie lo aguanta: lo aguanta Oddish», «no tiene ataques de su tipo: aprende Hidrobomba al Nv. 47», equipo lento, nivel muy por detrás… Los que se arreglan con un cambio llevan el botón **«Probar»**.
+  - «Proponer el mejor» hace lo de antes (respeta los fijados). Si Lockedex ve un equipo mejor, te lo avisa arriba.
+  - Contra el próximo jefe, el riesgo del equipo que montas sale abajo y cambia con cada cambio.
+
 ## Novedades de la 1.36.0
 
 - **Objetos equipados en el cálculo de riesgo:** Lockedex lee del .sav el objeto que lleva cada Pokémon tuyo y lo tiene en cuenta en el riesgo, el duelo, el asistente, el equipo equilibrado y el Analista (al copiar tu equipo de la run).
