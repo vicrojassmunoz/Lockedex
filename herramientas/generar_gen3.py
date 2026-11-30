@@ -65,6 +65,7 @@ for r in leer('experience'):
 habilidades_ids = {r['id']: r['identifier'] for r in leer('abilities')}
 habilidad_gen = {r['id']: int(r['generation_id']) for r in leer('abilities')}
 habilidades = {}
+HABILIDADES_GEN3 = {'gengar': ['levitate', 'levitate']}
 for r in leer('pokemon_abilities'):
     if r['is_hidden'] == '1' or habilidad_gen.get(r['ability_id'], 9) > 3:
         continue
@@ -74,6 +75,9 @@ for e in internas:
     if e:
         h = habilidades.get(pokemon_id.get(e['p'], ''), {})
         e['h'] = [h.get(1, ''), h.get(2, h.get(1, ''))]
+        # PokéAPI solo da la habilidad de ahora: Gengar tenía Levitación hasta la 6.ª gen (Cuerpo Maldito es de la 7.ª)
+        if e['p'] in HABILIDADES_GEN3:
+            e['h'] = HABILIDADES_GEN3[e['p']]
 
 # Naturalezas en el orden del juego
 naturalezas = [''] * 25
