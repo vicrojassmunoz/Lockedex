@@ -1,3 +1,11 @@
+## Novedades de la 1.41.1
+
+- **Huevos de regalo en Diamante, Perla y Platino:** el Riolu del huevo de Riley se apunta en la Isla Hierro, donde te lo dan. Antes Lockedex trataba a todo Pokémon nacido de un huevo como cría de la Guardería y no lo apuntaba.
+  - Lo mismo con el Happiny del montañero de Ciudad Corazón (DP) y el Togepi de Cynthia en Ciudad Vetusta (Platino).
+  - Los nacidos en la Guardería siguen sin contar como captura.
+  - En Importar, los nacidos de huevo dicen «Nació en…» y, si eran un regalo, de dónde era el huevo.
+- **Partidas de DS:** Lockedex elige qué copia de la partida leer con la misma regla que el juego. En tus partidas ya salía bien, pero con otra regla.
+
 ## Novedades de la 1.41.0
 
 - **Evoluciones por intercambio desde el .sav, también en Diamante y Perla.** Con la regla activada, la ficha de Kadabra, Machoke, Graveler o Haunter enseña «Evolucionar en el .sav» desde el nivel que elijas.

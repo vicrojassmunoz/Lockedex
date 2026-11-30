@@ -222,7 +222,10 @@
             <div class="lx-p-datos">
               <span>{es ? 'Naturaleza' : 'Nature'}: <b>{nombreNat(p.naturaleza)}</b></span>
               <span data-lx-hab={nombreHab(p.habilidad).en}>{es ? 'Habilidad' : 'Ability'}: <b>{nombreHab(p.habilidad).nombre}</b></span>
-              {#if p.lugarCaptura}<span>{es ? 'Capturado en' : 'Met at'}: <b>{traducirNombre(p.lugarCaptura)}</b> ({es ? 'Nv.' : 'Lv.'} {p.nivelCaptura})</span>{/if}
+              {#if p.lugarCaptura && +p.nivelCaptura === 0}
+                <!-- nacido de un huevo: dónde nació y, si fue un regalo, la zona donde te lo dieron -->
+                <span>{es ? 'Nació en' : 'Hatched at'}: <b>{traducirNombre(p.lugarCaptura)}</b>{#if p.lugarHuevoRegalo} ({es ? 'huevo de' : 'egg from'} {traducirNombre(p.lugarHuevoRegalo)}){/if}</span>
+              {:else if p.lugarCaptura}<span>{es ? 'Capturado en' : 'Met at'}: <b>{traducirNombre(p.lugarCaptura)}</b> ({es ? 'Nv.' : 'Lv.'} {p.nivelCaptura})</span>{/if}
             </div>
             <div class="lx-movs">
               {#each p.movimientos as id}
