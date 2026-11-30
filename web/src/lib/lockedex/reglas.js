@@ -179,7 +179,11 @@ export const leerReglas = (id) => {
   }
 }
 
-export const guardarReglas = (id, reglas) => localStorage.setItem(clave(id), JSON.stringify(reglas))
+export const guardarReglas = (id, reglas) => {
+  localStorage.setItem(clave(id), JSON.stringify(reglas))
+  // para lo que ya está abierto (la ficha del .sav mira la regla de evoluciones por intercambio)
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('lx:reglas', { detail: { id } }))
+}
 
 export const aplicarAjustes = (ajustes = '', plantilla) => {
   const lista = (ajustes || '').split('')

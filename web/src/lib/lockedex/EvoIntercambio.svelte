@@ -3,7 +3,7 @@
   // si el Pokémon evoluciona por intercambio y cumple la regla (nivel u objeto equipado), Lockedex lo
   // evoluciona en el .sav vinculado. Antes hay que guardar y cerrar el juego: si sigue abierto, al volver
   // a guardar machaca el cambio.
-  import { onMount } from 'svelte'
+  import { onMount, getContext } from 'svelte'
   import { t, idioma } from './idioma.js'
   import { cargar } from './datos.js'
   import { leerReglas } from './reglas.js'
@@ -15,14 +15,25 @@
 
   const es = idioma() === 'es'
   const partidaId = typeof localStorage !== 'undefined' ? localStorage.getItem('nuzlocke') : null
-  const nivelMin = partidaId ? nivelDeRegla(leerReglas(partidaId)) : null
+  // La regla se vuelve a mirar al cambiar de Pokémon y al guardar las reglas (si se activa con la Caja abierta)
+  const leerNivel = () => (partidaId ? nivelDeRegla(leerReglas(partidaId)) : null)
+  let nivelMin = leerNivel()
   let lista = []
   let especies = {}
   let objs = null
-  onMount(async () => {
-    if (gen !== 3 || nivelMin === null) return
-    ;[lista, especies, objs] = await Promise.all([evolucionesPorIntercambio(partidaId), cargar('especies.json'), cargarObjetosJuego()])
+  onMount(() => {
+    if (gen === 3) Promise.all([evolucionesPorIntercambio(partidaId), cargar('especies.json'), cargarObjetosJuego()]).then((r) => ([lista, especies, objs] = r))
+    const alGuardar = () => (nivelMin = leerNivel())
+    window.addEventListener('lx:reglas', alGuardar)
+    window.addEventListener('focus', alGuardar)
+    return () => {
+      window.removeEventListener('lx:reglas', alGuardar)
+      window.removeEventListener('focus', alGuardar)
+    }
   })
+  // Con la regla apagada se avisa de que existe, con un botón a las reglas
+  const modal = getContext('simple-modal')
+  const abrirReglas = () => import('$lib/components/Settings').then((m) => modal?.open(m.Modal))
 
   const nombre = (alias) => (es ? especies?.[alias]?.es : especies?.[alias]?.en) || alias
   const objeto = (id) => {
@@ -39,11 +50,13 @@
   let hecho = null
   $: if (s && clave !== `${s.pv}-${s.especie}`) {
     clave = `${s.pv}-${s.especie}`
+    nivelMin = leerNivel()
     abierta = null
     error = ''
     if (hecho && hecho.pv !== s.pv) hecho = null
   }
-  $: opciones = s && lista.length ? opcionesDe(s, lista, nivelMin) : []
+  $: opciones = s && lista.length ? opcionesDe(s, lista, nivelMin || 0) : []
+  $: apagada = nivelMin === null
 
   const evolucionar = async (o) => {
     error = ''
@@ -69,6 +82,17 @@
     {/if}
     {#if hecho.objetoGastado}<small>{t(`Se ha gastado ${objeto(hecho.objeto)}.`, `${objeto(hecho.objeto)} was used up.`)}</small>{/if}
     {#if hecho.nombreCopia}<small class="lx-ei-copia">{t('Copia de seguridad: ', 'Backup: ')}{hecho.nombreCopia}</small>{/if}
+  </div>
+{:else if opciones.length && apagada}
+  <div class="lx-ei">
+    <span class="lx-ei-etq">{t('Evolución por intercambio', 'Trade evolution')}</span>
+    <small>
+      {t(
+        `${opciones.map((o) => nombre(o.a)).join(' o ')}: para evolucionarlo desde aquí sin intercambiarlo, activa la regla «Evoluciones por intercambio desde el .sav».`,
+        `${opciones.map((o) => nombre(o.a)).join(' or ')}: to evolve it from here without trading, turn on the «Trade evolutions from the .sav» rule.`
+      )}
+    </small>
+    {#if modal}<button class="lx-ei-boton lx-ei-reglas" on:click={abrirReglas}>{t('Abrir las reglas', 'Open the rules')}</button>{/if}
   </div>
 {:else if opciones.length}
   <div class="lx-ei">
@@ -182,6 +206,10 @@
   .lx-ei-si {
     background: #dc0a2d;
     color: #fff;
+  }
+  .lx-ei-reglas {
+    align-self: flex-start;
+    margin-left: 0;
   }
   .lx-ei-error {
     color: #c03028;
