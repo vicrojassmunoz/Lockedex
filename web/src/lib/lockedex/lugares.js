@@ -66,9 +66,24 @@ const ALIAS = {
 export const nombresDeLugar = (lugar) => (lugar ? [lugar, ...(ALIAS[lugar] || [])] : [])
 
 /** Si el lugar de captura del .sav es esa entrada de la run */
+// Regla «Huevos de regalo» de la run activa: '' donde te lo dan, 'eclosion' donde nace, 'no' no cuentan
+// (se lee aquí directamente: reglas.js importa equipo.js, que importa este archivo)
+export const modoHuevosRegalo = () => {
+  try {
+    const id = localStorage.getItem('nuzlocke')
+    return (id && JSON.parse(localStorage.getItem(`lockedex.reglas.${id}`) || '{}')?.huevosRegalo) || ''
+  } catch {
+    return ''
+  }
+}
+
+/** ¿Es un huevo de regalo que cuenta como encuentro (según la regla)? */
+export const esHuevoRegalo = (s, modo = modoHuevosRegalo()) => !!s?.lugarHuevoRegalo && +s.nivelCaptura === 0 && modo !== 'no'
+
 /** Dónde cuenta el encuentro de un Pokémon del .sav: donde se capturó o, si salió de un huevo de regalo
- *  (Riolu de Riley…), la zona donde te lo dieron. Los nacidos en la Guardería no tienen */
-export const lugarDeEncuentro = (s) => s?.lugarHuevoRegalo || s?.lugarCaptura || null
+ *  (Riolu de Riley…), donde diga la regla «Huevos de regalo» (por defecto, la zona donde te lo dieron) */
+export const lugarDeEncuentro = (s, modo = modoHuevosRegalo()) =>
+  (esHuevoRegalo(s, modo) && modo !== 'eclosion' ? s.lugarHuevoRegalo : s?.lugarCaptura) || null
 
 export const mismoLugar = (lugarSav, lugarRun) => !!lugarRun && nombresDeLugar(lugarSav).some((x) => norm(x) === norm(lugarRun))
 

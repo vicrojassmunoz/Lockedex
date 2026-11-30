@@ -9,7 +9,7 @@ import { norm } from './datos.js'
 import { emparejar, emparejarRun } from './equipo.js'
 import { leerReglas } from './reglas.js'
 import { leerRandom } from './random/registro.js'
-import { mismoLugar, zonaDeLaLista, lugarDeEncuentro } from './lugares.js'
+import { mismoLugar, zonaDeLaLista, lugarDeEncuentro, esHuevoRegalo } from './lugares.js'
 
 const VIVOS = [1, 2, 3, 6]
 // El mismo Pokémon del .sav (las listas guardan copias, así que no vale comparar referencias)
@@ -75,8 +75,8 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   const libres = new Set()
   for (const s of todos) {
     if (usados.has(s) || !s.lugarCaptura) continue
-    // nacido de un huevo de la Guardería (los de regalo, como el Riolu de Riley, cuentan en su zona)
-    if (+s.nivelCaptura === 0 && s.lugarCaptura && !s.lugarHuevoRegalo) {
+    // nacido de un huevo de la Guardería (los de regalo, como el Riolu de Riley, cuentan donde diga la regla)
+    if (+s.nivelCaptura === 0 && s.lugarCaptura && !esHuevoRegalo(s)) {
       if (info(s.especie)) lista.push({ tipo: 'eclosion', lugar: null, s })
       continue
     }
@@ -97,7 +97,8 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
         lugar,
         s,
         // sin mote si es el nombre de la especie (así salen en el juego los que no tienen mote)
-        parche: { pokemon: info(s.especie).alias, status: 1, nickname: sinMote(s) ? '' : s.mote, nature: s.naturaleza, location: lugar }
+        // los huevos de regalo, como «Regalo» (con la Cláusula de regalos no gastan el encuentro de la zona)
+        parche: { pokemon: info(s.especie).alias, status: esHuevoRegalo(s) ? 2 : 1, nickname: sinMote(s) ? '' : s.mote, nature: s.naturaleza, location: lugar }
       })
   }
   return lista

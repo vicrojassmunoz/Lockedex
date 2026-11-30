@@ -1,3 +1,11 @@
+## Novedades de la 1.41.2
+
+- **Regla nueva: «Huevos de regalo»** (Reglas → Cláusulas). Al leer el .sav, decides dónde cuenta el encuentro de un huevo regalado, como el Riolu de Riley:
+  - **Donde te lo dan** (por defecto): en la Isla Hierro.
+  - **Donde nace**: en la zona donde eclosiona, por ejemplo Ciudad Canal.
+  - **No cuentan**: como los de la Guardería. En Egglocke eliges en la Caja de qué huevo salió.
+- Los huevos de regalo se apuntan como **Regalo**, no como Capturado. Así, con la Cláusula de regalos, no gastan el encuentro de la zona.
+
 ## Novedades de la 1.41.1
 
 - **Huevos de regalo en Diamante, Perla y Platino:** el Riolu del huevo de Riley se apunta en la Isla Hierro, donde te lo dan. Antes Lockedex trataba a todo Pokémon nacido de un huevo como cría de la Guardería y no lo apuntaba.
