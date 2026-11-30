@@ -1,3 +1,7 @@
+## Novedades de la 1.38.1
+
+- **Gengar sin habilidad:** en las partidas de la 3.ª gen, la ficha del .sav no enseñaba la habilidad de Gengar. Ahora sale Levitación (la tenía hasta la 6.ª gen; Cuerpo Maldito llegó en la 7.ª).
+
 ## Novedades de la 1.38.0
 
 - **Regla nueva: «Evoluciones por intercambio desde el .sav»** (Reglas → Variantes). Los Pokémon que evolucionan por intercambio pueden evolucionar sin intercambiarlos: Lockedex cambia la especie en tu .sav.
