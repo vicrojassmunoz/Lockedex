@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Tablas para leer partidas de la 4.ª generación (NDS: Diamante, Perla, Platino, HeartGold, SoulSilver).
 
-Uso: python3 generar_gen4.py <csv_pokeapi> <pokeplatinum> <carpeta_salida>
-Fuentes: PokeAPI (especies, crecimiento, habilidades, objetos por número del juego) y pret/pokeplatinum
-(tabla de caracteres de tools/msgenc/charmap.txt y nombres de lugares de res/text/*location_names.json).
+Uso: python3 generar_gen4.py <csv_pokeapi> <pokeplatinum> <carpeta_salida> <pokediamond>
+Fuentes: PokeAPI (especies, crecimiento, habilidades, objetos por número del juego), pret/pokeplatinum
+(tabla de caracteres de tools/msgenc/charmap.txt y nombres de lugares de res/text/*location_names.json) y
+pret/pokediamond (zona de cada mapa de Diamante/Perla, de arm9/src/map_header.c e include/constants/map_sections.h).
 Salidas: gen4.json y objetos-gen4.json (número de objeto de la 4.ª gen → clave de objetos.json).
 """
 import csv
@@ -12,7 +13,7 @@ import os
 import re
 import sys
 
-POKEAPI, PLAT, SALIDA = sys.argv[1:4]
+POKEAPI, PLAT, SALIDA, DIAMANTE = sys.argv[1:5]
 
 
 def leer(nombre):
@@ -66,6 +67,22 @@ def mensajes(archivo):
 lugares = mensajes('location_names.json')
 especiales = mensajes('special_met_location_names.json')
 
+# Dónde estás en Diamante/Perla: el .sav guarda el número de mapa; cada mapa tiene su zona (MAPSEC), que es
+# el mismo número que el lugar de captura. Las zonas de 0 a 111 coinciden con la lista de Platino.
+secciones = {}
+for linea in open(os.path.join(DIAMANTE, 'include/constants/map_sections.h'), encoding='utf-8'):
+    m = re.match(r'#define MAPSEC_(\w+)\s+(\d+)', linea)
+    if m:
+        secciones[m.group(1)] = int(m.group(2))
+for nombre, n in secciones.items():
+    assert norm(lugares[n].replace('é', 'e')) == norm(nombre.replace('_', '')), (nombre, lugares[n])
+mapas_dp = []
+for linea in open(os.path.join(DIAMANTE, 'arm9/src/map_header.c'), encoding='utf-8'):
+    m = re.search(r'MAPSEC_(\w+)\s*,.*\},\s*//\s*MAP_\w+', linea)
+    if m:
+        mapas_dp.append(secciones[m.group(1)])
+assert len(mapas_dp) == 559, len(mapas_dp)
+
 # Objetos por su número en la 4.ª gen
 conocidos = json.load(open(os.path.join(os.path.dirname(__file__), '../web/static/lx/objetos.json'), encoding='utf-8'))
 ident = {r['id']: norm(r['identifier']) for r in leer('items')}
@@ -93,7 +110,8 @@ json.dump(
         'habilidades': habilidades,
         'caracteres': {str(k): v for k, v in sorted(caracteres.items())},
         'lugares': lugares,
-        'lugaresEspeciales': especiales
+        'lugaresEspeciales': especiales,
+        'mapasDP': mapas_dp
     },
     open(os.path.join(SALIDA, 'gen4.json'), 'w', encoding='utf-8'),
     ensure_ascii=False,

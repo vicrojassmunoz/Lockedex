@@ -31,7 +31,35 @@ const DP = {
   horas: 0x86,
   minutos: 0x88,
   tamEquipo: 0x94,
-  equipo: 0x98
+  equipo: 0x98,
+  // Dónde guardaste: el primero de los Location de FieldOverworldState (mapa, warp, x, z, cara)
+  ubicacion: 0x1238
+}
+// Edificios con zona propia que van dentro de una ciudad o ruta (para decir dónde estás)
+const EDIFICIOS = {
+  'Jubilife TV': 'Jubilife City',
+  'Pokétch Co.': 'Jubilife City',
+  GTS: 'Jubilife City',
+  "Trainers' School": 'Jubilife City',
+  'Mining Museum': 'Oreburgh City',
+  'Flower Shop': 'Floaroma Town',
+  'Cycle Shop': 'Eterna City',
+  'Contest Hall': 'Hearthome City',
+  'Poffin House': 'Hearthome City',
+  'Foreign Building': 'Hearthome City',
+  'Amity Square': 'Hearthome City',
+  'Pokémon Day Care': 'Solaceon Town',
+  'Veilstone Store': 'Veilstone City',
+  'Game Corner': 'Veilstone City',
+  'Galactic HQ': 'Veilstone City',
+  'Canalave Library': 'Canalave City',
+  'Vista Lighthouse': 'Sunyshore City',
+  'Sunyshore Market': 'Sunyshore City',
+  'Pokémon Mansion': 'Route 212',
+  'Footstep House': 'Route 213',
+  'Grand Lake': 'Route 213',
+  Café: 'Route 210',
+  Restaurant: 'Valor Lakefront'
 }
 const CAJAS = 18
 const HUECOS = 30
@@ -203,6 +231,11 @@ export const leerPartidaGen4 = (buffer, tablas) => {
     horas: v.getUint16(g + DP.horas, true),
     minutos: v.getUint8(g + DP.minutos)
   }
+  // Dónde estás: número de mapa → su zona (tabla de pret/pokediamond)
+  const mapa = v.getUint32(g + DP.ubicacion, true)
+  const zona = tablas.lugares?.[tablas.mapasDP?.[mapa]]
+  const ubicacion = zona && zona !== 'Mystery Zone' ? { mapa, lugar: EDIFICIOS[zona] || zona } : null
+
   const bits = v.getUint8(g + DP.medallas)
   const medallas = Array.from({ length: 8 }, (_, i) => !!((bits >> i) & 1))
 
@@ -228,5 +261,5 @@ export const leerPartidaGen4 = (buffer, tablas) => {
     for (let c = 0; c < CAJAS; c++) nombresCajas.push(texto(v, o + c * 40, 20, tablas.caracteres) || `CAJA ${c + 1}`)
   }
 
-  return { gen: 4, juego, entrenador, ubicacion: null, medallas, campeon: false, equipo, cajas, huevos, nombresCajas }
+  return { gen: 4, juego, entrenador, ubicacion, medallas, campeon: false, equipo, cajas, huevos, nombresCajas }
 }
