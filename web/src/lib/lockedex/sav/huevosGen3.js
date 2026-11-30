@@ -25,7 +25,7 @@ const aleatorio32 = () => {
 }
 
 // Las secciones 5–13 (el PC) seguidas en un solo bloque, y cómo devolverlas
-const juntarPC = (bytes, secciones) => {
+export const juntarPC = (bytes, secciones) => {
   const pc = new Uint8Array(TAM_PC.reduce((a, b) => a + b, 0))
   let pos = 0
   for (let i = 0; i < 9; i++) {
@@ -34,7 +34,7 @@ const juntarPC = (bytes, secciones) => {
   }
   return pc
 }
-const repartirPC = (bytes, secciones, pc) => {
+export const repartirPC = (bytes, secciones, pc) => {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   let pos = 0
   for (let i = 0; i < 9; i++) {

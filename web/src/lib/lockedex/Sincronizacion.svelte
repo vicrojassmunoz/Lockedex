@@ -101,7 +101,9 @@
       try {
         guardado = JSON.parse(localStorage.getItem(claveSav(id)) || 'null')
       } catch {}
-      if (guardado && (!Array.isArray(guardado.medallas) || !Array.isArray(guardado.huevos))) {
+      // (y la personalidad de cada uno desde la 1.38.0, para las evoluciones por intercambio desde el .sav)
+      const sinPv = ['rfvh', 'rz', 'esmeralda'].includes(guardado?.juego) && [...(guardado?.equipo || []), ...(guardado?.cajas || [])].some((p) => p && p.pv === undefined)
+      if (guardado && (!Array.isArray(guardado.medallas) || !Array.isArray(guardado.huevos) || sinPv)) {
         ;(async () => {
           try {
             const archivo = await lx.leerSav(ruta)

@@ -1,3 +1,19 @@
+## Novedades de la 1.38.0
+
+- **Regla nueva: «Evoluciones por intercambio desde el .sav»** (Reglas → Variantes). Los Pokémon que evolucionan por intercambio pueden evolucionar sin intercambiarlos: Lockedex cambia la especie en tu .sav.
+  - **Quién y cuándo:**
+    - Kadabra, Machoke, Graveler y Haunter, desde el nivel que elijas en la regla (Nv. 37 por defecto, o a cualquier nivel).
+    - Los que necesitan un objeto, llevándolo equipado: Onix y Scyther con Revestimiento Metálico, Seadra con Escama Dragón, Porygon con Mejora, Poliwhirl y Slowpoke con Roca del Rey, y Clamperl con Diente Marino o Escama Marina. El objeto se gasta, como en el juego.
+    - En la regla, «Ver la lista» enseña todas. Con una ROM del randomizer de Lockedex que ya las cambió, no sale ninguna.
+  - **Cómo:** en la ficha del Pokémon (Caja, PC del juego o el menú del equipo) sale «Evolución por intercambio» con el botón «Evolucionar en el .sav». Antes te pide que guardes y cierres el juego. Si el emulador sigue abierto y vuelves a guardar, el cambio se pierde.
+  - **Lo que cambia en el .sav:**
+    - Hace lo mismo que el juego al evolucionar: cambia la especie y el mote, si era el de la especie.
+    - En el equipo, recalcula sus estadísticas.
+    - Marca la nueva especie en la Pokédex.
+    - Antes hace una copia de seguridad del .sav, y después vuelve a leer la partida para comprobarlo. Si algo no cuadra, no toca nada.
+  - Luego la run se pone al día sola, con su escena de evolución.
+  - **Límites:** solo la 3.ª gen, en la app de escritorio. Si al evolucionar en ese nivel aprendiera un ataque, no lo aprende (te lo puede enseñar el Recordador de movimientos).
+
 ## Novedades de la 1.37.2
 
 - **Construir equipo:**
