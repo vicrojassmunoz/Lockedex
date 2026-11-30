@@ -1,0 +1,232 @@
+// Lector de partidas de 4.ª generación (NDS). Por ahora Diamante y Perla; Platino y HeartGold/SoulSilver
+// tienen los bloques de otro tamaño y se reconocen para avisar.
+//
+// Formato (comprobado con una partida real de Diamante y con pret/pokeplatinum):
+//  · 512 KB en dos mitades de 256 KB. DeSmuME (.dsv) añade al final un pie de texto de 122 bytes.
+//  · En cada mitad, el bloque general (0x0000, 0xC100 bytes en DP) y el del PC (0xC100, 0x121E0 bytes).
+//    Cada bloque acaba con 0x14 bytes: enlace, contador de guardados, tamaño, firma 0x20060623, ?, CRC-16
+//    (CCITT, desde 0xFFFF) de lo de antes. El juego guarda cada bloque por su cuenta: se elige el bueno
+//    más reciente de cada uno (el del PC, el que enlaza el general si está).
+//  · Pokémon: 136 bytes (236 en el equipo). Personalidad, suma (de las palabras de 16 bits de los bloques
+//    sin cifrar) y cuatro bloques A–D de 32 bytes, barajados según (personalidad >> 13) & 31 y cifrados
+//    con el generador del juego (x = x·0x41C64E6D + 0x6073, se usa x >> 16) desde la suma. Lo del equipo
+//    (nivel, PS, estadísticas) va cifrado desde la personalidad. Estructuras de include/struct_defs/pokemon.h.
+
+const TAM_MITAD = 0x40000
+const FIRMA = 0x20060623
+const PIE = 0x14
+// Tamaño del bloque general y del PC de cada juego (para reconocerlos)
+const JUEGOS = {
+  dp: { general: 0xc100, pc: 0x121e0 },
+  pt: { general: 0xcf2c, pc: 0x121e4 },
+  hgss: { general: 0xf628, pc: 0x12310 }
+}
+// Bloque general de Diamante/Perla
+const DP = {
+  nombre: 0x64,
+  id: 0x74,
+  idSecreto: 0x76,
+  genero: 0x7c,
+  medallas: 0x7e,
+  horas: 0x86,
+  minutos: 0x88,
+  tamEquipo: 0x94,
+  equipo: 0x98
+}
+const CAJAS = 18
+const HUECOS = 30
+const TAM_CAJA_MON = 136
+const TAM_EQUIPO_MON = 236
+// Orden en que están guardados los bloques (A, B, C, D) según (personalidad >> 13) % 24 (BoxPokemon_GetDataBlock)
+const ORDENES = [
+  'ABCD', 'ABDC', 'ACBD', 'ACDB', 'ADBC', 'ADCB', 'BACD', 'BADC', 'BCAD', 'BCDA', 'BDAC', 'BDCA',
+  'CABD', 'CADB', 'CBAD', 'CBDA', 'CDAB', 'CDBA', 'DABC', 'DACB', 'DBAC', 'DBCA', 'DCAB', 'DCBA'
+]
+
+const crc16 = (bytes, desde, hasta) => {
+  let c = 0xffff
+  for (let i = desde; i < hasta; i++) {
+    c ^= bytes[i] << 8
+    for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff
+  }
+  return c
+}
+
+// Descifra n bytes desde o con la semilla dada (palabras de 16 bits)
+const descifrar = (v, o, n, semilla) => {
+  const out = new DataView(new ArrayBuffer(n))
+  let x = semilla >>> 0
+  for (let i = 0; i < n; i += 2) {
+    x = (Math.imul(x, 0x41c64e6d) + 0x6073) >>> 0
+    out.setUint16(i, v.getUint16(o + i, true) ^ (x >>> 16), true)
+  }
+  return out
+}
+
+const texto = (d, o, max, tabla) => {
+  let s = ''
+  for (let i = 0; i < max; i++) {
+    const c = d.getUint16(o + i * 2, true)
+    if (c === 0xffff) break
+    s += tabla[c] ?? ''
+  }
+  return s.trim()
+}
+
+const nivelPorExperiencia = (exp, tablaCrecimiento) => {
+  if (!tablaCrecimiento) return null
+  let nivel = 1
+  for (let n = 1; n <= 100; n++) {
+    if (exp >= tablaCrecimiento[n]) nivel = n
+    else break
+  }
+  return nivel
+}
+
+// Quita el pie de DeSmuME u otros añadidos: los 512 KB del cartucho
+const datosCartucho = (buffer) => {
+  if (buffer.byteLength < 2 * TAM_MITAD) return null
+  return new Uint8Array(buffer, 0, 2 * TAM_MITAD)
+}
+
+// Bloque bueno: firma, tamaño y CRC. Devuelve { o, cuenta, enlace } o null
+const bloque = (b, v, o, tam) => {
+  const pie = o + tam - PIE
+  if (pie + PIE > b.length) return null
+  if (v.getUint32(pie + 0x0c, true) !== FIRMA || v.getUint32(pie + 0x08, true) !== tam) return null
+  if (crc16(b, o, pie) !== v.getUint16(pie + 0x12, true)) return null
+  return { o, cuenta: v.getUint32(pie + 0x04, true), enlace: v.getUint32(pie, true) }
+}
+
+/** Juego de una partida de DS ('dp', 'pt', 'hgss') o null si no lo parece */
+export const juegoDeDS = (buffer) => {
+  const b = datosCartucho(buffer)
+  if (!b) return null
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
+  for (const [juego, t] of Object.entries(JUEGOS))
+    for (const mitad of [0, TAM_MITAD]) {
+      const pie = mitad + t.general - PIE
+      if (v.getUint32(pie + 0x0c, true) === FIRMA && v.getUint32(pie + 0x08, true) === t.general) return juego
+    }
+  return null
+}
+
+const leerPokemon = (v, o, completo, tablas) => {
+  const pv = v.getUint32(o, true)
+  const suma = v.getUint16(o + 6, true)
+  const banderas = v.getUint16(o + 4, true)
+  const d = descifrar(v, o + 8, 128, suma)
+  let s = 0
+  for (let i = 0; i < 128; i += 2) s = (s + d.getUint16(i, true)) & 0xffff
+  if (s !== suma || banderas & 0x4) return null // mal cifrado o «huevo malo»
+  const orden = ORDENES[((pv >>> 13) & 31) % 24]
+  const A = orden.indexOf('A') * 32, B = orden.indexOf('B') * 32, C = orden.indexOf('C') * 32, D = orden.indexOf('D') * 32
+  const numero = d.getUint16(A, true)
+  const esp = tablas.especies[numero]
+  if (!numero || !esp) return null
+  const genes = d.getUint32(B + 0x10, true)
+  const huevo = !!((genes >>> 30) & 1)
+
+  const otid = d.getUint32(A + 4, true)
+  const tid = otid & 0xffff
+  const sid = otid >>> 16
+  const movimientos = [0, 2, 4, 6].map((k) => d.getUint16(B + k, true)).filter((x) => x > 0 && x < 468)
+  const pp = [8, 9, 10, 11].map((k) => d.getUint8(B + k))
+  const experiencia = d.getUint32(A + 8, true)
+  const ivs = { hp: genes & 31, atk: (genes >>> 5) & 31, def: (genes >>> 10) & 31, spe: (genes >>> 15) & 31, spa: (genes >>> 20) & 31, spd: (genes >>> 25) & 31 }
+  const evs = { hp: d.getUint8(A + 0x10), atk: d.getUint8(A + 0x11), def: d.getUint8(A + 0x12), spe: d.getUint8(A + 0x13), spa: d.getUint8(A + 0x14), spd: d.getUint8(A + 0x15) }
+  // Lugar: Platino y HGSS lo guardan en el bloque B; Diamante y Perla, en el D
+  const lugarPt = d.getUint16(B + 0x1e, true)
+  const idLugar = lugarPt || d.getUint16(D + 0x18, true)
+  const lugar = idLugar >= 2000 && idLugar < 3000 ? tablas.lugaresEspeciales[idLugar - 2000] : tablas.lugares[idLugar]
+  const objeto = d.getUint16(A + 2, true) || null
+
+  const p = {
+    pv,
+    otid,
+    especie: esp.p,
+    numero,
+    mote: texto(d, C, 11, tablas.caracteres),
+    nivel: nivelPorExperiencia(experiencia, tablas.experiencia[esp.c]),
+    experiencia,
+    naturaleza: tablas.naturalezas[pv % 25],
+    habilidad: tablas.habilidades[d.getUint8(A + 0x0d)] || null,
+    objeto,
+    objetoClave: objeto ? tablas.objetos?.[objeto] || null : null,
+    movimientos,
+    pp: pp.slice(0, movimientos.length),
+    ivs,
+    evs,
+    amistad: d.getUint8(A + 0x0c),
+    variocolor: (tid ^ sid ^ (pv >>> 16) ^ (pv & 0xffff)) < 8,
+    forma: d.getUint8(B + 0x18) >>> 3,
+    nivelCaptura: d.getUint8(D + 0x1c) & 0x7f,
+    lugarCaptura: lugar && lugar !== '----' ? lugar : null,
+    idLugarCaptura: idLugar,
+    huevo
+  }
+  if (completo) {
+    const e = descifrar(v, o + 0x88, 0x14, pv)
+    p.nivel = e.getUint8(4) || p.nivel
+    p.ps = e.getUint16(6, true)
+    p.psMax = e.getUint16(8, true)
+    p.estadisticas = { hp: p.psMax, atk: e.getUint16(10, true), def: e.getUint16(12, true), spe: e.getUint16(14, true), spa: e.getUint16(16, true), spd: e.getUint16(18, true) }
+    p.debilitado = p.ps === 0
+  }
+  return p
+}
+
+/**
+ * Lee una partida de DS. tablas: lx/gen4.json, con `objetos` = lx/objetos-gen4.json.
+ * Devuelve lo mismo que leerPartidaGen3 ({ juego, entrenador, medallas, campeon, equipo, cajas, huevos,
+ * nombresCajas }) con gen: 4.
+ */
+export const leerPartidaGen4 = (buffer, tablas) => {
+  const b = datosCartucho(buffer)
+  if (!b) throw new Error('El archivo es demasiado pequeño para ser una partida de DS.')
+  const juego = juegoDeDS(buffer)
+  if (!juego) throw new Error('No parece una partida de Pokémon de DS.')
+  if (juego !== 'dp')
+    throw new Error(juego === 'pt' ? 'Las partidas de Platino todavía no se pueden leer (de momento, Diamante y Perla).' : 'Las partidas de HeartGold y SoulSilver todavía no se pueden leer (de momento, Diamante y Perla).')
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
+  const t = JUEGOS[juego]
+  const generales = [0, TAM_MITAD].map((m) => bloque(b, v, m, t.general)).filter(Boolean)
+  const pcs = [0, TAM_MITAD].map((m) => bloque(b, v, m + t.general, t.pc)).filter(Boolean)
+  if (!generales.length) throw new Error('La partida está dañada: ninguna copia de los datos del entrenador cuadra con su comprobación.')
+  const g = generales.sort((x, y) => y.cuenta - x.cuenta)[0].o
+  const pc = pcs.find((x) => x.cuenta === generales[0].enlace) || pcs.sort((x, y) => y.cuenta - x.cuenta)[0]
+
+  const entrenador = {
+    nombre: texto(v, g + DP.nombre, 8, tablas.caracteres),
+    genero: v.getUint8(g + DP.genero) ? 'chica' : 'chico',
+    id: v.getUint16(g + DP.id, true),
+    horas: v.getUint16(g + DP.horas, true),
+    minutos: v.getUint8(g + DP.minutos)
+  }
+  const bits = v.getUint8(g + DP.medallas)
+  const medallas = Array.from({ length: 8 }, (_, i) => !!((bits >> i) & 1))
+
+  const equipo = []
+  const tam = Math.min(6, v.getUint32(g + DP.tamEquipo, true))
+  for (let i = 0; i < tam; i++) {
+    const p = leerPokemon(v, g + DP.equipo + i * TAM_EQUIPO_MON, true, tablas)
+    if (p && !p.huevo) equipo.push({ ...p, posicion: i })
+  }
+
+  const cajas = []
+  const huevos = []
+  const nombresCajas = []
+  if (pc) {
+    for (let c = 0; c < CAJAS; c++)
+      for (let i = 0; i < HUECOS; i++) {
+        const p = leerPokemon(v, pc.o + 4 + (c * HUECOS + i) * TAM_CAJA_MON, false, tablas)
+        if (!p) continue
+        if (p.huevo) huevos.push({ caja: c + 1, hueco: i + 1 })
+        else cajas.push({ ...p, caja: c + 1, hueco: i + 1 })
+      }
+    const o = pc.o + 4 + CAJAS * HUECOS * TAM_CAJA_MON
+    for (let c = 0; c < CAJAS; c++) nombresCajas.push(texto(v, o + c * 40, 20, tablas.caracteres) || `CAJA ${c + 1}`)
+  }
+
+  return { gen: 4, juego, entrenador, ubicacion: null, medallas, campeon: false, equipo, cajas, huevos, nombresCajas }
+}

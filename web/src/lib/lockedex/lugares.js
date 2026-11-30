@@ -9,6 +9,11 @@ const ALIAS = {
   'Vermillion City': ['Vermilion City'],
   'Fuchsia City': ['Fuschia City'],
   'Fuschia City': ['Fuchsia City'],
+  // Diamante y Perla: la lista de la app los escribe de otra forma
+  'Old Chateau': ['The Old Chateau'],
+  'Ruin Maniac Cave': ["Ruin Maniac's Cave"],
+  'Maniac Tunnel': ["Ruin Maniac's Tunnel"],
+  'Route 219': ['Routes 219'],
   'Magma Hideout': ['Team Magma Hideout'],
   'Aqua Hideout': ['Team Aqua Hideout'],
   // Islas Sete (RojoFuego y VerdeHoja)

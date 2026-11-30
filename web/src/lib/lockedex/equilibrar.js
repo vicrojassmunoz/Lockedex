@@ -155,7 +155,7 @@ export const prepararCandidatos = async (partida, resumen) => {
       habilidad: s?.habilidad,
       ivs: s?.ivs,
       evs: s?.evs,
-      objeto: objs?.deGen3(s?.objeto)?.en,
+      objeto: objs?.deSav(s)?.en,
       enEquipo: enEquipo.has(e.lugar),
       estado: +e.status
     }

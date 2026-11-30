@@ -6,8 +6,8 @@
   import { goto } from '$app/navigation'
   import { leerReglas } from './reglas.js'
   import { marcarHuevoUsado } from './egglocke.js'
-  import { leerPartidaGen3 } from './sav/gen3.js'
-  import { cargar, norm } from './datos.js'
+  import { leerPartidaSav } from './sav/leer.js'
+  import { norm } from './datos.js'
   import { claveSav, claveRutaSav } from './equipo.js'
   import { idioma, traducirNombre } from './idioma.js'
   import { partidaActiva, cargarRutas, resumirPartida } from './partida.js'
@@ -109,7 +109,7 @@
             const archivo = await lx.leerSav(ruta)
             if (!archivo) return
             const b = archivo.datos
-            const res = leerPartidaGen3(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), await cargar('gen3.json'))
+            const res = await leerPartidaSav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
             if (localStorage.getItem('nuzlocke') !== id) return
             // lo nuevo del lector (medallas desde la 1.20.2; huecos, huevos y nombres de caja desde la 1.23.0)
             localStorage.setItem(claveSav(id), JSON.stringify({ ...guardado, ...res }))
@@ -143,12 +143,11 @@
           if (aMano) mostrar(es ? 'No se encuentra la partida vinculada. ¿La has movido? Vuelve a elegirla en Importar.' : 'The linked save is missing. Was it moved? Choose it again in Import.', true)
           return
         }
-        const tablas = await cargar('gen3.json')
         const b = archivo.datos
-        const res = leerPartidaGen3(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), tablas)
+        const res = await leerPartidaSav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
         const sav = { ...res, nombre: archivo.nombre, ruta: r, fecha: archivo.fecha, importado: Date.now() }
         localStorage.setItem(claveSav(idActual), JSON.stringify(sav))
-        const equipo = res.equipo.map((p) => `${p.mote} ${es ? 'Nv.' : 'Lv.'}${p.nivel}`).join(' · ')
+        const equipo = res.equipo.length ? res.equipo.map((p) => `${p.mote} ${es ? 'Nv.' : 'Lv.'}${p.nivel}`).join(' · ') : es ? 'todavía sin Pokémon en el equipo' : 'no Pokémon in the party yet'
         let hecho = {}
         try {
           hecho = await sincronizar(sav)

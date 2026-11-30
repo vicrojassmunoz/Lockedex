@@ -18,10 +18,12 @@ export const cargarObjetosJuego = () =>
       const deGen3 = (k) => (k === 'leek' && ficha(k) ? { ...ficha(k), en: 'Stick' } : ficha(k))
       return {
         deGen3: (id) => (Number.isInteger(+id) && +id > 0 ? deGen3(gen3?.[+id]) : null),
+        // El objeto de un Pokémon del .sav: en la 4.ª gen el lector ya trae la clave (otra numeración)
+        deSav: (s) => (s?.objetoClave ? deGen3(s.objetoClave) : Number.isInteger(+s?.objeto) && +s.objeto > 0 ? deGen3(gen3?.[+s.objeto]) : null),
         porNombre: (n) => (n ? ficha(porNombre.get(norm(n))) : null)
       }
     })
     .catch(() => {
       promesa = null
-      return { deGen3: () => null, porNombre: () => null }
+      return { deGen3: () => null, deSav: () => null, porNombre: () => null }
     }))

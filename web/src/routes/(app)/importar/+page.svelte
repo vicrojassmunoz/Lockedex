@@ -1,7 +1,7 @@
 <script>
   // Importar la partida del emulador (.sav de GBA) y vincularla con la run
   import { onMount } from 'svelte'
-  import { leerPartidaGen3 } from '$lib/lockedex/sav/gen3.js'
+  import { leerPartidaSav } from '$lib/lockedex/sav/leer.js'
   import { cargar, movimientos, naturalezas, habilidades, norm } from '$lib/lockedex/datos.js'
   import { partidaActiva, cargarRutas, resumirPartida } from '$lib/lockedex/partida.js'
   import { claveSav, claveRutaSav, leerSavGuardado } from '$lib/lockedex/equipo.js'
@@ -33,7 +33,7 @@
   let vigilando = false
   let entrada
 
-  const JUEGOS = { esmeralda: 'Esmeralda', rz: 'Rubí / Zafiro', rfvh: 'RojoFuego / VerdeHoja' }
+  const JUEGOS = { esmeralda: 'Esmeralda', rz: 'Rubí / Zafiro', rfvh: 'RojoFuego / VerdeHoja', dp: 'Diamante / Perla' }
 
   onMount(async () => {
     partida = partidaActiva()
@@ -71,9 +71,8 @@
     error = ''
     aplicado = false
     try {
-      const tablas = await cargar('gen3.json')
       const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
-      const r = leerPartidaGen3(buffer, tablas)
+      const r = await leerPartidaSav(buffer)
       sav = { ...r, nombre, ruta: ruta || '', fecha: fecha || Date.now(), importado: Date.now() }
       if (partida) {
         localStorage.setItem(claveSav(partida.id), JSON.stringify(sav))
@@ -168,8 +167,8 @@
       <h1>{es ? 'Partida del emulador' : 'Emulator save'}</h1>
       <p>
         {es
-          ? 'Importa el archivo .sav de tu emulador para traer tu equipo y tus cajas con niveles, movimientos, naturalezas e IVs. Funciona con Rubí, Zafiro, Esmeralda, RojoFuego y VerdeHoja (y los ROM hacks que mantienen su formato).'
-          : 'Import your emulator .sav to bring in your team and boxes with levels, moves, natures and IVs. Works with Ruby, Sapphire, Emerald, FireRed and LeafGreen (and ROM hacks that keep their format).'}
+          ? 'Importa el archivo .sav de tu emulador para traer tu equipo y tus cajas con niveles, movimientos, naturalezas e IVs. Funciona con Rubí, Zafiro, Esmeralda, RojoFuego y VerdeHoja (y los ROM hacks que mantienen su formato), y con Diamante y Perla (en DeSmuME, el .dsv de la carpeta Battery).'
+          : 'Import your emulator .sav to bring in your team and boxes with levels, moves, natures and IVs. Works with Ruby, Sapphire, Emerald, FireRed and LeafGreen (and ROM hacks that keep their format), and with Diamond and Pearl (in DeSmuME, the .dsv in the Battery folder).'}
       </p>
       {#if !partida}
         <p class="lx-error">{es ? 'Primero carga o crea una partida en Lockedex.' : 'Load or create a run in Lockedex first.'}</p>
@@ -182,7 +181,7 @@
         <button class="lx-btn" on:click={() => recargar(ultima)} title={ultima}>{es ? 'Usar la última:' : 'Use the last one:'} {nombreArchivo(ultima)}</button>
       {/if}
       <button class="lx-btn" on:click={elegir}>{rutaSav ? (es ? 'Elegir otro .sav' : 'Choose another .sav') : sav ? (es ? 'Importar de nuevo' : 'Import again') : es ? 'Elegir archivo .sav' : 'Choose .sav file'}</button>
-      <input bind:this={entrada} type="file" accept=".sav,.srm,.sa1,.sa2" hidden on:change={desdeInput} />
+      <input bind:this={entrada} type="file" accept=".sav,.srm,.sa1,.sa2,.dsv" hidden on:change={desdeInput} />
       {#if lx && rutaSav && partida}
         <label class="lx-vigilar">
           <input type="checkbox" checked={vigilando} on:change={alternarVigilancia} />
