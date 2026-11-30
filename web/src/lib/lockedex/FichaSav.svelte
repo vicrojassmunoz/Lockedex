@@ -8,6 +8,7 @@
   import { t, traducirNombre, idioma } from './idioma.js'
   import { leerRandom } from './random/registro.js'
   import { cargarObjetosJuego } from './objetosJuego.js'
+  import EvoIntercambio from './EvoIntercambio.svelte'
 
   export let s = null // Pokémon del .sav
   export let gen = 3
@@ -83,6 +84,7 @@
         {/if}
       </div>
     {/if}
+    <EvoIntercambio {s} {gen} />
     {#if lista.length}
       <ul class="lx-fs-movs">
         {#each lista as m}

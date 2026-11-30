@@ -5,6 +5,7 @@
   import { REGLAS, GRUPOS_REGLAS, PLANTILLAS, leerReglas, guardarReglas } from './reglas.js'
   import { COLOR_TIPO } from './colores.js'
   import { idioma, traducirNombre } from './idioma.js'
+  import ListaEvoIntercambio from './ListaEvoIntercambio.svelte'
 
   export let id = ''
   export let borrador = false
@@ -82,6 +83,7 @@
             <div>
               <b>{es ? r.es : r.en}</b>
               <small>{es ? r.desc[0] : r.desc[1]}</small>
+              {#if r.lista === 'evoIntercambio'}<ListaEvoIntercambio partidaId={id} valor={reglas[r.id]} />{/if}
             </div>
           </div>
         {/if}

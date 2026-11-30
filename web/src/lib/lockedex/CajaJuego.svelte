@@ -90,6 +90,11 @@
     caja = (caja + d + nCajas) % nCajas
     elegido = null
   }
+  // Al releer el .sav (el emulador guarda, o una evolución desde el .sav), sigue elegido el mismo Pokémon
+  $: if (sav && elegido && !elegido.huevo) {
+    const todos = [...(sav.equipo || []), ...(sav.cajas || [])]
+    if (!todos.includes(elegido)) elegido = (elegido.pv !== undefined && todos.find((x) => x.pv === elegido.pv && x.otid === elegido.otid)) || null
+  }
   $: infoRun = elegido && !elegido.huevo ? enRun.get(elegido) : null
   const sprite = (x) => {
     const p = pk(x.especie)

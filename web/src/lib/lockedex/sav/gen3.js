@@ -119,6 +119,8 @@ const leerPokemon = (v, o, completo, tablas, juego) => {
   const lugarCaptura = datos.getUint8(m + 1)
 
   const p = {
+    pv: personalidad, // personalidad e ID de entrenador: para volver a encontrarlo en el .sav (evoluciones desde el .sav)
+    otid: idEntrenador,
     especie: esp.p,
     numero: esp.n,
     mote: texto(new Uint8Array(v.buffer, o + 8, 10), tablas.caracteres),
@@ -198,7 +200,7 @@ export const leerPartidaGen3 = (buffer, tablas) => {
   const equipo = []
   for (let i = 0; i < tamEquipo; i++) {
     const p = leerPokemon(v, s1 + desplazEquipo + 4 + i * 100, true, tablas, juego)
-    if (p) equipo.push(p)
+    if (p) equipo.push({ ...p, posicion: i })
   }
 
   // PC: secciones 5–13 seguidas
