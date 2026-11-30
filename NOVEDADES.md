@@ -1,3 +1,10 @@
+## Novedades de la 1.40.1
+
+- **«Evoluciona» en Diamante y Perla:** la fila de cómo evoluciona cada Pokémon (Caja, PC del juego y el menú del equipo) solo salía en las runs de GBA, porque Lockedex solo tenía la tabla de evoluciones de la 3.ª gen. Ahora también tiene la de la 4.ª.
+  - Incluye las evoluciones nuevas de esa generación: subir de nivel en el Monte Corona o junto a la Roca Musgo, llevando un objeto de día o de noche, sabiendo un ataque, con otro Pokémon en el equipo…
+  - Con la partida de DS vinculada, solo salen las que le tocan por sexo: Burmy hembra → Wormadam y macho → Mothim, Kirlia macho → Gallade…
+  - «¡Al subir de nivel!» avisa cuando ya tiene el nivel o la amistad.
+
 ## Novedades de la 1.40.0
 
 - **Tipo del Poder Oculto:** sale de los IVs de tu .sav.

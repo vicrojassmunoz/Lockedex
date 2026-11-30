@@ -107,7 +107,7 @@
     const n = ++pedidoEvos
     let r = []
     try {
-      r = g === 3 && p && !p.huevo ? await evolucionesDe(p.especie, { partidaId: id, nivel: p.nivel, amistad: p.amistad, es: idioma() === 'es' }) : []
+      r = (g === 3 || g === 4) && p && !p.huevo ? await evolucionesDe(p.especie, { partidaId: id, nivel: p.nivel, amistad: p.amistad, es: idioma() === 'es', gen: g, genero: p.genero ?? null }) : []
     } catch {}
     if (n === pedidoEvos) evos = r
   }
