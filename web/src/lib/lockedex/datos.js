@@ -17,6 +17,8 @@ export const cargar = (nombre) => {
 export const movimientos = () => cargar('movimientos.json')
 export const habilidades = () => cargar('habilidades.json')
 export const objetos = () => cargar('objetos.json')
+// número de cada objeto en la 3.ª gen (el del .sav y el del registro del randomizer) → clave de objetos.json
+export const objetosGen3 = () => cargar('objetos-gen3.json')
 export const naturalezas = () => cargar('naturalezas.json')
 export const especies = () => cargar('especies.json')
 export const tipos = () => cargar('tipos.json')

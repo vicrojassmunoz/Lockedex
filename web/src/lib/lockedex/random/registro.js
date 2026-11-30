@@ -150,7 +150,9 @@ export const equiposDelRandom = (r, inicial = 'fire', nombreMov = (id) => id) =>
       ...(Number.isFinite(m.iv) ? { iv: m.iv } : {}),
       ...(m.nat ? { nat: m.nat } : {}),
       ...(m.movimientos?.length ? { movimientos: m.movimientos.map(nombreMov).filter(Boolean) } : {}),
-      ...(m.objeto && r.nombresObjetos?.[m.objeto] ? { objeto: r.nombresObjetos[m.objeto] } : {})
+      ...(m.objeto && r.nombresObjetos?.[m.objeto] ? { objeto: r.nombresObjetos[m.objeto] } : {}),
+      // el número del objeto en la 3.ª gen, para la calculadora (el nombre es el de la ROM, en su idioma)
+      ...(m.objeto ? { objetoId: m.objeto } : {})
     }))
   }
   return out

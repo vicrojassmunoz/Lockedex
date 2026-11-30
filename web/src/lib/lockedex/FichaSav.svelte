@@ -7,6 +7,7 @@
   import { COLOR_TIPO } from './colores.js'
   import { t, traducirNombre, idioma } from './idioma.js'
   import { leerRandom } from './random/registro.js'
+  import { cargarObjetosJuego } from './objetosJuego.js'
 
   export let s = null // Pokémon del .sav
   export let gen = 3
@@ -39,6 +40,10 @@
     return destinos.size > 0
   }
   $: amistad = Number.isInteger(s?.amistad) ? s.amistad : null
+  // El objeto que lleva (cuenta en el cálculo de riesgo: Carbón, Cinta Elección, bayas…)
+  let objs = null
+  onMount(() => cargarObjetosJuego().then((o) => (objs = o)))
+  $: objeto = objs && s?.objeto ? objs.deGen3(s.objeto) : null
   $: porAmistad = amistad !== null && evolucionaPorAmistad(s?.especie)
   $: lista = (s?.movimientos || []).map((id, i) => ({ ...(porId[id] || { en: `#${id}`, es: `#${id}` }), ppActual: s?.pp?.[i] }))
   const CLASE = { physical: ['Físico', 'Physical'], special: ['Especial', 'Special'], status: ['Estado', 'Status'] }
@@ -60,6 +65,10 @@
       {#if habilidad || s.habilidad}
         <span class="lx-fs-etq">{t('Habilidad', 'Ability')}</span>
         <b class="cursor-help" data-lx-hab={habilidad?.en || s.habilidad}>{habilidad ? (es ? habilidad.es : habilidad.en) : traducirNombre(s.habilidad)}</b>
+      {/if}
+      {#if objeto}
+        <span class="lx-fs-etq">{t('Objeto', 'Item')}</span>
+        <b title={t('Cuenta en el cálculo de riesgo', 'Counted in the risk calculation')}>{es ? objeto.es : objeto.en}</b>
       {/if}
     </div>
     {#if amistad !== null}

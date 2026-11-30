@@ -3,6 +3,7 @@ import { movimientos } from './datos.js'
 import { leerRandom, equiposDelRandom, tiposDelRandom } from './random/registro.js'
 import { datosRun } from './random/datosRun.js'
 import { cargarCalc } from './analista.js'
+import { cargarObjetosJuego } from './objetosJuego.js'
 
 const clave = (id) => `lockedex.jefes.${id}`
 
@@ -73,7 +74,9 @@ export const claseSegunGen = (clase, tipo, gen) =>
 
 // random: datos de la ROM aleatoria de Lockedex (random/datosRun.js), con los tipos de cada especie en la ROM
 export const comoJefe = async (nombre, equipo, datosCalc, random = null) => {
-  const movs = await movimientos()
+  const [movs, objs] = await Promise.all([movimientos(), cargarObjetosJuego()])
+  // su objeto: por su número de la 3.ª gen (registro de la ROM) o por su nombre (apuntado a mano)
+  const objeto = (p) => (p.objetoId ? objs.deGen3(p.objetoId) : null) || (p.objeto ? objs.porNombre(p.objeto) : null)
   const norm = (s = '') => ('' + s).toLowerCase().replace(/[^a-z0-9]/g, '')
   return {
     name: nombre,
@@ -85,6 +88,7 @@ export const comoJefe = async (nombre, equipo, datosCalc, random = null) => {
         ...(Number.isInteger(p.hueco) ? { hueco: p.hueco } : {}),
         ...(p.nat ? { nat: p.nat } : {}),
         ...(Number.isFinite(p.iv) ? { iv: p.iv } : {}),
+        ...(objeto(p) ? { held: { name: objeto(p).en, es: objeto(p).es } } : {}),
         types: (random?.cambiaTipos && random.tipos(p.especie)) || sp?.tipos || [],
         moves: (p.movimientos || [])
           .map((m) => movs[norm(m)])

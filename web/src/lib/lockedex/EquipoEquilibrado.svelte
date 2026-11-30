@@ -66,7 +66,7 @@
     }
   })
 
-  const ctx = () => ({ modo, gen: datos.gen, duelos, parejas: datos.parejas })
+  const ctx = () => ({ modo, gen: datos.gen, duelos, parejas: datos.parejas, candidatos: datos.candidatos })
 
   const calcular = async () => {
     calculando = true
@@ -81,7 +81,7 @@
       riesgoAhora = riesgoNuevo = null
       if (modo === 'jefe' && datos.jefe) {
         const comoRiesgo = (eq) =>
-          eq.map((c) => ({ nombre: c.nombre, alias: c.alias, especie: c.especie, types: c.types, nivel: c.nivelCalc, movimientos: c.movimientos, naturaleza: c.naturaleza, habilidad: c.habilidad, ivs: c.ivs, evs: c.evs }))
+          eq.map((c) => ({ nombre: c.nombre, alias: c.alias, especie: c.especie, types: c.types, nivel: c.nivelCalc, movimientos: c.movimientos, naturaleza: c.naturaleza, habilidad: c.habilidad, ivs: c.ivs, evs: c.evs, objeto: c.objeto }))
         const args = { jefe: datos.jefe, gen: datos.gen, cap: datos.cap, grupo: partida.info.grupo, random: datos.random }
         ;[riesgoAhora, riesgoNuevo] = await Promise.all([
           actuales.length ? calcularRiesgo({ ...args, equipo: comoRiesgo(actuales) }) : null,
@@ -125,6 +125,8 @@
         return t('El más rápido', 'Fastest')
       case 'fuerte':
         return t('El más fuerte', 'Strongest')
+      case 'mejorQue':
+        return t(`Mejor que ${c.nombres.join(' y ')} (mismos tipos)`, `Better than ${c.nombres.join(' and ')} (same types)`)
       case 'gana':
         if (equipoOculto) return t(`Gana a ${c.nombres.length} de su equipo`, `Beats ${c.nombres.length} of their team`)
         return t(`Gana a ${c.nombres.map((n) => traducirNombre(n.charAt(0).toUpperCase() + n.slice(1))).join(', ')}`, `Beats ${c.nombres.join(', ')}`)
