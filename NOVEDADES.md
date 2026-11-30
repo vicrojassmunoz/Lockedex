@@ -1,3 +1,9 @@
+## Novedades de la 1.38.2
+
+- **Evolución por intercambio, más a mano:**
+  - Con la regla apagada, la ficha de un Pokémon que evoluciona por intercambio ya avisa de que existe, con el botón «Abrir las reglas».
+  - Si activas la regla con la Caja abierta, la ficha se entera al momento, sin tener que salir y volver a entrar.
+
 ## Novedades de la 1.38.1
 
 - **Gengar sin habilidad:** en las partidas de la 3.ª gen, la ficha del .sav no enseñaba la habilidad de Gengar. Ahora sale Levitación (la tenía hasta la 6.ª gen; Cuerpo Maldito llegó en la 7.ª).
