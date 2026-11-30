@@ -22,7 +22,7 @@
   let especies = {}
   let objs = null
   onMount(() => {
-    if (gen === 3) Promise.all([evolucionesPorIntercambio(partidaId), cargar('especies.json'), cargarObjetosJuego()]).then((r) => ([lista, especies, objs] = r))
+    if (gen === 3 || gen === 4) Promise.all([evolucionesPorIntercambio(partidaId, gen), cargar('especies.json'), cargarObjetosJuego()]).then((r) => ([lista, especies, objs] = r))
     const alGuardar = () => (nivelMin = leerNivel())
     window.addEventListener('lx:reglas', alGuardar)
     window.addEventListener('focus', alGuardar)
@@ -36,8 +36,9 @@
   const abrirReglas = () => import('$lib/components/Settings').then((m) => modal?.open(m.Modal))
 
   const nombre = (alias) => (es ? especies?.[alias]?.es : especies?.[alias]?.en) || alias
+  // 3.ª gen: número del objeto; 4.ª: su clave
   const objeto = (id) => {
-    const o = objs?.deGen3(id)
+    const o = typeof id === 'string' ? objs?.deSav({ objetoClave: id }) : objs?.deGen3(id)
     return o ? (es ? o.es : o.en) : `#${id}`
   }
   const escritorio = typeof window !== 'undefined' && !!window.lockedex?.escribirSav

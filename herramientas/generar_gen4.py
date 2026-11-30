@@ -8,6 +8,7 @@ pret/pokediamond (zona de cada mapa de Diamante/Perla, de arm9/src/map_header.c 
 Salidas: gen4.json y objetos-gen4.json (número de objeto de la 4.ª gen → clave de objetos.json).
 """
 import csv
+import glob
 import json
 import os
 import re
@@ -44,6 +45,22 @@ for r in leer('abilities'):
     i = int(r['id'])
     if i < len(habilidades) and int(r['generation_id']) <= 4:
         habilidades[i] = norm(r['identifier'])
+
+# Estadísticas base y habilidades de la 4.ª gen (de pret: PokeAPI trae las de ahora, como Gengar con
+# Cuerpo Maldito), para evolucionar desde el .sav: b = [PS, Ataque, Defensa, Velocidad, At. Esp., Def. Esp.]
+# (el orden del juego) y h = [habilidad 1, habilidad 2] por número (0 = ninguna)
+num_habilidad = {h: i for i, h in enumerate(habilidades) if h}
+for ruta in glob.glob(os.path.join(PLAT, 'res/pokemon/*/data.json')):
+    datos = json.load(open(ruta, encoding='utf-8'))
+    carpeta = norm(os.path.basename(os.path.dirname(ruta)))
+    n = next((e['n'] for e in especies if e and norm(e['p'].split('-')[0] if e['p'] not in ('ho-oh', 'porygon-z', 'mr-mime', 'mime-jr', 'nidoran-f', 'nidoran-m') else e['p']) == carpeta), None)
+    if not n or 'base_stats' not in datos:
+        continue
+    bs = datos['base_stats']
+    especies[n]['b'] = [bs['hp'], bs['attack'], bs['defense'], bs['speed'], bs['special_attack'], bs['special_defense']]
+    especies[n]['h'] = [num_habilidad.get(norm(a.replace('ABILITY_', '')), 0) for a in datos.get('abilities', [])][:2]
+faltan = [e['p'] for e in especies if e and 'b' not in e]
+assert not faltan, faltan[:20]
 
 naturalezas = [''] * 25
 for r in leer('natures'):
