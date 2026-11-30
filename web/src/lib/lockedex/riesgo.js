@@ -8,6 +8,7 @@ import { movimientos, habilidades, tipos as tiposEs, norm, aprendizaje, clavePok
 import { idioma } from './idioma.js'
 import { efectividad } from './tiposHabilidad.js'
 import { opcionesCalc, jefeConDatosRun, equipoConDatosRun } from './random/datosRun.js'
+import { nombreParaCalc, opcionesMovCalc } from './poderOculto.js'
 
 const es = () => idioma() === 'es'
 const pct = (x) => Math.round(x * 100)
@@ -99,7 +100,7 @@ const riesgoConCalculadora = async (jefe, equipo, gen, cap, random = null) => {
 
   const nuestros = equipo
     .map((y) => {
-      const moves = (y.movimientos || []).map((id) => movPorId[id]).filter(Boolean)
+      const moves = (y.movimientos || []).map((id) => nombreParaCalc(movPorId[id], y.ivs, gen)).filter(Boolean)
       const habilidad = habs[norm(y.habilidad)]?.en || habs[y.habilidad]?.en
       const p = crear(
         y.especie || y.alias,
@@ -134,7 +135,7 @@ const riesgoConCalculadora = async (jefe, equipo, gen, cap, random = null) => {
   }
   const daño = (atq, def, mov) => {
     try {
-      const r = calc.calculate(g, atq, def, new calc.Move(g, mov), campo)
+      const r = calc.calculate(g, atq, def, new calc.Move(g, mov, opcionesMovCalc(mov, atq, gen)), campo)
       const [min, max] = r.range()
       const ps = def.maxHP()
       return { min: min / ps, max: max / ps }
@@ -154,11 +155,13 @@ const riesgoConCalculadora = async (jefe, equipo, gen, cap, random = null) => {
   return { puntos, consejos, matriz, modo: 'calculadora' }
 
   function evaluar(b) {
-    const movsJefe = (b.moves || []).map((m) => m?.name).filter(Boolean)
+    let movsJefe = (b.moves || []).map((m) => m?.name).filter(Boolean)
     // IVs: los reales del juego cuando se conocen (3.ª gen y Platino, de pret: «iv» de 0 a 31); si no, 31
     // (el peor caso). Naturaleza: la real en la 3.ª gen y en Platino («nat», calculada como en el juego); si no, neutra.
     // EVs: 0, que es lo que llevan los entrenadores de los juegos hasta la 5.ª gen.
     const iv = Number.isFinite(+b.iv) && b.iv !== null && b.iv !== '' ? +b.iv : 31
+    // Su Poder Oculto, con el tipo que dan sus IVs
+    movsJefe = movsJefe.map((m) => nombreParaCalc(m, { hp: iv, atk: iv, def: iv, spa: iv, spd: iv, spe: iv }, gen))
     const pb = crear(
       b.name,
       opcionesCalc(
@@ -227,7 +230,7 @@ const riesgoConCalculadora = async (jefe, equipo, gen, cap, random = null) => {
     let especial = 0
     for (const m of movsJefe) {
       try {
-        const mv = new calc.Move(g, m)
+        const mv = new calc.Move(g, m, opcionesMovCalc(m, pb, gen))
         if (mv.category === 'Physical') fisico += (mv.bp || 0) * pb.stats.atk
         else if (mv.category === 'Special') especial += (mv.bp || 0) * pb.stats.spa
       } catch {}

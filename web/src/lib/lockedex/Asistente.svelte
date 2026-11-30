@@ -1,5 +1,6 @@
 <script>
   // Asistente de combate: riesgo, consejos y movimientos de tu equipo hasta el nivel máximo
+  import { movimientoConTipo } from './poderOculto.js'
   import { onMount, getContext } from 'svelte'
   import Riesgo from './Riesgo.svelte'
   import { calcularRiesgo } from './riesgo.js'
@@ -69,7 +70,7 @@
       const lista = porNivel[clavePokemon(m.especie || m.alias, porNivel)] || []
       const hasta = capRegla || cap || 100
       const desde = m.nivel || 0
-      const actuales = (m.movimientos || []).map((id) => Object.values(movs).find((x) => x.id === id)).filter(Boolean)
+      const actuales = (m.movimientos || []).map((id) => movimientoConTipo(Object.values(movs).find((x) => x.id === id), m.ivs, info?.gen || 3)).filter(Boolean)
       const proximos = lista
         .filter(([nv]) => nv > desde && nv <= hasta)
         .map(([nv, k]) => ({ nv, m: movs[k] }))

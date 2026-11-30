@@ -1,3 +1,10 @@
+## Novedades de la 1.40.0
+
+- **Tipo del Poder Oculto:** sale de los IVs de tu .sav.
+  - En la ficha del Pokémon (Caja, PC del juego y el menú del equipo), su etiqueta dice el tipo («Volador», «Fuego»…) y al lado sale su potencia (de 30 a 70 hasta la 5.ª gen).
+  - El riesgo, el VS, el asistente y Construir equipo lo cuentan con su tipo y potencia de verdad. Antes era un ataque Normal sin potencia. Por ejemplo, «con Poder Oculto (Volador) lo debilita en 3 golpes».
+  - También el de los jefes, con sus IVs.
+
 ## Novedades de la 1.39.1
 
 - **Diamante y Perla, dónde estás:** Lockedex lee del .sav el mapa donde guardaste y lo pasa a su zona. Los Pokémon Center y los edificios cuentan como su ciudad: si guardas en el de Ciudad Jubileo, sale Ciudad Jubileo.
