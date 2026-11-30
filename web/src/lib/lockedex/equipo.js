@@ -1,7 +1,7 @@
 // Tu equipo con todos los datos disponibles (run + partida .sav importada)
 import { fetchData } from '$utils/fetchers'
 import { norm } from './datos.js'
-import { mismoLugar } from './lugares.js'
+import { mismoLugar, lugarDeEncuentro } from './lugares.js'
 import { cargarObjetosJuego } from './objetosJuego.js'
 import { partidaActiva, cargarRutas, resumirPartida } from './partida.js'
 
@@ -45,8 +45,8 @@ export const emparejar = (encuentro, candidatos = [], usados = new Set(), linea 
   const mismaLinea = (c) => !!familia && linea(c.especie) === familia
   return (
     (mote && libres.find((c) => norm(c.mote) === mote && norm(c.especie) === especie)) ||
-    libres.find((c) => mismoLugar(c.lugarCaptura, encuentro.lugar) && norm(c.especie) === especie) ||
-    libres.find((c) => mismoLugar(c.lugarCaptura, encuentro.lugar) && mismaLinea(c)) ||
+    libres.find((c) => mismoLugar(lugarDeEncuentro(c), encuentro.lugar) && norm(c.especie) === especie) ||
+    libres.find((c) => mismoLugar(lugarDeEncuentro(c), encuentro.lugar) && mismaLinea(c)) ||
     (mote && libres.find((c) => norm(c.mote) === mote)) ||
     libres.find((c) => norm(c.especie) === especie) ||
     libres.find((c) => mismaLinea(c)) ||

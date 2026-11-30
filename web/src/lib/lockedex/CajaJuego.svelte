@@ -10,7 +10,7 @@
   import { leerSavGuardado, emparejar as emparejarSav } from './equipo.js'
   import { leerPartida, alCambiarDatos, partidaActiva } from './partida.js'
   import { norm } from './datos.js'
-  import { mismoLugar } from './lugares.js'
+  import { mismoLugar, lugarDeEncuentro } from './lugares.js'
   import { fetchData } from '$utils/fetchers'
   import { t, traducirNombre, idioma } from './idioma.js'
   import { evolucionesDe } from './evoluciones.js'
@@ -56,7 +56,7 @@
       const libres = todos.filter((x) => !usados.has(x) && misma(x.especie, e.pokemon))
       const x =
         libres.find((x) => e.nickname && norm(x.mote) === norm(e.nickname)) ||
-        libres.find((x) => mismoLugar(x.lugarCaptura, e.lugar)) ||
+        libres.find((x) => mismoLugar(lugarDeEncuentro(x), e.lugar)) ||
         libres.find((x) => norm(x.especie) === norm(e.pokemon)) ||
         null
       if (x) {

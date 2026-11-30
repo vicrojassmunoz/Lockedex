@@ -66,6 +66,10 @@ const ALIAS = {
 export const nombresDeLugar = (lugar) => (lugar ? [lugar, ...(ALIAS[lugar] || [])] : [])
 
 /** Si el lugar de captura del .sav es esa entrada de la run */
+/** Dónde cuenta el encuentro de un Pokémon del .sav: donde se capturó o, si salió de un huevo de regalo
+ *  (Riolu de Riley…), la zona donde te lo dieron. Los nacidos en la Guardería no tienen */
+export const lugarDeEncuentro = (s) => s?.lugarHuevoRegalo || s?.lugarCaptura || null
+
 export const mismoLugar = (lugarSav, lugarRun) => !!lugarRun && nombresDeLugar(lugarSav).some((x) => norm(x) === norm(lugarRun))
 
 /** La zona de la lista (nombres) que corresponde al lugar del .sav; si no hay, el lugar tal cual */

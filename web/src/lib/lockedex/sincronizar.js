@@ -9,7 +9,7 @@ import { norm } from './datos.js'
 import { emparejar, emparejarRun } from './equipo.js'
 import { leerReglas } from './reglas.js'
 import { leerRandom } from './random/registro.js'
-import { mismoLugar, zonaDeLaLista } from './lugares.js'
+import { mismoLugar, zonaDeLaLista, lugarDeEncuentro } from './lugares.js'
 
 const VIVOS = [1, 2, 3, 6]
 // El mismo Pokémon del .sav (las listas guardan copias, así que no vale comparar referencias)
@@ -64,7 +64,7 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
       (x) =>
         !usados.has(x) &&
         ((e.nickname && norm(x.mote) === norm(e.nickname) && deLinea(x)) ||
-          (mismoLugar(x.lugarCaptura, e.lugar) && deLinea(x)) ||
+          (mismoLugar(lugarDeEncuentro(x), e.lugar) && deLinea(x)) ||
           (e.lugar === 'Starter' && +x.nivelCaptura === 5 && deLinea(x)))
     )
     if (c) usados.add(c)
@@ -75,18 +75,19 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   const libres = new Set()
   for (const s of todos) {
     if (usados.has(s) || !s.lugarCaptura) continue
-    if (+s.nivelCaptura === 0 && s.lugarCaptura) {
+    // nacido de un huevo de la Guardería (los de regalo, como el Riolu de Riley, cuentan en su zona)
+    if (+s.nivelCaptura === 0 && s.lugarCaptura && !s.lugarHuevoRegalo) {
       if (info(s.especie)) lista.push({ tipo: 'eclosion', lugar: null, s })
       continue
     }
     // con el nombre de la zona en la lista de la run («Vermillion City», «One Island»…)
-    let lugar = zonaDeLaLista(s.lugarCaptura, nombresZonas)
+    let lugar = zonaDeLaLista(lugarDeEncuentro(s), nombresZonas)
     if (esInicial(s)) {
       if (inicialVisto) continue
       inicialVisto = true
       lugar = 'Starter'
     }
-    if (resumen.encuentros.find((e) => norm(e.lugar) === norm(lugar) || mismoLugar(s.lugarCaptura, e.lugar))) continue
+    if (resumen.encuentros.find((e) => norm(e.lugar) === norm(lugar) || mismoLugar(lugarDeEncuentro(s), e.lugar))) continue
     if ((partida.datos || {})[lugar]?.pokemon) continue
     if (libres.has(lugar)) continue
     libres.add(lugar)

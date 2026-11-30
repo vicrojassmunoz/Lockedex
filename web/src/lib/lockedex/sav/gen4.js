@@ -4,9 +4,9 @@
 // Formato (comprobado con una partida real de Diamante y con pret/pokeplatinum):
 //  · 512 KB en dos mitades de 256 KB. DeSmuME (.dsv) añade al final un pie de texto de 122 bytes.
 //  · En cada mitad, el bloque general (0x0000, 0xC100 bytes en DP) y el del PC (0xC100, 0x121E0 bytes).
-//    Cada bloque acaba con 0x14 bytes: enlace, contador de guardados, tamaño, firma 0x20060623, ?, CRC-16
-//    (CCITT, desde 0xFFFF) de lo de antes. El juego guarda cada bloque por su cuenta: se elige el bueno
-//    más reciente de cada uno (el del PC, el que enlaza el general si está).
+//    Cada bloque acaba con 0x14 bytes: contador global, contador del bloque, tamaño, firma 0x20060623, ?,
+//    CRC-16 (CCITT, desde 0xFFFF) de lo de antes. El juego guarda cada bloque por su cuenta y elige cuál cargar
+//    como SaveData_LoadCheck (pokeplatinum, src/savedata.c): ver bloquesBuenos.
 //  · Pokémon: 136 bytes (236 en el equipo). Personalidad, suma (de las palabras de 16 bits de los bloques
 //    sin cifrar) y cuatro bloques A–D de 32 bytes, barajados según (personalidad >> 13) & 31 y cifrados
 //    con el generador del juego (x = x·0x41C64E6D + 0x6073, se usa x >> 16) desde la suma. Lo del equipo
@@ -34,6 +34,12 @@ export const DP = {
   equipo: 0x98,
   // Dónde guardaste: el primero de los Location de FieldOverworldState (mapa, warp, x, z, cara)
   ubicacion: 0x1238
+}
+// Huevos de regalo de la 4.ª gen: quién te lo dio (lugar especial del .sav) → la zona donde está
+const HUEVOS_REGALO = {
+  2009: 'Hearthome City', // el montañero de Ciudad Corazón (Happiny, DP)
+  2010: 'Iron Island', // Riley (Riolu)
+  2011: 'Eterna City' // Cynthia (Togepi, Platino)
 }
 // Edificios con zona propia que van dentro de una ciudad o ruta (para decir dónde estás)
 const EDIFICIOS = {
@@ -123,18 +129,28 @@ export const bloque = (b, v, o, tam) => {
   if (pie + PIE > b.length) return null
   if (v.getUint32(pie + 0x0c, true) !== FIRMA || v.getUint32(pie + 0x08, true) !== tam) return null
   if (crc16(b, o, pie) !== v.getUint16(pie + 0x12, true)) return null
-  return { o, cuenta: v.getUint32(pie + 0x04, true), enlace: v.getUint32(pie, true) }
+  return { o, cuenta: v.getUint32(pie + 0x04, true), global: v.getUint32(pie, true) }
 }
 
-/** Los bloques que carga el juego: { g (inicio del general), pc ({ o, cuenta, enlace } o undefined) } */
+/**
+ * Los bloques que carga el juego, como SaveData_LoadCheck: de cada tipo, el actual es el de contador global
+ * más alto (si empatan, el de contador del bloque más alto). Si el general y el del PC actuales no tienen el
+ * mismo contador global, el juego carga el general anterior (o, si solo hay un general bueno, el PC anterior).
+ * Devuelve { g (inicio del general), pc ({ o, cuenta, global } o undefined), tamGeneral, tamPC }
+ */
 export const bloquesBuenos = (b, v, juego = 'dp') => {
   const t = JUEGOS_DS[juego]
-  const generales = [0, TAM_MITAD].map((m) => bloque(b, v, m, t.general)).filter(Boolean)
-  const pcs = [0, TAM_MITAD].map((m) => bloque(b, v, m + t.general, t.pc)).filter(Boolean)
+  const orden = (x, y) => y.global - x.global || y.cuenta - x.cuenta
+  const generales = [0, TAM_MITAD].map((m) => bloque(b, v, m, t.general)).filter(Boolean).sort(orden)
+  const pcs = [0, TAM_MITAD].map((m) => bloque(b, v, m + t.general, t.pc)).filter(Boolean).sort(orden)
   if (!generales.length) throw new Error('La partida está dañada: ninguna copia de los datos del entrenador cuadra con su comprobación.')
-  generales.sort((x, y) => y.cuenta - x.cuenta)
-  const pc = pcs.find((x) => x.cuenta === generales[0].enlace) || pcs.sort((x, y) => y.cuenta - x.cuenta)[0]
-  return { g: generales[0].o, pc, tamGeneral: t.general, tamPC: t.pc }
+  let [g, gAnterior] = generales
+  let [pc, pcAnterior] = pcs
+  if (pc && g.global !== pc.global) {
+    if (gAnterior) g = gAnterior
+    else if (pcAnterior && pcAnterior.global === g.global) pc = pcAnterior
+  }
+  return { g: g.o, pc, tamGeneral: t.general, tamPC: t.pc }
 }
 
 /** Juego de una partida de DS ('dp', 'pt', 'hgss') o null si no lo parece */
@@ -177,7 +193,10 @@ const leerPokemon = (v, o, completo, tablas) => {
   // Lugar: Platino y HGSS lo guardan en el bloque B; Diamante y Perla, en el D
   const lugarPt = d.getUint16(B + 0x1e, true)
   const idLugar = lugarPt || d.getUint16(D + 0x18, true)
-  const lugar = idLugar >= 2000 && idLugar < 3000 ? tablas.lugaresEspeciales[idLugar - 2000] : tablas.lugares[idLugar]
+  const nombreLugar = (id) => (id >= 2000 && id < 3000 ? tablas.lugaresEspeciales[id - 2000] : tablas.lugares[id])
+  const lugar = nombreLugar(idLugar)
+  // Dónde te dieron el huevo (en los nacidos de huevo): en los regalos, la zona del encuentro
+  const idHuevo = d.getUint16(B + 0x1c, true) || d.getUint16(D + 0x16, true)
   const objeto = d.getUint16(A + 2, true) || null
 
   const p = {
@@ -203,6 +222,8 @@ const leerPokemon = (v, o, completo, tablas) => {
     nivelCaptura: d.getUint8(D + 0x1c) & 0x7f,
     lugarCaptura: lugar && lugar !== '----' ? lugar : null,
     idLugarCaptura: idLugar,
+    idLugarHuevo: idHuevo || null,
+    lugarHuevoRegalo: HUEVOS_REGALO[idHuevo] || (idHuevo > 0 && idHuevo < 2000 ? nombreLugar(idHuevo) || null : null),
     huevo
   }
   if (completo) {
