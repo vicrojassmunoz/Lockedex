@@ -17,6 +17,7 @@
   import { onMount, afterUpdate, getContext } from 'svelte'
   import { leerPartida, alCambiarDatos } from '$lib/lockedex/partida.js'
   import { zonaDelSav } from '$lib/lockedex/zonas.js'
+  import { mismoLugar } from '$lib/lockedex/lugares.js'
   import { browser } from '$app/environment'
   import { fade, slide } from 'svelte/transition'
 
@@ -135,7 +136,7 @@
     leerZonaSav()
     return alCambiarDatos(leerZonaSav)
   })
-  $: posSav = zonaSav && route?.length ? route.findIndex((r) => r.type === 'route' && r.name === zonaSav) : -1
+  $: posSav = zonaSav && route?.length ? route.findIndex((r) => r.type === 'route' && (r.name === zonaSav || mismoLugar(zonaSav, r.name))) : -1
 
   // «Seguir en…»: la zona siguiente a la última de la lista con algo apuntado. Lo que no es de la lista
   // (herencia del Genlocke, capturas añadidas desde el .sav sin zona, zonas personalizadas) no cuenta;
@@ -198,6 +199,13 @@
                     {t('Estás en', 'You are at')} <b>{traducirNombre(route[posSav].name)}</b>
                   </button>
                 {:else}
+                  {#if zonaSav}
+                    <!-- Con el .sav vinculado, donde estás aunque no sea una zona de la lista (una ciudad sin encuentros) -->
+                    <span class="lx-continuar lx-continuar-info" title={t('Según tu partida del emulador (la última vez que guardaste)', 'From your emulator save (last time you saved)')} data-lx-original>
+                      <span class="lx-continuar-cursor">◉</span>
+                      {t('Estás en', 'You are at')} <b>{traducirNombre(zonaSav)}</b>
+                    </span>
+                  {/if}
                   <button
                     transition:slide|local={{ duration: 250 }}
                     class="lx-continuar"
@@ -323,6 +331,14 @@
   .lx-continuar:active {
     transform: translate(2px, 2px);
     box-shadow: none;
+  }
+  .lx-continuar-info {
+    cursor: default;
+    box-shadow: none;
+    opacity: 0.85;
+  }
+  .lx-continuar-info:active {
+    transform: none;
   }
 
   :global(html, body) {

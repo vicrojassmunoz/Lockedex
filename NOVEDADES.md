@@ -1,3 +1,11 @@
+## Novedades de la 1.39.1
+
+- **Diamante y Perla, dónde estás:** Lockedex lee del .sav el mapa donde guardaste y lo pasa a su zona. Los Pokémon Center y los edificios cuentan como su ciudad: si guardas en el de Ciudad Jubileo, sale Ciudad Jubileo.
+  - Si es una zona de la lista, el botón de la partida pasa a ser «Estás en…», como con la GBA.
+  - Si no lo es (una ciudad sin encuentros), sale «Estás en Ciudad Jubileo» al lado de «Seguir en», que propone la siguiente zona por apuntar.
+- Comprobado con una partida real con Pokémon: el inicial, las capturas, sus motes con tildes, ataques, naturalezas y lugares de captura salen bien.
+- Nombres en español de Ciudad Jubileo, Pueblo Arena, Pueblo Aromaflor, Pueblo Sosiego y Ciudad Puntaneva.
+
 ## Novedades de la 1.39.0
 
 - **Partidas de Diamante y Perla:** Lockedex ya lee las partidas de DS de Diamante y Perla. En DeSmuME es el archivo .dsv de la carpeta Battery; también vale el .sav de 512 KB de otros emuladores.

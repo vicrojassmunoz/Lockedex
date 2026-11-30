@@ -16,6 +16,7 @@
   import { COLOR_TIPO } from '$lib/lockedex/colores.js'
   import { nombreJuego } from '$lib/lockedex/juegos.js'
   import { zonaDelSav } from '$lib/lockedex/zonas.js'
+  import { mismoLugar } from '$lib/lockedex/lugares.js'
   import ModoBatalla from '$lib/lockedex/ModoBatalla.svelte'
   import { Icon } from '$c/core'
   import { Battle } from '$icons'
@@ -65,7 +66,8 @@
     zonaSav = z?.zona || null
     if (!z || z.clave === ultimaUbicacion) return
     ultimaUbicacion = z.clave
-    if (zonaSav && pendientes.some((p) => p.name === zonaSav)) zonaSel = zonaSav
+    const pendiente = zonaSav && pendientes.find((p) => p.name === zonaSav || mismoLugar(zonaSav, p.name))
+    if (pendiente) zonaSel = pendiente.name
   }
 
   // Jefe que se enseña: el próximo, o el elegido con ◀ ▶
@@ -144,6 +146,8 @@
   let temporizador
 
   $: ocultas = partida?.datos?.__hidden || []
+  // Si la zona donde estás es de la lista de la run (una ciudad sin encuentros no lo es)
+  $: enListaSav = !!zonaSav && (resumen?.lugares || []).some((l) => l.name === zonaSav || mismoLugar(zonaSav, l.name))
   $: pendientes = (resumen?.lugares || []).filter((l) => !l.encuentro?.pokemon && !l.encuentro?.status && !ocultas.includes(l.name))
   $: if (pendientes.length && !pendientes.some((z) => z.name === zonaSel)) zonaSel = pendientes[0].name
   $: zona = pendientes.find((z) => z.name === zonaSel)
@@ -306,7 +310,7 @@
         <small>{es ? 'APUNTAR ENCUENTRO' : 'LOG ENCOUNTER'}</small>
         {#if zonaSav}
           <span class="lx-mini-zona-sav" title={es ? 'Según tu .sav' : 'From your .sav'}>
-            ◉ {es ? 'Estás en' : "You're at"} {traducirNombre(zonaSav)}{#if !pendientes.some((p) => p.name === zonaSav)} · {es ? 'ya apuntada' : 'already logged'}{/if}
+            ◉ {es ? 'Estás en' : "You're at"} {traducirNombre(zonaSav)}{#if enListaSav && !pendientes.some((p) => p.name === zonaSav || mismoLugar(zonaSav, p.name))} · {es ? 'ya apuntada' : 'already logged'}{/if}
           </span>
         {/if}
         <select bind:value={zonaSel} aria-label={es ? 'Zona' : 'Area'}>
