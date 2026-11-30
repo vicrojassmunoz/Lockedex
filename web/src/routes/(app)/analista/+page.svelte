@@ -743,7 +743,18 @@
                   <tr>
                     <th>
                       <img src={sprite(fila.jefe.name)} alt="" width="96" height="96" use:recorte />
-                      <span>{fila.jefe.name.replace(/-/g, ' ')}<small>{t('Nv.', 'Lv.')} {fila.jefe.level} · {t('Vel.', 'Spe')} {fila.velocidad || '?'}</small></span>
+                      <span
+                        >{fila.jefe.name.replace(/-/g, ' ')}<small>{t('Nv.', 'Lv.')} {fila.jefe.level} · {t('Vel.', 'Spe')} {fila.velocidad || '?'}</small>
+                        {#if fila.stats}
+                          <small title={t('Con qué pega (sus ataques y su estadística) y sus defensas a su nivel; en rojo, la floja', 'What it hits with and its defenses at its level; in red, the weaker one')}>
+                            {fila.pega === 'special' ? t(`Pega especial (${fila.stats.spa})`, `Special (${fila.stats.spa})`) : fila.pega === 'physical' ? t(`Pega físico (${fila.stats.atk})`, `Physical (${fila.stats.atk})`) : fila.pega === 'mixto' ? t('Pega mixto', 'Mixed') : ''}
+                          </small>
+                          <small>
+                            <span class:lx-a-floja={fila.stats.def <= fila.stats.spd * 0.8}>{t('Def.', 'Def')} {fila.stats.def}</span> ·
+                            <span class:lx-a-floja={fila.stats.spd <= fila.stats.def * 0.8}>{t('D. Esp.', 'SpD')} {fila.stats.spd}</span>
+                          </small>
+                        {/if}</span
+                      >
                     </th>
                     {#each fila.filas as f, k}
                       <td class={claseCelda(f)} class:lx-a-mejor={k === mejor}>
@@ -1813,5 +1824,8 @@
     background: #24213e;
     border-color: #6a6890;
     color: #ece6d4;
+  }
+  .lx-a-floja {
+    color: #c03030;
   }
 </style>

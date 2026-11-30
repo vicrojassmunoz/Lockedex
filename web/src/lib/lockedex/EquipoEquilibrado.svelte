@@ -5,7 +5,7 @@
   import { partidaActiva, cargarRutas, resumirPartida } from './partida.js'
   import { prepararCandidatos, buscarEquipo, duelosContraJefe, motivos, analisisEquipo, consejosEquipo, deltaCambio, puntuar, permitido } from './equilibrar.js'
   import { calcularRiesgo } from './riesgo.js'
-  import { tipos as tiposEs, habilidades as cargarHabs, norm } from './datos.js'
+  import { tipos as tiposEs, habilidades as cargarHabs, movimientos as cargarMovs, norm } from './datos.js'
   import { COLOR_TIPO, RIESGO } from './colores.js'
   import { recorte } from './recorte.js'
   import { t, idioma, traducirNombre } from './idioma.js'
@@ -22,6 +22,8 @@
   let partida = null
   let tt = {}
   let habs = {}
+  let movsEn = {} // nombre en inglés (el de la calculadora) → en español
+  const movEs = (en) => (en ? (es ? movsEn[norm(en)] || en : en) : '')
   const nombreHab = (k) => {
     const h = habs?.[norm(k)]
     return h ? (es ? h.es : h.en) : k
@@ -75,7 +77,9 @@
       if (!partida?.info) throw new Error('sin run')
       const rutas = await cargarRutas(partida.info.lid)
       const resumen = resumirPartida(partida, rutas)
-      ;[datos, tt, habs] = await Promise.all([prepararCandidatos(partida, resumen), tiposEs(), cargarHabs()])
+      let movs
+      ;[datos, tt, habs, movs] = await Promise.all([prepararCandidatos(partida, resumen), tiposEs(), cargarHabs(), cargarMovs()])
+      for (const m of Object.values(movs || {})) if (m?.en) movsEn[norm(m.en)] = m.es || m.en
       if (!datos.candidatos.length) {
         estado = 'vacio'
         return
@@ -240,6 +244,16 @@
         return t(`${c.m.nombre} no tiene ataques todavía.`, `${c.m.nombre} has no attacks yet.`)
       case 'rival':
         return t(`${nombreRival(c.rival, c.indice)} gana a ${c.pierden.length} de tu equipo.`, `${nombreRival(c.rival, c.indice)} beats ${c.pierden.length} of your team.`)
+      case 'jefeDefensa':
+        return t(
+          `${c.n} de ${c.total} de su equipo pegan ${c.defensa === 'spd' ? 'especial' : 'físico'}: lo que cuenta es tu ${nombreStat(c.defensa)}. La del equipo es de ${c.media} de media${c.bajo ? `, por debajo de lo normal en tu Caja (${c.caja})` : ', bien'}.`,
+          `${c.n} of their ${c.total} hit ${c.defensa === 'spd' ? 'special' : 'physical'}: your ${nombreStat(c.defensa)} is what counts. Your team averages ${c.media}${c.bajo ? `, below your box (${c.caja})` : ', good'}.`
+        )
+      case 'jefeFloja':
+        return t(
+          `${c.n} de ${c.total} de su equipo tienen floja la ${nombreStat(c.ataque === 'atk' ? 'def' : 'spd')}: pégales ${c.ataque === 'atk' ? 'físico' : 'especial'}. ${c.tuyos.length ? `Tus ${c.ataque === 'atk' ? 'físicos' : 'especiales'}: ${nombres(c.tuyos)}.` : `No llevas a nadie que pegue ${c.ataque === 'atk' ? 'físico' : 'especial'}.`}`,
+          `${c.n} of their ${c.total} have a weak ${nombreStat(c.ataque === 'atk' ? 'def' : 'spd')}: hit them ${c.ataque === 'atk' ? 'physically' : 'specially'}.`
+        )
       default:
         return ''
     }
@@ -260,6 +274,10 @@
         return t(`${quien} es rápido${por}.`, `${quien} is fast${por}.`)
       case 'rival':
         return t(`${quien} le gana${por}.`, `${quien} beats it${por}.`)
+      case 'jefeDefensa':
+        return t(`${quien} lo aguanta mejor${por}.`, `${quien} takes it better${por}.`)
+      case 'jefeFloja':
+        return t(`${quien} pega así${por}.`, `${quien} does${por}.`)
       default:
         return ''
     }
@@ -420,7 +438,7 @@
           <h3>{t('Estadísticas base del equipo', 'Team base stats')}</h3>
           <ul class="lx-eq-stats">
             {#each an.stats as s}
-              <li>
+              <li class:lx-importa={modo === 'jefe' && an.jefe && (an.jefe.defensa === s.k || an.jefe.ataque === s.k)}>
                 <span>{nombreStat(s.k)}</span>
                 <span class="lx-eq-barra-stat" title={t(`Media del equipo ${s.media} · mediana de tu Caja ${s.caja}`, `Team average ${s.media} · box median ${s.caja}`)}>
                   <i style="width: {Math.min(100, (s.media / 150) * 100)}%; background: {colorStat(s.media)}" />
@@ -435,12 +453,12 @@
             {t('Físicos', 'Physical')}: <b>{nombres(an.fisicos) || t('nadie', 'nobody')}</b><br />
             {t('Especiales', 'Special')}: <b>{nombres(an.especiales) || t('nadie', 'nobody')}</b>
           </p>
-          <small class="lx-eq-leyenda">{t('Barra: media del equipo · rayita: lo normal en tu Caja · a la derecha, el mejor en cada una (al nivel del combate).', 'Bar: team average · tick: your box median · right: the best one in each (at battle level).')}</small>
+          <small class="lx-eq-leyenda">{t('Barra: media del equipo · rayita: lo normal en tu Caja · a la derecha, el mejor en cada una (al nivel del combate).', 'Bar: team average · tick: your box median · right: the best one in each (at battle level).')}{modo === 'jefe' && an.jefe && (an.jefe.defensa || an.jefe.ataque) ? t(' En rojo, las que importan contra este jefe.', ' In red, the ones that matter against this boss.') : ''}</small>
         </section>
 
         <section class="lx-eq-panel">
           <h3>{t('Amenazas', 'Threats')}</h3>
-          {#if !an.amenazas.length && !an.rivales.some((r) => r.pierden.length >= 3)}
+          {#if !an.amenazas.length}
             <p class="lx-eq-ok">{t('Ningún tipo pilla a medio equipo sin que alguien lo aguante.', 'No type catches half the team without someone resisting it.')}</p>
           {/if}
           <ul class="lx-eq-amenazas">
@@ -451,19 +469,73 @@
               </li>
             {/each}
           </ul>
-          {#if modo === 'jefe' && an.rivales.length}
-            <h4>{jefeOculto ? t('Su equipo', 'Their team') : t(`El equipo de ${datos.jefe.name}`, `${datos.jefe.name}'s team`)}</h4>
-            <ul class="lx-eq-rivales">
-              {#each an.rivales as r, i}
-                <li class:lx-mal={r.pierden.length >= Math.ceil(equipo.length / 2)}>
-                  <b>{nombreRival(r.jefe, i)}</b>
-                  <span>{t(`gana a ${r.pierden.length} de ${equipo.length}`, `beats ${r.pierden.length} of ${equipo.length}`)}{r.respuesta ? t(` · tu mejor respuesta: ${r.respuesta.nombre}`, ` · your best answer: ${r.respuesta.nombre}`) : t(' · nadie le gana claro', ' · nobody clearly beats it')}</span>
-                </li>
-              {/each}
-            </ul>
-          {/if}
         </section>
       </div>
+
+      {#if modo === 'jefe' && an.rivales.length}
+        <section class="lx-eq-panel">
+          <h3>{jefeOculto ? t('Su equipo', 'Their team') : t(`El equipo de ${datos.jefe.name}`, `${datos.jefe.name}'s team`)}</h3>
+          {#if an.jefe}
+            <p class="lx-eq-resumen-jefe">
+              {#if an.jefe.pegaEsp || an.jefe.pegaFis}
+                {t(`Pegan especial ${an.jefe.pegaEsp} y físico ${an.jefe.pegaFis} de ${an.jefe.n}`, `${an.jefe.pegaEsp} hit special and ${an.jefe.pegaFis} physical of ${an.jefe.n}`)}{an.jefe.defensa ? t(`: aguanta con tu ${nombreStat(an.jefe.defensa)} (media ${an.jefe.tuyo[an.jefe.defensa]})`, `: tank with your ${nombreStat(an.jefe.defensa)} (avg ${an.jefe.tuyo[an.jefe.defensa]})`) : ''}.
+              {/if}
+              {#if an.jefe.flojaDef || an.jefe.flojaSpd}
+                {t(`Flojos de Defensa ${an.jefe.flojaDef}, de Def. Esp. ${an.jefe.flojaSpd}`, `Weak Defense ${an.jefe.flojaDef}, weak Sp. Def ${an.jefe.flojaSpd}`)}{an.jefe.ataque ? t(`: pégales ${an.jefe.ataque === 'atk' ? 'físico' : 'especial'}`, `: hit them ${an.jefe.ataque === 'atk' ? 'physically' : 'specially'}`) : ''}.
+              {/if}
+            </p>
+          {/if}
+          <div class="lx-eq-rejilla-scroll">
+            <table class="lx-eq-rivtabla">
+              <thead>
+                <tr>
+                  <th />
+                  <th>{t('Pega', 'Hits')}</th>
+                  <th>{t('Aguanta', 'Bulk')}</th>
+                  <th>{t('Te hace más daño', 'Hurts you most')}</th>
+                  <th>{t('Tu mejor respuesta', 'Your best answer')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each an.rivales as r, i}
+                  <tr class:lx-mal={r.pierden.length >= Math.ceil(equipo.length / 2)}>
+                    <td>
+                      <b>{nombreRival(r.jefe, i)}</b>
+                      <small>{t(`gana a ${r.pierden.length} de ${equipo.length}`, `beats ${r.pierden.length} of ${equipo.length}`)}</small>
+                    </td>
+                    <td>
+                      {#if r.pega && r.stats}
+                        {r.pega === 'special' ? t('Especial', 'Special') : r.pega === 'physical' ? t('Físico', 'Physical') : t('Mixto', 'Mixed')}
+                        <small>{r.pega === 'special' ? `${nombreStat('spa')} ${r.stats.spa}` : r.pega === 'physical' ? `${nombreStat('atk')} ${r.stats.atk}` : `${r.stats.atk} / ${r.stats.spa}`}</small>
+                      {:else}—{/if}
+                    </td>
+                    <td>
+                      {#if r.stats}
+                        <span class:lx-floja={r.floja === 'def'}>{t('Def.', 'Def')} {r.stats.def}</span> ·
+                        <span class:lx-floja={r.floja === 'spd'}>{t('Def. Esp.', 'Sp. Def')} {r.stats.spd}</span>
+                        <small>{t('PS', 'HP')} {r.stats.hp} · {t('Vel.', 'Spe')} {r.stats.spe}</small>
+                      {:else}—{/if}
+                    </td>
+                    <td>
+                      {#if r.peor}
+                        {r.peor.m.nombre}: {t('hasta', 'up to')} {Math.min(100, Math.round(r.peor.recibe * 100))} %
+                        {#if r.peor.mov}<small>{movEs(r.peor.mov)}</small>{/if}
+                      {:else}—{/if}
+                    </td>
+                    <td>
+                      {#if r.respuesta}
+                        {r.respuesta.nombre}
+                        {#if r.duelo?.mejor}<small>{movEs(r.duelo.mejor)} · {r.duelo.tu === 1 ? t('de un golpe', 'one hit') : t(`${r.duelo.tu} golpes`, `${r.duelo.tu} hits`)}</small>{/if}
+                      {:else}<span class="lx-floja">{t('nadie claro', 'nobody clear')}</span>{/if}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+          <small class="lx-eq-leyenda">{t('Sus estadísticas de verdad a su nivel; en rojo, su defensa floja. Daño con su mejor ataque contra cada uno de los tuyos (la calculadora usa el Ataque o el At. Esp. de quien pega y la Defensa o la Def. Esp. de quien recibe).', 'Their real stats at their level; in red, their weaker defense. Damage with their best move against each of yours (the calculator uses the attacker’s Atk or SpA and the defender’s Def or SpD).')}</small>
+        </section>
+      {/if}
 
       <section class="lx-eq-panel">
         <h3>{t('Consejos', 'Tips')}</h3>
@@ -1048,8 +1120,7 @@
   :global(.dark) .lx-eq-rol b {
     color: #e0e6ee;
   }
-  .lx-eq-amenazas li,
-  .lx-eq-rivales li {
+  .lx-eq-amenazas li {
     display: flex;
     align-items: baseline;
     gap: 6px;
@@ -1063,16 +1134,6 @@
     color: #fff;
     border-radius: 3px;
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
-  }
-  .lx-eq-rivales b {
-    font-weight: normal;
-    flex: none;
-  }
-  .lx-eq-rivales span {
-    color: #707880;
-  }
-  .lx-eq-rivales li.lx-mal b {
-    color: #c03030;
   }
   .lx-eq-consejos li {
     display: flex;
@@ -1120,6 +1181,50 @@
   }
   :global(.dark) footer {
     border-top-color: #34404e;
+  }
+  .lx-eq-stats li.lx-importa span:first-child {
+    color: #d04848;
+  }
+  .lx-eq-stats li.lx-importa span:first-child::after {
+    content: ' ◂';
+  }
+  .lx-eq-resumen-jefe {
+    margin-bottom: 6px;
+    line-height: 16px;
+  }
+  .lx-eq-rivtabla {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .lx-eq-rivtabla th {
+    padding: 2px 6px;
+    text-align: left;
+    font-weight: normal;
+    color: #707880;
+    border-bottom: 2px solid #d8dee6;
+  }
+  .lx-eq-rivtabla td {
+    padding: 3px 6px;
+    vertical-align: top;
+    line-height: 15px;
+    border-bottom: 1px dashed #d8dee6;
+  }
+  :global(.dark) .lx-eq-rivtabla th,
+  :global(.dark) .lx-eq-rivtabla td {
+    border-color: #34404e;
+  }
+  .lx-eq-rivtabla td small {
+    display: block;
+    color: #8890a0;
+  }
+  .lx-eq-rivtabla td b {
+    font-weight: normal;
+  }
+  .lx-eq-rivtabla tr.lx-mal td:first-child b {
+    color: #c03030;
+  }
+  .lx-floja {
+    color: #c03030;
   }
   footer small {
     margin-right: 8px;

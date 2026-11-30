@@ -1,3 +1,12 @@
+## Novedades de la 1.37.1
+
+- **Contra el jefe, por estadísticas:** el daño ya se calculaba con el Ataque o el At. Esp. de quien pega y la Defensa o la Def. Esp. de quien recibe, pero no se veía en ningún sitio. Ahora sí:
+  - **Construir equipo, «Contra el jefe»:** sale una tabla con su equipo. De cada Pokémon dice si pega físico o especial (y con cuánto), sus defensas a su nivel (en rojo la floja), a quién de los tuyos hace más daño y cuánto, y tu mejor respuesta.
+  - Encima, un resumen del estilo «pegan especial 4 de 4: aguanta con tu Def. Esp. · flojos de Defensa 3: pégales físico».
+  - En «Estadísticas base del equipo» se marcan en rojo las dos que importan contra ese jefe.
+  - **Consejos nuevos:** «4 de 4 de su equipo pegan especial: lo que cuenta es tu Def. Esp., la del equipo está por debajo de lo normal en tu Caja» y «3 de 4 tienen floja la Defensa: pégales físico», con «Probar» para meter a quien lo arregla.
+  - **Analista:** en la tabla de daño, cada Pokémon del jefe dice con qué pega y su Defensa y Def. Esp., con la floja en rojo.
+
 ## Novedades de la 1.37.0
 
 - **Construir equipo** (antes «Equilibrar equipo», en la Caja): ahora es un constructor en vivo.

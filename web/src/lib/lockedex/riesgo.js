@@ -221,7 +221,19 @@ const riesgoConCalculadora = async (jefe, equipo, gen, cap, random = null) => {
       const margen = (rapido ? el : el - 1) - tu
       return { y, recibe, recibeMin, peligro, hace, haceMax, mejor, rapido, empate: p.stats.spe === pb.stats.spe, tu, el, ganas, margen }
     })
-    matriz.push({ jefe: b, velocidad: pb.stats.spe, filas })
+    // Con qué pega (físico o especial: en la 3.ª gen lo decide el tipo del ataque) y con qué aguanta: sus
+    // estadísticas de verdad a su nivel, y cada ataque pesado por su potencia y la estadística que usa
+    let fisico = 0
+    let especial = 0
+    for (const m of movsJefe) {
+      try {
+        const mv = new calc.Move(g, m)
+        if (mv.category === 'Physical') fisico += (mv.bp || 0) * pb.stats.atk
+        else if (mv.category === 'Special') especial += (mv.bp || 0) * pb.stats.spa
+      } catch {}
+    }
+    const pega = !fisico && !especial ? null : fisico >= especial * 1.5 ? 'physical' : especial >= fisico * 1.5 ? 'special' : 'mixto'
+    matriz.push({ jefe: b, velocidad: pb.stats.spe, stats: { ...pb.stats }, pega, filas })
 
     const comodos = filas.filter((f) => f.ganas && f.margen >= 1)
     const ganadores = filas.filter((f) => f.ganas)
