@@ -1,3 +1,16 @@
+## Novedades de la 1.39.0
+
+- **Partidas de Diamante y Perla:** Lockedex ya lee las partidas de DS de Diamante y Perla. En DeSmuME es el archivo .dsv de la carpeta Battery; también vale el .sav de 512 KB de otros emuladores.
+  - **Importar** enseña el entrenador, el equipo (nivel, naturaleza, habilidad, objeto, ataques, IVs, PS) y las cajas.
+  - Al vincularla, se actualiza sola cada vez que guardas, como con la GBA:
+    - capturas nuevas (el inicial, a «Inicial»);
+    - evoluciones;
+    - caídos;
+    - medallas.
+  - **PC del juego** enseña las 18 cajas con sus nombres.
+  - Probado con una partida real de Diamante (entrenador y cajas). Los Pokémon, con una copia preparada siguiendo el formato del juego: falta confirmarlo con una partida que ya tenga Pokémon.
+  - Platino y HeartGold/SoulSilver todavía no: tienen los datos en otro sitio.
+
 ## Novedades de la 1.38.2
 
 - **Evolución por intercambio, más a mano:**

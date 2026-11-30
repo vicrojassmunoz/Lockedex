@@ -90,7 +90,7 @@ const ficha = (pkdx, encuentro, sav, objs = null) => ({
   ivs: sav?.ivs,
   evs: sav?.evs,
   // el objeto que lleva (del .sav): en inglés para la calculadora
-  objeto: objs?.deGen3(sav?.objeto)?.en,
+  objeto: objs?.deSav(sav)?.en,
   ps: sav?.ps,
   psMax: sav?.psMax
 })

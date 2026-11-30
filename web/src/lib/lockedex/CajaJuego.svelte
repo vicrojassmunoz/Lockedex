@@ -69,7 +69,7 @@
   $: enRun = (pkdx, calcular(sav, datos))
 
   // Huecos de la caja: cada uno en su sitio (las copias de antes de la 1.23.0 no traían el hueco: seguidos)
-  $: nCajas = 14
+  $: nCajas = sav?.nombresCajas?.length || 14 // 14 en GBA, 18 en DS
   $: huecos = (() => {
     const h = Array(30).fill(null)
     if (!sav) return h

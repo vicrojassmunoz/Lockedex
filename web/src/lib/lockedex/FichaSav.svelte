@@ -44,7 +44,7 @@
   // El objeto que lleva (cuenta en el cálculo de riesgo: Carbón, Cinta Elección, bayas…)
   let objs = null
   onMount(() => cargarObjetosJuego().then((o) => (objs = o)))
-  $: objeto = objs && s?.objeto ? objs.deGen3(s.objeto) : null
+  $: objeto = objs && s?.objeto ? objs.deSav(s) : null
   $: porAmistad = amistad !== null && evolucionaPorAmistad(s?.especie)
   $: lista = (s?.movimientos || []).map((id, i) => ({ ...(porId[id] || { en: `#${id}`, es: `#${id}` }), ppActual: s?.pp?.[i] }))
   const CLASE = { physical: ['Físico', 'Physical'], special: ['Especial', 'Special'], status: ['Estado', 'Status'] }
