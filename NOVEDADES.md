@@ -1,3 +1,21 @@
+## Novedades de la 1.41.0
+
+- **Evoluciones por intercambio desde el .sav, también en Diamante y Perla.** Con la regla activada, la ficha de Kadabra, Machoke, Graveler o Haunter enseña «Evolucionar en el .sav» desde el nivel que elijas.
+  - También los que evolucionan llevando un objeto:
+    - Onix y Scyther (Revestimiento Metálico);
+    - Seadra (Escama Dragón);
+    - Porygon (Mejora) y Porygon2 (Disco Extraño);
+    - Poliwhirl y Slowpoke (Roca del Rey);
+    - Clamperl (Diente Marino o Escama Marina);
+    - Rhydon (Protector), Electabuzz (Electrizador), Magmar (Magmatizador) y Dusclops (Tela Terrible).
+  - Hace lo mismo que el juego al evolucionar:
+    - la habilidad que le toca a la nueva especie;
+    - estadísticas recalculadas;
+    - el nombre de la especie, si no tiene mote;
+    - el objeto se gasta;
+    - la Pokédex lo apunta como capturado.
+  - Igual que en GBA, guarda y cierra DeSmuME antes. Lockedex hace una copia del .dsv y vuelve a leer la partida para comprobarla.
+
 ## Novedades de la 1.40.1
 
 - **«Evoluciona» en Diamante y Perla:** la fila de cómo evoluciona cada Pokémon (Caja, PC del juego y el menú del equipo) solo salía en las runs de GBA, porque Lockedex solo tenía la tabla de evoluciones de la 3.ª gen. Ahora también tiene la de la 4.ª.

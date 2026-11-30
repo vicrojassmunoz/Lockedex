@@ -16,13 +16,13 @@ const TAM_MITAD = 0x40000
 const FIRMA = 0x20060623
 const PIE = 0x14
 // Tamaño del bloque general y del PC de cada juego (para reconocerlos)
-const JUEGOS = {
+export const JUEGOS_DS = {
   dp: { general: 0xc100, pc: 0x121e0 },
   pt: { general: 0xcf2c, pc: 0x121e4 },
   hgss: { general: 0xf628, pc: 0x12310 }
 }
 // Bloque general de Diamante/Perla
-const DP = {
+export const DP = {
   nombre: 0x64,
   id: 0x74,
   idSecreto: 0x76,
@@ -66,12 +66,12 @@ const HUECOS = 30
 const TAM_CAJA_MON = 136
 const TAM_EQUIPO_MON = 236
 // Orden en que están guardados los bloques (A, B, C, D) según (personalidad >> 13) % 24 (BoxPokemon_GetDataBlock)
-const ORDENES = [
+export const ORDENES_DS = [
   'ABCD', 'ABDC', 'ACBD', 'ACDB', 'ADBC', 'ADCB', 'BACD', 'BADC', 'BCAD', 'BCDA', 'BDAC', 'BDCA',
   'CABD', 'CADB', 'CBAD', 'CBDA', 'CDAB', 'CDBA', 'DABC', 'DACB', 'DBAC', 'DBCA', 'DCAB', 'DCBA'
 ]
 
-const crc16 = (bytes, desde, hasta) => {
+export const crc16 = (bytes, desde, hasta) => {
   let c = 0xffff
   for (let i = desde; i < hasta; i++) {
     c ^= bytes[i] << 8
@@ -81,7 +81,7 @@ const crc16 = (bytes, desde, hasta) => {
 }
 
 // Descifra n bytes desde o con la semilla dada (palabras de 16 bits)
-const descifrar = (v, o, n, semilla) => {
+export const descifrar = (v, o, n, semilla) => {
   const out = new DataView(new ArrayBuffer(n))
   let x = semilla >>> 0
   for (let i = 0; i < n; i += 2) {
@@ -112,13 +112,13 @@ const nivelPorExperiencia = (exp, tablaCrecimiento) => {
 }
 
 // Quita el pie de DeSmuME u otros añadidos: los 512 KB del cartucho
-const datosCartucho = (buffer) => {
+export const datosCartucho = (buffer) => {
   if (buffer.byteLength < 2 * TAM_MITAD) return null
   return new Uint8Array(buffer, 0, 2 * TAM_MITAD)
 }
 
 // Bloque bueno: firma, tamaño y CRC. Devuelve { o, cuenta, enlace } o null
-const bloque = (b, v, o, tam) => {
+export const bloque = (b, v, o, tam) => {
   const pie = o + tam - PIE
   if (pie + PIE > b.length) return null
   if (v.getUint32(pie + 0x0c, true) !== FIRMA || v.getUint32(pie + 0x08, true) !== tam) return null
@@ -126,12 +126,23 @@ const bloque = (b, v, o, tam) => {
   return { o, cuenta: v.getUint32(pie + 0x04, true), enlace: v.getUint32(pie, true) }
 }
 
+/** Los bloques que carga el juego: { g (inicio del general), pc ({ o, cuenta, enlace } o undefined) } */
+export const bloquesBuenos = (b, v, juego = 'dp') => {
+  const t = JUEGOS_DS[juego]
+  const generales = [0, TAM_MITAD].map((m) => bloque(b, v, m, t.general)).filter(Boolean)
+  const pcs = [0, TAM_MITAD].map((m) => bloque(b, v, m + t.general, t.pc)).filter(Boolean)
+  if (!generales.length) throw new Error('La partida está dañada: ninguna copia de los datos del entrenador cuadra con su comprobación.')
+  generales.sort((x, y) => y.cuenta - x.cuenta)
+  const pc = pcs.find((x) => x.cuenta === generales[0].enlace) || pcs.sort((x, y) => y.cuenta - x.cuenta)[0]
+  return { g: generales[0].o, pc, tamGeneral: t.general, tamPC: t.pc }
+}
+
 /** Juego de una partida de DS ('dp', 'pt', 'hgss') o null si no lo parece */
 export const juegoDeDS = (buffer) => {
   const b = datosCartucho(buffer)
   if (!b) return null
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
-  for (const [juego, t] of Object.entries(JUEGOS))
+  for (const [juego, t] of Object.entries(JUEGOS_DS))
     for (const mitad of [0, TAM_MITAD]) {
       const pie = mitad + t.general - PIE
       if (v.getUint32(pie + 0x0c, true) === FIRMA && v.getUint32(pie + 0x08, true) === t.general) return juego
@@ -147,7 +158,7 @@ const leerPokemon = (v, o, completo, tablas) => {
   let s = 0
   for (let i = 0; i < 128; i += 2) s = (s + d.getUint16(i, true)) & 0xffff
   if (s !== suma || banderas & 0x4) return null // mal cifrado o «huevo malo»
-  const orden = ORDENES[((pv >>> 13) & 31) % 24]
+  const orden = ORDENES_DS[((pv >>> 13) & 31) % 24]
   const A = orden.indexOf('A') * 32, B = orden.indexOf('B') * 32, C = orden.indexOf('C') * 32, D = orden.indexOf('D') * 32
   const numero = d.getUint16(A, true)
   const esp = tablas.especies[numero]
@@ -218,12 +229,7 @@ export const leerPartidaGen4 = (buffer, tablas) => {
   if (juego !== 'dp')
     throw new Error(juego === 'pt' ? 'Las partidas de Platino todavía no se pueden leer (de momento, Diamante y Perla).' : 'Las partidas de HeartGold y SoulSilver todavía no se pueden leer (de momento, Diamante y Perla).')
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
-  const t = JUEGOS[juego]
-  const generales = [0, TAM_MITAD].map((m) => bloque(b, v, m, t.general)).filter(Boolean)
-  const pcs = [0, TAM_MITAD].map((m) => bloque(b, v, m + t.general, t.pc)).filter(Boolean)
-  if (!generales.length) throw new Error('La partida está dañada: ninguna copia de los datos del entrenador cuadra con su comprobación.')
-  const g = generales.sort((x, y) => y.cuenta - x.cuenta)[0].o
-  const pc = pcs.find((x) => x.cuenta === generales[0].enlace) || pcs.sort((x, y) => y.cuenta - x.cuenta)[0]
+  const { g, pc } = bloquesBuenos(b, v, juego)
 
   const entrenador = {
     nombre: texto(v, g + DP.nombre, 8, tablas.caracteres),

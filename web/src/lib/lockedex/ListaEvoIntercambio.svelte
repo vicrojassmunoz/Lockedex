@@ -6,6 +6,7 @@
   import { cargar } from './datos.js'
   import { cargarObjetosJuego } from './objetosJuego.js'
   import { evolucionesPorIntercambio } from './evoIntercambio.js'
+  import { leerPartida } from './partida.js'
 
   export let partidaId = ''
   export let valor = ''
@@ -15,11 +16,13 @@
   let especies = {}
   let objs = null
   onMount(async () => {
-    ;[lista, especies, objs] = await Promise.all([evolucionesPorIntercambio(partidaId || null), cargar('especies.json'), cargarObjetosJuego()])
+    // la de la generación de la run (sin run todavía, la de GBA)
+    const gen = (partidaId && leerPartida(partidaId)?.info?.gen) || 3
+    ;[lista, especies, objs] = await Promise.all([evolucionesPorIntercambio(partidaId || null, gen), cargar('especies.json'), cargarObjetosJuego()])
   })
   const nombre = (alias) => (es ? especies?.[alias]?.es : especies?.[alias]?.en) || alias
   const objeto = (id) => {
-    const o = objs?.deGen3(id)
+    const o = typeof id === 'string' ? objs?.deSav({ objetoClave: id }) : objs?.deGen3(id)
     return o ? (es ? o.es : o.en) : `#${id}`
   }
   $: nivel = valor === '' || valor == null ? 37 : +valor || 0
@@ -27,11 +30,11 @@
   $: grupos = (() => {
     const m = new Map()
     for (const x of lista || []) {
-      const k = x.objeto || 0
+      const k = x.objeto || ''
       if (!m.has(k)) m.set(k, [])
       m.get(k).push(x)
     }
-    return [...m.entries()].sort((a, b) => a[0] - b[0])
+    return [...m.entries()].sort((a, b) => (a[0] === '' ? -1 : b[0] === '' ? 1 : String(a[0]).localeCompare(String(b[0]))))
   })()
   const condicion = (objetoId, nivel) =>
     objetoId ? t(`Llevando ${objeto(objetoId)}`, `Holding ${objeto(objetoId)}`) : nivel ? t(`Desde el Nv. ${nivel}`, `From Lv. ${nivel}`) : t('A cualquier nivel', 'At any level')
