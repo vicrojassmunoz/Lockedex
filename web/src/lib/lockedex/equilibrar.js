@@ -300,7 +300,7 @@ export const duelosContraJefe = async (jefe, candidatos, { gen, cap, grupo, rand
   return (r?.matriz || []).map((m) => {
     const t = {}
     for (const f of m.filas || []) t[f.y.lugar] = { ...f, valor: valorDuelo(f) }
-    return { jefe: m.jefe, duelos: t }
+    return { jefe: m.jefe, stats: m.stats || null, pega: m.pega || null, duelos: t }
   })
 }
 
@@ -471,13 +471,51 @@ export const analisisEquipo = (equipo, ctx) => {
     .filter((x) => (x.debiles.length >= 2 && !x.resisten.length && !x.inmunes.length) || x.debiles.length >= 3)
     .sort((a, b) => b.debiles.length - a.debiles.length || a.resisten.length + a.inmunes.length - (b.resisten.length + b.inmunes.length))
   // Contra el próximo jefe: a cuántos de tu equipo gana cada uno de los suyos y tu mejor respuesta
-  const rivales = (ctx.duelos || []).map(({ jefe, duelos: d }) => {
+  const rivales = (ctx.duelos || []).map(({ jefe, duelos: d, stats: st, pega }) => {
     const valor = (m) => d[m.lugar]?.valor ?? 0
     const pierden = equipo.filter((m) => valor(m) <= 0)
     const respuesta = [...equipo].sort((x, y) => valor(y) - valor(x))[0]
-    return { jefe, pierden, respuesta: respuesta && valor(respuesta) >= 2 ? respuesta : null, ko: equipo.filter((m) => (d[m.lugar]?.recibe || 0) >= 1) }
+    // su lado flojo: la defensa claramente más baja de las dos
+    const floja = st ? (st.def <= st.spd * 0.8 ? 'def' : st.spd <= st.def * 0.8 ? 'spd' : null) : null
+    // lo que más daño te hace: a quién y cuánto (su mejor golpe contra cada uno de tu equipo)
+    const peor = [...equipo].sort((x, y) => (d[y.lugar]?.recibe || 0) - (d[x.lugar]?.recibe || 0))[0]
+    return {
+      jefe,
+      stats: st,
+      pega,
+      floja,
+      pierden,
+      respuesta: respuesta && valor(respuesta) >= 2 ? respuesta : null,
+      duelo: respuesta ? d[respuesta.lugar] : null,
+      peor: peor && d[peor.lugar]?.recibe ? { m: peor, recibe: d[peor.lugar].recibe, mov: d[peor.lugar].peligro } : null,
+      ko: equipo.filter((m) => (d[m.lugar]?.recibe || 0) >= 1)
+    }
   })
-  return { tipos, stats, fisicos, especiales, amenazas, rivales }
+  // El equipo del jefe en conjunto: cuántos pegan físico o especial y cuántos tienen floja la Defensa o la
+  // Def. Esp.; y lo que tu equipo tiene en lo que importa (defensa contra lo suyo, ataque contra su lado flojo)
+  let jefe = null
+  if (rivales.length && rivales.some((r) => r.stats)) {
+    const n = rivales.length
+    const pegaFis = rivales.filter((r) => r.pega === 'physical').length
+    const pegaEsp = rivales.filter((r) => r.pega === 'special').length
+    const flojaDef = rivales.filter((r) => r.floja === 'def').length
+    const flojaSpd = rivales.filter((r) => r.floja === 'spd').length
+    const tuyo = (k) => Math.round(media(equipo.map((m) => m.stats?.[k] || 0)))
+    jefe = {
+      n,
+      pegaFis,
+      pegaEsp,
+      flojaDef,
+      flojaSpd,
+      // la que tiene que aguantar tu equipo: si casi todos pegan especial, la Def. Esp.
+      defensa: pegaEsp >= Math.ceil(n * 0.6) ? 'spd' : pegaFis >= Math.ceil(n * 0.6) ? 'def' : null,
+      // la que más le conviene usar a tu equipo: contra su lado flojo
+      ataque: flojaDef >= Math.ceil(n * 0.6) ? 'atk' : flojaSpd >= Math.ceil(n * 0.6) ? 'spa' : null,
+      suAtaque: Math.round(media(rivales.filter((r) => r.stats).map((r) => (r.pega === 'special' ? r.stats.spa : r.pega === 'physical' ? r.stats.atk : Math.max(r.stats.atk, r.stats.spa))))),
+      tuyo: { def: tuyo('def'), spd: tuyo('spd'), atk: tuyo('atk'), spa: tuyo('spa') }
+    }
+  }
+  return { tipos, stats, fisicos, especiales, amenazas, rivales, jefe }
 }
 
 // El mejor cambio de uno (sacar a alguien del equipo y meter a uno de fuera) que cumpla una condición
@@ -556,6 +594,25 @@ export const consejosEquipo = (equipo, ctx, { fijos = new Set() } = {}) => {
   for (const [i, r] of a.rivales.entries())
     if (r.pierden.length >= Math.ceil(equipo.length / 2) && out.filter((c) => c.clave === 'rival').length < 2)
       conCambio({ clave: 'rival', tono: 'mal', rival: r.jefe, indice: i, pierden: r.pierden }, (c) => (ctx.duelos[i]?.duelos[c.lugar]?.valor || 0) >= 2)
+  // 11. Contra el jefe, por estadísticas: con qué pega su equipo y por dónde flojea
+  if (a.jefe?.defensa) {
+    const k = a.jefe.defensa
+    const caja = mediana((ctx.candidatos || []).map((c) => c.stats?.[k] || 0))
+    const bajo = a.jefe.tuyo[k] < caja * 0.95
+    conCambio(
+      { clave: 'jefeDefensa', tono: bajo ? 'ojo' : 'bien', defensa: k, n: k === 'spd' ? a.jefe.pegaEsp : a.jefe.pegaFis, total: a.jefe.n, media: a.jefe.tuyo[k], caja: Math.round(caja), bajo },
+      (c) => bajo && (c.stats?.[k] || 0) >= caja * 1.15
+    )
+  }
+  if (a.jefe?.ataque) {
+    const k = a.jefe.ataque
+    const clase = k === 'atk' ? 'physical' : 'special'
+    const tuyos = equipo.filter((m) => m.ataques.length && rol(m) === clase)
+    conCambio(
+      { clave: 'jefeFloja', tono: tuyos.length >= 2 ? 'bien' : 'ojo', ataque: k, n: k === 'atk' ? a.jefe.flojaDef : a.jefe.flojaSpd, total: a.jefe.n, tuyos },
+      (c) => tuyos.length < 2 && c.ataques.length && rol(c) === clase && (c.stats?.[k] || 0) >= mediana((ctx.candidatos || []).map((x) => x.stats?.[k] || 0))
+    )
+  }
   // los que llevan arreglo primero, luego por gravedad
   const peso = { mal: 0, ojo: 1, bien: 2 }
   return out.sort((x, y) => (x.clave === 'mejorCambio' ? -1 : y.clave === 'mejorCambio' ? 1 : peso[x.tono] - peso[y.tono]))
