@@ -1,3 +1,13 @@
+## Novedades de la 1.36.0
+
+- **Objetos equipados en el cálculo de riesgo:** Lockedex lee del .sav el objeto que lleva cada Pokémon tuyo y lo tiene en cuenta en el riesgo, el duelo, el asistente, el equipo equilibrado y el Analista (al copiar tu equipo de la run).
+  - Ejemplos: Carbón, Arena Fina, Cinta Elección, Polvo Luminoso…
+  - Se ve en la ficha de la Caja y de «PC del juego», junto a la habilidad.
+- **Objetos de los jefes en Randomlocke:** los objetos que lleva el equipo de cada jefe en tu ROM aleatoria (o el que apuntes a mano) también cuentan. En los juegos normales ya contaban.
+- **Equipo equilibrado con estadísticas de verdad:** además de los tipos, mira lo que pega, lo que aguanta y lo rápido que es cada Pokémon. Usa sus estadísticas al nivel del combate, con los IVs, EVs y naturaleza de tu .sav.
+  - Entre dos parecidos elige el mejor, por ejemplo entre varios Normal/Volador.
+  - Lo explica con «Mejor que Pidgeot (mismos tipos)».
+
 ## Novedades de la 1.35.3
 
 - **Randomizer · «Comprobar mi ROM»:** si algo del juego falla en tu ROM aleatoria (por ejemplo, que el Saco de Bayas reinicie el juego), Lockedex la compara byte a byte con la original.

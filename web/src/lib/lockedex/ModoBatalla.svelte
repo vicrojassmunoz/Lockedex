@@ -112,11 +112,17 @@
   ]
   const mejora = (m) => ({ atk: m.atq, spa: m.atq, def: m.def, spd: m.def, spe: m.vel })
 
+  // El objeto, solo si la calculadora lo conoce en esta generación (si no, el Pokémon entero fallaría)
+  const objetoOk = (n) => (n ? g.items.get(String(n).toLowerCase().replace(/[^a-z0-9]/g, ''))?.name : undefined)
   const crear = (nombre, opciones, extra = {}) => {
     try {
-      return new calc.Pokemon(g, nombreBonito(nombre), opcionesCalc(random, nombre, opciones, extra))
+      return new calc.Pokemon(g, nombreBonito(nombre), opcionesCalc(random, nombre, { ...opciones, item: objetoOk(opciones.item) }, extra))
     } catch {
-      return null
+      try {
+        return new calc.Pokemon(g, nombreBonito(nombre), opcionesCalc(random, nombre, { ...opciones, item: undefined }, extra))
+      } catch {
+        return null
+      }
     }
   }
   const conPs = (p, pct) => {

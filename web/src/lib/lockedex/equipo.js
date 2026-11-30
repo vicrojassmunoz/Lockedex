@@ -2,6 +2,7 @@
 import { fetchData } from '$utils/fetchers'
 import { norm } from './datos.js'
 import { mismoLugar } from './lugares.js'
+import { cargarObjetosJuego } from './objetosJuego.js'
 import { partidaActiva, cargarRutas, resumirPartida } from './partida.js'
 
 export const claveSav = (idPartida) => `lockedex.sav.${idPartida}`
@@ -74,7 +75,7 @@ export const emparejarRun = (sav, datos = {}, linea = null) => {
   return m
 }
 
-const ficha = (pkdx, encuentro, sav) => ({
+const ficha = (pkdx, encuentro, sav, objs = null) => ({
   nombre: encuentro?.nickname || sav?.mote || pkdx?.name || encuentro?.pokemon,
   alias: pkdx?.alias || encuentro?.pokemon,
   especie: sav?.especie || encuentro?.pokemon,
@@ -88,6 +89,8 @@ const ficha = (pkdx, encuentro, sav) => ({
   habilidad: sav?.habilidad,
   ivs: sav?.ivs,
   evs: sav?.evs,
+  // el objeto que lleva (del .sav): en inglés para la calculadora
+  objeto: objs?.deGen3(sav?.objeto)?.en,
   ps: sav?.ps,
   psMax: sav?.psMax
 })
@@ -99,6 +102,7 @@ export const equipoCompleto = async (partida, resumen) => {
   const sav = leerSavGuardado(partida.id)
   const candidatos = sav ? [...sav.equipo, ...(sav.cajas || [])] : []
   const usados = new Set()
+  const objs = sav ? await cargarObjetosJuego() : null
 
   let base = resumen.equipo.length ? resumen.equipo : resumen.vivos
   const fuente = resumen.equipo.length ? 'equipo' : 'caja'
@@ -107,7 +111,7 @@ export const equipoCompleto = async (partida, resumen) => {
   if (!base.length && sav?.equipo?.length) {
     return {
       fuente: 'sav',
-      miembros: sav.equipo.map((s) => ficha(busca(s.especie), null, s))
+      miembros: sav.equipo.map((s) => ficha(busca(s.especie), null, s, objs))
     }
   }
 
@@ -120,7 +124,7 @@ export const equipoCompleto = async (partida, resumen) => {
   const miembros = base.slice(0, fuente === 'caja' ? 12 : 6).map((e) => {
     const s = emparejar(e, candidatos, usados)
     if (s) usados.add(s)
-    return ficha(busca(e.pokemon), e, s)
+    return ficha(busca(e.pokemon), e, s, objs)
   })
   return { fuente, miembros, sav }
 }

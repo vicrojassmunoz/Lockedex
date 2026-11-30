@@ -83,11 +83,17 @@ const riesgoConCalculadora = async (jefe, equipo, gen, cap, random = null) => {
   const movPorId = {}
   for (const m of Object.values(movs)) movPorId[m.id] = m.en
 
+  // El objeto, solo si la calculadora lo conoce en esta generación (si no, el Pokémon entero fallaría)
+  const objetoOk = (n) => (n ? g.items.get(String(n).toLowerCase().replace(/[^a-z0-9]/g, ''))?.name : undefined)
   const crear = (nombre, opciones) => {
     try {
-      return new calc.Pokemon(g, nombreBonito(nombre), opciones)
+      return new calc.Pokemon(g, nombreBonito(nombre), { ...opciones, item: objetoOk(opciones.item) })
     } catch {
-      return null
+      try {
+        return new calc.Pokemon(g, nombreBonito(nombre), { ...opciones, item: undefined })
+      } catch {
+        return null
+      }
     }
   }
 

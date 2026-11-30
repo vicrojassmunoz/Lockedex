@@ -2,7 +2,8 @@
 //
 // «General»: cobertura ofensiva con sus movimientos (los del .sav o los que aprenden por nivel), pocas
 // debilidades compartidas, pocos tipos repetidos, mezcla de físicos y especiales, alguien rápido y
-// Pokémon fuertes (estadísticas base y nivel).
+// Pokémon fuertes: sus estadísticas de verdad al nivel del combate (base, nivel, IVs, EVs y naturaleza),
+// así que entre dos parecidos (Pidgeot o Noctowl, los dos Normal/Volador) gana el mejor.
 // «Próximo jefe»: lo mismo con menos peso, más quién gana a cada Pokémon del jefe con la calculadora de
 // daño (la misma del riesgo).
 //
@@ -19,6 +20,8 @@ import { cargarLiga } from './partida.js'
 import { calcularRiesgo, probablesANivel } from './riesgo.js'
 import { datosRun } from './random/datosRun.js'
 import { jefeParaCalculo } from './jefes.js'
+import { cargarObjetosJuego } from './objetosJuego.js'
+import { efectoNaturaleza } from './naturalezas.js'
 
 const TODOS = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy']
 export const tiposDeGen = (gen = 3) => TODOS.filter((t) => !(gen < 2 && ['dark', 'steel'].includes(t)) && !(gen < 6 && t === 'fairy'))
@@ -71,6 +74,7 @@ export const prepararCandidatos = async (partida, resumen) => {
   for (const [k, m] of Object.entries(movs || {})) movPorId[m.id] = { ...m, clave: k }
   const busca = (a) => pk?.aliasMap?.[norm(a)] || pk?.nameMap?.[norm(a)]
   const sav = leerSavGuardado(partida.id)
+  const objs = sav ? await cargarObjetosJuego() : null
   const enSav = sav ? [...(sav.equipo || []), ...(sav.cajas || [])] : []
   const usados = new Set()
 
@@ -130,10 +134,13 @@ export const prepararCandidatos = async (partida, resumen) => {
       habilidad: s?.habilidad,
       ivs: s?.ivs,
       evs: s?.evs,
+      objeto: objs?.deGen3(s?.objeto)?.en,
       enEquipo: enEquipo.has(e.lugar),
       estado: +e.status
     }
   })
+  for (const c of candidatos) c.stats = estadisticasReales(c)
+  ponerFuerza(candidatos)
 
   // Reglas: monotipo y nivel máximo dejan fuera a quien no puede combatir
   if (reglas.monotipo) {
@@ -151,6 +158,41 @@ export const prepararCandidatos = async (partida, resumen) => {
   const parejas = reglas.wedlocke ? leerParejas(partida.id) : []
   if (reglas.wedlocke) notas.push({ clave: 'wedlocke' })
   return { candidatos, cap, jefe, reglas, notas, gen, parejas, conSav: !!sav, random }
+}
+
+// --- Fuerza: estadísticas de verdad ----------------------------------------------------------------
+// Al nivel del combate, con los IVs, EVs y naturaleza del .sav (si no se saben: IVs medios, sin EVs y neutra)
+const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']
+export const estadisticasReales = (c) => {
+  const n = c.nivelCalc || c.nivel || 50
+  const st = {}
+  for (const k of STATS) {
+    const b = c.base?.[k] || 50
+    const iv = Number.isFinite(c.ivs?.[k]) ? c.ivs[k] : 15
+    const ev = Number.isFinite(c.evs?.[k]) ? c.evs[k] : 0
+    const x = Math.floor(((2 * b + iv + Math.floor(ev / 4)) * n) / 100)
+    st[k] = k === 'hp' ? (b === 1 ? 1 : x + n + 10) : Math.floor((x + 5) * (1 + 0.1 * efectoNaturaleza(c.naturaleza, k)))
+  }
+  return st
+}
+// Lo que pega (su mejor ataque: potencia, STAB y la estadística que usa), lo que aguanta y su velocidad,
+// cada cosa frente a la mediana de los candidatos (1 = normalito)
+const pegada = (c) => {
+  let v = 0
+  for (const a of c.ataques) v = Math.max(v, (a.potencia || 0) * (c.types.includes(a.tipo) ? 1.5 : 1) * (a.clase === 'special' ? c.stats.spa : c.stats.atk))
+  return v || Math.max(c.stats.atk, c.stats.spa) * 40
+}
+const aguante = (c) => Math.sqrt((c.stats.hp * (c.stats.def + c.stats.spd)) / 2)
+const mediana = (xs) => {
+  const s = xs.filter((x) => x > 0).sort((a, b) => a - b)
+  return s[Math.floor(s.length / 2)] || 1
+}
+export const ponerFuerza = (candidatos) => {
+  if (!candidatos.length) return
+  const mP = mediana(candidatos.map(pegada))
+  const mA = mediana(candidatos.map(aguante))
+  const mV = mediana(candidatos.map((c) => c.stats.spe))
+  for (const c of candidatos) c.fuerza = 0.45 * Math.min(2.5, pegada(c) / mP) + 0.35 * Math.min(2.5, aguante(c) / mA) + 0.2 * Math.min(2.5, c.stats.spe / mV)
 }
 
 // --- Puntuación «general» -----------------------------------------------------------------------
@@ -199,11 +241,9 @@ const puntuarGeneral = (equipo, gen) => {
   if (equipo.length >= 4 && (!a.fisicos || !a.especiales)) p -= 0.8
   if (Math.abs(a.fisicos - a.especiales) >= 4) p -= 0.5
   if (!a.rapidos) p -= 0.6
-  // Fuerza: estadísticas base y nivel (un Pokémon muy por debajo del resto rinde menos)
-  const maxNivel = Math.max(1, ...equipo.map((m) => m.nivelCalc || 1))
+  // Fuerza: sus estadísticas de verdad al nivel del combate (ya cuentan el nivel)
   for (const m of equipo) {
-    p += (m.total / 100) * 0.9
-    p += ((m.nivelCalc || maxNivel) / maxNivel) * 0.8
+    p += Number.isFinite(m.fuerza) ? m.fuerza * 3 : (m.total / 100) * 0.9 + 0.8
     if (!m.ataques.length) p -= 1.5
   }
   return p
@@ -227,6 +267,7 @@ export const duelosContraJefe = async (jefe, candidatos, { gen, cap, grupo, rand
       habilidad: c.habilidad,
       ivs: c.ivs,
       evs: c.evs,
+      objeto: c.objeto,
       lugar: c.lugar
     })),
     gen,
@@ -311,7 +352,9 @@ export const buscarEquipo = (candidatos, ctx, fijos = new Set()) => {
 export const motivos = (equipo, ctx) => {
   const a = analizarEquipo(equipo, ctx.gen)
   const masRapido = [...equipo].sort((x, y) => y.base.spe - x.base.spe)[0]
-  const masFuerte = [...equipo].sort((x, y) => y.total - x.total)[0]
+  const masFuerte = [...equipo].sort((x, y) => (y.fuerza ?? y.total / 450) - (x.fuerza ?? x.total / 450))[0]
+  // de los que se quedan fuera, el mejor con sus mismos tipos: «Mejor que Noctowl»
+  const mismosTipos = (x, y) => [...x.types].sort().join('/') === [...y.types].sort().join('/')
   return equipo.map((m) => {
     const chips = []
     // Cubre: tipos a los que solo él pega supereficaz
@@ -331,6 +374,8 @@ export const motivos = (equipo, ctx) => {
     if (resiste.length) chips.push({ clave: 'resiste', tipos: resiste.slice(0, 3) })
     if (m === masRapido) chips.push({ clave: 'rapido' })
     if (m === masFuerte) chips.push({ clave: 'fuerte' })
+    const parecidos = (ctx.candidatos || []).filter((o) => !equipo.includes(o) && mismosTipos(o, m) && Number.isFinite(o.fuerza) && o.fuerza < m.fuerza)
+    if (parecidos.length) chips.push({ clave: 'mejorQue', nombres: parecidos.sort((x, y) => y.fuerza - x.fuerza).slice(0, 2).map((o) => o.nombre) })
     if (ctx.modo === 'jefe' && ctx.duelos?.length) {
       const gana = ctx.duelos.filter(({ duelos: d }) => (d[m.lugar]?.valor || 0) >= 2 && equipo.every((o) => (d[o.lugar]?.valor || 0) <= d[m.lugar].valor)).map(({ jefe }) => jefe.name)
       if (gana.length) chips.push({ clave: 'gana', nombres: gana.slice(0, 3) })

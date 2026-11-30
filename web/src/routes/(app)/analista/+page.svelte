@@ -211,6 +211,7 @@
       ivExacto: f.ivs || null,
       ev: f.evs ? 'exacto' : 'cero',
       evExacto: f.evs || null,
+      objeto: f.objeto || '',
       movimientos: [...movimientosEn, '', '', '', ''].slice(0, 4)
     }
   }
