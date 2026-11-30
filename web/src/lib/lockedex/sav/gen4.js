@@ -188,6 +188,7 @@ const leerPokemon = (v, o, completo, tablas) => {
     amistad: d.getUint8(A + 0x0c),
     variocolor: (tid ^ sid ^ (pv >>> 16) ^ (pv & 0xffff)) < 8,
     forma: d.getUint8(B + 0x18) >>> 3,
+    genero: d.getUint8(B + 0x18) & 0x4 ? null : d.getUint8(B + 0x18) & 0x2 ? 'f' : 'm', // bit 1 hembra, bit 2 sin sexo
     nivelCaptura: d.getUint8(D + 0x1c) & 0x7f,
     lugarCaptura: lugar && lugar !== '----' ? lugar : null,
     idLugarCaptura: idLugar,
