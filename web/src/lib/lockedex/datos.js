@@ -1,5 +1,6 @@
 // Datos de Lockedex (generados desde PokeAPI en static/lx)
 import Games from '$lib/data/games.json'
+import { entradasPoderOculto } from './poderOculto.js'
 
 const cache = {}
 
@@ -14,7 +15,10 @@ export const cargar = (nombre) => {
   return cache[nombre]
 }
 
-export const movimientos = () => cargar('movimientos.json')
+// Con «Hidden Power Fire»… (los nombres que usa la calculadora para el Poder Oculto con su tipo)
+let conPO = null
+export const movimientos = () =>
+  (conPO ||= cargar('movimientos.json').then((m) => (m?.hiddenpower ? { ...m, ...entradasPoderOculto(m.hiddenpower) } : m)))
 export const habilidades = () => cargar('habilidades.json')
 export const objetos = () => cargar('objetos.json')
 // número de cada objeto en la 3.ª gen (el del .sav y el del registro del randomizer) → clave de objetos.json

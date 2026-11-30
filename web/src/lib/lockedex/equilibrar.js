@@ -22,6 +22,7 @@ import { datosRun } from './random/datosRun.js'
 import { jefeParaCalculo } from './jefes.js'
 import { cargarObjetosJuego } from './objetosJuego.js'
 import { efectoNaturaleza } from './naturalezas.js'
+import { movimientoConTipo } from './poderOculto.js'
 
 const TODOS = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy']
 export const tiposDeGen = (gen = 3) => TODOS.filter((t) => !(gen < 2 && ['dark', 'steel'].includes(t)) && !(gen < 6 && t === 'fairy'))
@@ -121,7 +122,7 @@ export const prepararCandidatos = async (partida, resumen) => {
     const estimado = !ids
     if (!ids) ids = probablesANivel(porNivel[clavePokemon(p.alias || e.pokemon, porNivel)], nivelCalc).map((k) => movs[k]?.id).filter(Boolean)
     const ataques = ids
-      .map((id) => movPorId[id])
+      .map((id) => movimientoConTipo(movPorId[id], s?.ivs, gen))
       .filter((m) => m && m.clase !== 'status' && (m.potencia || 0) > 0)
       .map((m) => ({ tipo: m.tipo, potencia: m.potencia, clase: categoria(m, gen), clave: m.clave, es: m.es, en: m.en }))
     // ataques que aprenderá por nivel más adelante (para los consejos: «aprende Terremoto al Nv. 45»)

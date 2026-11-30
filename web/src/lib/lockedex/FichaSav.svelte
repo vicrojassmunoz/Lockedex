@@ -9,6 +9,7 @@
   import { leerRandom } from './random/registro.js'
   import { cargarObjetosJuego } from './objetosJuego.js'
   import EvoIntercambio from './EvoIntercambio.svelte'
+  import { movimientoConTipo } from './poderOculto.js'
 
   export let s = null // Pokémon del .sav
   export let gen = 3
@@ -46,7 +47,8 @@
   onMount(() => cargarObjetosJuego().then((o) => (objs = o)))
   $: objeto = objs && s?.objeto ? objs.deSav(s) : null
   $: porAmistad = amistad !== null && evolucionaPorAmistad(s?.especie)
-  $: lista = (s?.movimientos || []).map((id, i) => ({ ...(porId[id] || { en: `#${id}`, es: `#${id}` }), ppActual: s?.pp?.[i] }))
+  // El Poder Oculto, con el tipo y la potencia que le dan sus IVs
+  $: lista = (s?.movimientos || []).map((id, i) => ({ ...(movimientoConTipo(porId[id], s?.ivs, gen) || { en: `#${id}`, es: `#${id}` }), ppActual: s?.pp?.[i] }))
   const CLASE = { physical: ['Físico', 'Physical'], special: ['Especial', 'Special'], status: ['Estado', 'Status'] }
   const IVS = [
     ['hp', 'PS', 'HP'],
@@ -91,7 +93,12 @@
           {@const clase = claseVista(m.clase, m.tipo, gen)}
           <li>
             <span class="lx-fs-tipo" style="--c:{colorTipo(m.tipo)}">{traducirNombre((m.tipo || '').charAt(0).toUpperCase() + (m.tipo || '').slice(1))}</span>
-            <span class="lx-fs-mov cursor-help" data-lx-mov={m.en} data-lx-pot={m.potencia || ''}>{es ? m.es : m.en}</span>
+            {#if m.poderOculto}
+              <!-- el tipo ya sale en la etiqueta: el nombre, sin él (si no, no cabe) -->
+              <span class="lx-fs-mov cursor-help" data-lx-mov="Hidden Power" data-lx-pot={m.potencia} title={t(`Tipo y potencia según sus IVs`, `Type and power from its IVs`)}>{t('Poder Oculto', 'Hidden Power')}</span>
+            {:else}
+              <span class="lx-fs-mov cursor-help" data-lx-mov={m.en} data-lx-pot={m.potencia || ''}>{es ? m.es : m.en}</span>
+            {/if}
             <small class="lx-fs-clase lx-fs-{clase}">{CLASE[clase] ? t(...CLASE[clase]) : ''}</small>
             <small class="lx-fs-pot">{m.potencia || '—'}</small>
             {#if m.ppActual != null}<small class="lx-fs-pp">{m.ppActual}/{m.pp ?? '?'} PP</small>{/if}

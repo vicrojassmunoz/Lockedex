@@ -7,6 +7,7 @@
   import { movimientos, habilidades, norm } from './datos.js'
   import { completarConAprendizaje } from './riesgo.js'
   import { datosRunActiva, opcionesCalc, jefeConDatosRun, equipoConDatosRun } from './random/datosRun.js'
+  import { nombreParaCalc, opcionesMovCalc } from './poderOculto.js'
   import { COLOR_TIPO } from './colores.js'
   import { efectoNaturaleza } from './naturalezas.js'
   import { idioma, traducirNombre } from './idioma.js'
@@ -137,7 +138,7 @@
   $: duelo = listo && tu && su ? calcularDuelo(tu, su, estadoTuyo, estadoSuyo, clima, mejoraTuya, mejoraSuya, psTuyo, psSuyo) : null
 
   const calcularDuelo = (y, b) => {
-    const misMovs = (y.movimientos || []).map((id) => movPorId[id]?.en).filter(Boolean)
+    const misMovs = (y.movimientos || []).map((id) => nombreParaCalc(movPorId[id]?.en, y.ivs, gen)).filter(Boolean)
     const pt = conPs(
       crear(y.especie || y.alias, {
         level: y.nivel || cap || 50,
@@ -153,7 +154,7 @@
       psTuyo
     )
     const iv = Number.isFinite(+b.iv) && b.iv !== null && b.iv !== '' ? +b.iv : 31
-    const susMovs = (b.moves || []).map((m) => m?.name).filter(Boolean)
+    const susMovs = (b.moves || []).map((m) => nombreParaCalc(m?.name, { hp: iv, atk: iv, def: iv, spa: iv, spd: iv, spe: iv }, gen)).filter(Boolean)
     const ps = conPs(
       crear(b.name, {
         level: parseInt(b.level, 10) || cap || 50,
@@ -172,7 +173,7 @@
     const campo = clima ? new calc.Field({ weather: clima }) : undefined
     const golpe = (atq, def, mov) => {
       try {
-        const m = new calc.Move(g, mov)
+        const m = new calc.Move(g, mov, opcionesMovCalc(mov, atq, gen))
         const r = calc.calculate(g, atq, def, m, campo)
         const [min, max] = r.range()
         const vida = def.curHP()
