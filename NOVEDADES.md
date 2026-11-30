@@ -1,3 +1,10 @@
+## Novedades de la 1.37.2
+
+- **Construir equipo:**
+  - Los consejos ya no proponen con «Probar» un cambio que empeora el equipo. Por ejemplo, ya no sugiere sacar a tu mejor respuesta contra el jefe para meter a un Pineco de nivel 29 solo porque pega físico.
+  - Contra el jefe, al cambiar a alguien, cada opción de la Caja dice a cuántos Pokémon del jefe gana («gana a 2/4»).
+  - Nombres como «Mr Mime» bien escritos y una errata en un consejo («Def. Esp..»).
+
 ## Novedades de la 1.37.1
 
 - **Contra el jefe, por estadísticas:** el daño ya se calculaba con el Ataque o el At. Esp. de quien pega y la Defensa o la Def. Esp. de quien recibe, pero no se veía en ningún sitio. Ahora sí:

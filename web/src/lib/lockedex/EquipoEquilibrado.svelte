@@ -45,7 +45,15 @@
   const nombreTipo = (x) => (es ? tt[x] || x : x.charAt(0).toUpperCase() + x.slice(1))
   const abrev = (x) => nombreTipo(x).slice(0, 3).toUpperCase()
   const nombres = (lista) => lista.map((m) => m.nombre).join(', ')
-  const nombreRival = (b, i) => (equipoOculto ? t(`Su Pokémon n.º ${i + 1}`, `Their Pokémon #${i + 1}`) : traducirNombre(String(b.name).charAt(0).toUpperCase() + String(b.name).slice(1)))
+  const nombreRival = (b, i) =>
+    equipoOculto
+      ? t(`Su Pokémon n.º ${i + 1}`, `Their Pokémon #${i + 1}`)
+      : traducirNombre(
+          String(b.name)
+            .split('-')
+            .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+            .join(' ')
+        )
   const STATS = { hp: ['PS', 'HP'], atk: ['Ataque', 'Attack'], def: ['Defensa', 'Defense'], spa: ['At. Esp.', 'Sp. Atk'], spd: ['Def. Esp.', 'Sp. Def'], spe: ['Velocidad', 'Speed'] }
   const nombreStat = (k) => (es ? STATS[k][0] : STATS[k][1])
   const colorStat = (v) => (v >= 90 ? '#48a058' : v >= 65 ? '#d8a820' : '#d05050')
@@ -175,6 +183,7 @@
           .map((c) => ({ c, d: deltaCambio(equipo, hueco, c, ctx()) }))
           .sort((a, b) => b.d - a.d)
       : []
+  const ganaA = (c) => (duelos || []).filter((x) => (x.duelos[c.lugar]?.valor || 0) >= 2).length
   const flecha = (d) => (d >= 1.5 ? ['▲▲', 'lx-sube'] : d >= 0.3 ? ['▲', 'lx-sube'] : d > -0.3 ? ['=', ''] : d > -1.5 ? ['▼', 'lx-baja'] : ['▼▼', 'lx-baja'])
 
   const textoChip = (c) => {
@@ -246,7 +255,7 @@
         return t(`${nombreRival(c.rival, c.indice)} gana a ${c.pierden.length} de tu equipo.`, `${nombreRival(c.rival, c.indice)} beats ${c.pierden.length} of your team.`)
       case 'jefeDefensa':
         return t(
-          `${c.n} de ${c.total} de su equipo pegan ${c.defensa === 'spd' ? 'especial' : 'físico'}: lo que cuenta es tu ${nombreStat(c.defensa)}. La del equipo es de ${c.media} de media${c.bajo ? `, por debajo de lo normal en tu Caja (${c.caja})` : ', bien'}.`,
+          `${c.n} de ${c.total} de su equipo pegan ${c.defensa === 'spd' ? 'especial' : 'físico'}, así que cuenta tu ${nombreStat(c.defensa)}: la del equipo es de ${c.media} de media${c.bajo ? `, por debajo de lo normal en tu Caja (${c.caja})` : ', bien'}.`,
           `${c.n} of their ${c.total} hit ${c.defensa === 'spd' ? 'special' : 'physical'}: your ${nombreStat(c.defensa)} is what counts. Your team averages ${c.media}${c.bajo ? `, below your box (${c.caja})` : ', good'}.`
         )
       case 'jefeFloja':
@@ -381,7 +390,7 @@
                 <img src={sprite(c)} alt="" use:recorte width="36" height="36" />
                 <span>
                   <b>{c.nombre}</b>
-                  <small>{c.nivel ? `${t('Nv.', 'Lv.')} ${c.nivel} · ` : ''}{c.types.map(nombreTipo).join('/')}</small>
+                  <small>{c.nivel ? `${t('Nv.', 'Lv.')} ${c.nivel} · ` : ''}{c.types.map(nombreTipo).join('/')}{modo === 'jefe' && duelos?.length ? t(` · gana a ${ganaA(c)}/${duelos.length}`, ` · beats ${ganaA(c)}/${duelos.length}`) : ''}</small>
                 </span>
                 <em class={flecha(d)[1]}>{flecha(d)[0]}</em>
               </button>

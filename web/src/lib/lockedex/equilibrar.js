@@ -550,8 +550,9 @@ export const consejosEquipo = (equipo, ctx, { fijos = new Set() } = {}) => {
   const a = analisisEquipo(equipo, ctx)
   const gen = ctx.gen
   const conCambio = (c, cumple, quien = null) => {
+    // solo si el cambio no empeora el equipo (sacar a tu mejor respuesta para meter a un Pineco, no)
     const x = mejorCambio(equipo, ctx, cumple, { fijos, quien })
-    if (x && x.delta > -1.5) c.cambio = x
+    if (x && x.delta > -0.25) c.cambio = x
     out.push(c)
   }
   // 1. El mejor cambio posible, si mejora de verdad
