@@ -1,6 +1,9 @@
 // Randomizer de Diamante y Perla (4.ª gen, NDS). Trabaja sobre una copia de la ROM: desmonta los paquetes
 // NARC que cambia (salvajes, entrenadores, estadísticas base, evoluciones), los vuelve a montar y monta la ROM
-// con ellos (nds.js). Los iniciales se cambian en los dos overlays donde están.
+// con ellos (nds.js). Los iniciales se cambian en los dos overlays donde están (el que te los da y la
+// animación del título); el maletín dibuja los suyos con números calculados en el código, así que ese trozo se
+// cambia por un bucle que pide cada uno a la función que da el elegido, y sus textos (categoría y nombre), en
+// msg.narc.
 //
 // Formatos (pret/pokediamond y comprobados con una ROM de Perla):
 //  · Estadísticas base (poketool/personal/personal.narc; Perla, poketool/personal_pearl): 44 bytes por especie;
@@ -18,6 +21,7 @@
 //    tabla de salvajes, +18 la zona), que se busca con la zona de cada mapa (gen4.json, de pret).
 import { crearAzar } from './azar.js'
 import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
+import { leerTextos, escribirTextos, cambiarNombres } from './textoDS.js'
 
 const NUM_ESPECIES = 494 // 1–493
 const INICIALES_DP = [387, 390, 393] // Turtwig, Chimchar, Piplup
@@ -61,6 +65,87 @@ export const esRomDS = (datos) => {
   return b.length >= 0x200 && u32(b, 0x20) === 0x4000 && /^[A-Z0-9]{4}$/.test(String.fromCharCode(...b.subarray(0x0c, 0x10)))
 }
 
+// --- Maletín de los iniciales (overlay 64 en la Perla americana; pret/pokediamond, ov64_021D7B04) ---
+// La función que da el elegido (push {r3, lr}; cmp r0, #0/1/2 → ldr r0, =especie) acaba justo antes de los tres
+// iniciales; los dibujos se hacen con tres bloques «mov r2, #0x81+k; lsl r2, #2; add r0, r5, r2; add r1, r5, #0;
+// sub r2, #0x81+k; bl dibujar» (0x204 − 0x81 = 387, Turtwig…).
+const h16 = (b, o) => b[o] | (b[o + 1] << 8)
+const ELEGIDO = [0xb508, 0x2800, 0xd004, 0x2801, 0xd004, 0x2802, 0xd004]
+const bloqueDibujo = (k) => [0x2281 + k, 0x0092, 0x18a8, 0x1c29, 0x3a81 + k]
+const destinoBL = (b, o) => {
+  const hi = h16(b, o)
+  const lo = h16(b, o + 2)
+  if ((hi & 0xf800) !== 0xf000 || (lo & 0xf800) !== 0xf800) return null
+  let d = ((hi & 0x7ff) << 12) | ((lo & 0x7ff) << 1)
+  if (d & 0x400000) d -= 0x800000
+  return o + 4 + d
+}
+const codBL = (desde, hasta) => {
+  const d = hasta - (desde + 4)
+  return [0xf000 | ((d >> 12) & 0x7ff), 0xf800 | ((d >> 1) & 0x7ff)]
+}
+function buscarMaletin(b, oIniciales, archivo) {
+  const elegido = oIniciales - 0x24
+  if (elegido < 0 || !ELEGIDO.every((x, k) => h16(b, elegido + k * 2) === x)) return null
+  for (let o = 0; o + 42 <= b.length; o += 2) {
+    if (![0, 1, 2].every((k) => bloqueDibujo(k).every((x, j) => h16(b, o + k * 14 + j * 2) === x))) continue
+    const dibujar = destinoBL(b, o + 10)
+    if (dibujar === null || [1, 2].some((k) => destinoBL(b, o + k * 14 + 10) !== dibujar)) continue
+    return { archivo, bloques: o, elegido, dibujar }
+  }
+  return null
+}
+// Los tres bloques (42 bytes) pasan a ser: for (r4 = 0; r4 < 3; r4++) dibujar(r5 + 0x204 + 4·r4, r5, elegido(r4)).
+// r4, r6 y r7 están libres ahí (justo después se vuelven a poner) y las dos funciones los guardan.
+function parchearMaletin(b, m) {
+  const o = m.bloques
+  const cod = [0x2400, 0x1c20, ...codBL(o + 4, m.elegido), 0x1c02, 0x00a0, 0x1940, 0x2181, 0x0089, 0x1840, 0x1c29, ...codBL(o + 22, m.dibujar), 0x1c64, 0x2c03]
+  cod.push(0xdb00 | (((o + 2 - (o + cod.length * 2 + 4)) >> 1) & 0xff))
+  while (cod.length < 21) cod.push(0x46c0)
+  cod.forEach((x, k) => {
+    b[o + k * 2] = x & 0xff
+    b[o + k * 2 + 1] = x >> 8
+  })
+}
+// Textos del maletín («Tiny Leaf Pokémon TURTWIG! Will you take this Pokémon?»): la categoría y el nombre de los
+// nuevos, con el color de su tipo. msg.narc: 362, nombres; 621, categorías; la escena, el archivo pequeño que
+// nombra a los tres
+const COLOR_TIPO = { grass: 3, bug: 3, fire: 1, water: 2, ice: 2 }
+function textosMaletin(msg, iniciales, tipoDe) {
+  const narc = leerNARC(msg)
+  const nombres = narc.archivos[362] && leerTextos(narc.archivos[362]).textos
+  const categorias = narc.archivos[621] && leerTextos(narc.archivos[621]).textos
+  if (!nombres || !categorias || nombres.length < NUM_ESPECIES || categorias.length < NUM_ESPECIES) return null
+  const contiene = (cs, v) => v.length > 0 && cs.some((_, i) => v.every((c, k) => cs[i + k] === c))
+  const w = narc.archivos.findIndex((f) => {
+    if (f.length > 4000) return false
+    const t = leerTextos(f).textos
+    return t.length <= 16 && INICIALES_DP.every((e) => t.some((cs) => contiene(cs, nombres[e])))
+  })
+  if (w < 0) return null
+  const t = leerTextos(narc.archivos[w])
+  let n = 0
+  t.textos = t.textos.map((cs) => {
+    const k = INICIALES_DP.findIndex((e) => contiene(cs, nombres[e]))
+    if (k < 0) return cs
+    const viejo = INICIALES_DP[k]
+    const nuevo = iniciales[k]
+    const r = cambiarNombres(cs, [
+      [categorias[viejo], categorias[nuevo]],
+      [nombres[viejo], nombres[nuevo]]
+    ])
+    n += r.n
+    // el color (FFFE FF00, 1 parámetro, color ≠ 0) por el tipo del nuevo
+    const color = tipoDe(nuevo).map((x) => COLOR_TIPO[x]).find(Boolean) || 0
+    const c = r.codigos
+    for (let i = 0; i + 3 < c.length; i++) if (c[i] === 0xfffe && c[i + 1] === 0xff00 && c[i + 2] === 1 && c[i + 3] !== 0) c[i + 3] = color
+    return c
+  })
+  if (!n) return null
+  narc.archivos[w] = escribirTextos(t)
+  return escribirNARC(narc)
+}
+
 /**
  * Analiza una ROM de Diamante o Perla. datos = { mapasDP, lugares } (gen4.json). Devuelve lo que necesita el
  * motor (números de archivo, iniciales, la tabla de mapas…) y lo que enseña el Randomizer.
@@ -85,9 +170,14 @@ export const analizarDS = (datosRom, datos = {}) => {
   const iniciales = []
   const patron = new Uint8Array(12)
   INICIALES_DP.forEach((e, k) => pon32(patron, k * 4, e))
+  let maletin = null
   for (const ov of nds.overlays) {
     const b = nds.leer(ov.archivo)
-    for (let o = 0; o + 12 <= b.length; o += 4) if (patron.every((x, k) => b[o + k] === x)) iniciales.push({ archivo: ov.archivo, o })
+    for (let o = 0; o + 12 <= b.length; o += 4)
+      if (patron.every((x, k) => b[o + k] === x)) {
+        iniciales.push({ archivo: ov.archivo, o })
+        if (!maletin) maletin = buscarMaletin(b, o, ov.archivo)
+      }
   }
 
   // Zonas de cada tabla de salvajes, por la tabla de cabeceras de mapa del ARM9
@@ -113,6 +203,8 @@ export const analizarDS = (datosRom, datos = {}) => {
     juego: { codigo, clave: j.clave, nombre: j.nombre, idioma: IDIOMAS[codigo[3]] || 'en', familia: 'dp' },
     archivos,
     iniciales: iniciales.length ? iniciales : null,
+    maletin,
+    textos: nds.archivos.find((x) => x.ruta === 'msgdata/msg.narc')?.id ?? null,
     zonas,
     salvajes: { n: nSalvajes, conZona: Object.keys(zonas).length },
     entrenadores: { n: nEntrenadores }
@@ -315,7 +407,15 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         iniciales.forEach((e, k) => pon32(b, x.o + k * 4, e))
         porArchivo.set(x.archivo, b)
       }
+      if (an.maletin) {
+        const b = porArchivo.get(an.maletin.archivo) || nds.leer(an.maletin.archivo)
+        parchearMaletin(b, an.maletin)
+        porArchivo.set(an.maletin.archivo, b)
+      } else avisos.push('No encuentro el dibujo del maletín: enseñará los iniciales de siempre (te dará los nuevos).')
       for (const [a, b] of porArchivo) cambiados.set(a, b)
+      const msg = an.textos !== null && an.textos !== undefined ? textosMaletin(nds.leer(an.textos), iniciales, (i) => base[i].tipos.map(nombreTipo)) : null
+      if (msg) cambiados.set(an.textos, msg)
+      else avisos.push('No encuentro los textos del maletín: dirán los nombres de siempre.')
     }
   }
 

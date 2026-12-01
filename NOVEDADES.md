@@ -1,3 +1,9 @@
+## Novedades de la 1.42.2
+
+- **Randomizer de Diamante y Perla: el maletín enseña los iniciales nuevos.** Antes te daba el nuevo, pero en el maletín salían Turtwig, Chimchar y Piplup. Ahora salen los nuevos, con su nombre y su categoría en el texto («Live Coal Pokémon MAGBY!»), en el color de su tipo.
+- La animación de la pantalla de título también sale con los nuevos.
+- Hay que crear la ROM otra vez. Con «Usar su semilla», todo lo demás sale igual.
+
 ## Novedades de la 1.42.1
 
 - **Diamante y Perla ya se pueden aleatorizar desde la partida.** En la 1.42.0 el Randomizer aceptaba la ROM de DS, pero Nueva partida y el botón de la run seguían diciendo que solo valían los juegos de GBA. Ahora:
