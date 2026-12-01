@@ -76,7 +76,7 @@ export const claseSegunGen = (clase, tipo, gen) =>
 export const comoJefe = async (nombre, equipo, datosCalc, random = null) => {
   const [movs, objs] = await Promise.all([movimientos(), cargarObjetosJuego()])
   // su objeto: por su número de la 3.ª gen (registro de la ROM) o por su nombre (apuntado a mano)
-  const objeto = (p) => (p.objetoId ? objs.deGen3(p.objetoId) : null) || (p.objeto ? objs.porNombre(p.objeto) : null)
+  const objeto = (p) => (p.objetoClave ? objs.deSav({ objetoClave: p.objetoClave }) : null) || (p.objetoId ? objs.deGen3(p.objetoId) : null) || (p.objeto ? objs.porNombre(p.objeto) : null)
   const norm = (s = '') => ('' + s).toLowerCase().replace(/[^a-z0-9]/g, '')
   return {
     name: nombre,

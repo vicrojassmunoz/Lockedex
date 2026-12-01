@@ -73,6 +73,11 @@ export const encuentrosDeRegistro = async (r) => {
   if (!r) return { zonas: {}, especies: {} }
   const k = `${r.semilla}|${r.fecha}`
   if (cache.has(k)) return cache.get(k)
+  if (r.formato === 'nds') {
+    const ds = encuentrosDS(r)
+    cache.set(k, ds)
+    return ds
+  }
   const tabla = (await mapas())[ZONAS_DE[r.juego?.clave]] || {}
   const sumas = {} // zona → alias → método → { min, max, prob }
   const cabeceras = {} // zona → método → nº de mapas con ese método (para promediar las probabilidades)
@@ -126,6 +131,42 @@ export const encuentrosDeRegistro = async (r) => {
   cache.set(k, out)
   return out
 }
+
+// DS (aleatorizarDS.js): cada tabla trae sus zonas por nombre. Hierba (con la de día y la de noche en los huecos
+// 3 y 4, 10 % cada una), surf y las tres cañas (5 huecos cada una); el enjambre, el Pokéradar y la ranura de GBA
+// no salen (hacen falta la tele, el Pokéradar o un cartucho de GBA)
+const PROB_DS = { tierra: PROB.tierra, agua: [60, 30, 5, 4, 1], vieja: [60, 30, 5, 4, 1], buena: [40, 40, 15, 4, 1], super: [40, 40, 15, 4, 1] }
+const encuentrosDS = (r) => {
+  const zonas = {}
+  const especies = {}
+  const sumar = (zona, alias, m, min, max, prob) => {
+    if (!alias || alias.startsWith('#')) return
+    especies[zona] ||= []
+    if (!especies[zona].includes(alias)) especies[zona].push(alias)
+    const a = norm(alias)
+    zonas[zona] ||= {}
+    zonas[zona][a] ||= []
+    const f = zonas[zona][a].find((x) => x[0] === m)
+    if (f) {
+      f[1] = Math.min(f[1], min)
+      f[2] = Math.max(f[2], max)
+      f[3] += prob
+    } else zonas[zona][a].push([m, min, max, prob, []])
+  }
+  for (const s of r.salvajes || [])
+    for (const zona of s.zonas || []) {
+      ;(s.tierra || []).forEach(([min, max, a], h) => sumar(zona, a, 'walk', min, max, PROB_DS.tierra[h] || 0))
+      const nivel3 = s.tierra?.[2]
+      for (const a of [...(s.dia || []), ...(s.noche || [])]) if (nivel3) sumar(zona, a, 'walk', nivel3[0], nivel3[1], 5)
+      ;(s.agua || []).forEach(([min, max, a], h) => sumar(zona, a, 'surf', min, max, PROB_DS.agua[h] || 0))
+      ;['old-rod', 'good-rod', 'super-rod'].forEach((m, k) => (s.pesca?.[k] || []).forEach(([min, max, a], h) => sumar(zona, a, m, min, max, PROB_DS[['vieja', 'buena', 'super'][k]][h] || 0)))
+    }
+  if (r.iniciales?.length) {
+    especies.Starter = [...r.iniciales]
+    zonas.Starter = Object.fromEntries(r.iniciales.map((a) => [norm(a), [['gift', 5, 5, 33, []]]]))
+  }
+  return { zonas, especies }
+}
 export const encuentrosRandom = async () => encuentrosDeRegistro(randomActivo())
 
 // Tipo de la casilla del inicial elegido (planta, fuego o agua: el rival depende de ella)
@@ -152,7 +193,9 @@ export const equiposDelRandom = (r, inicial = 'fire', nombreMov = (id) => id) =>
       ...(m.movimientos?.length ? { movimientos: m.movimientos.map(nombreMov).filter(Boolean) } : {}),
       ...(m.objeto && r.nombresObjetos?.[m.objeto] ? { objeto: r.nombresObjetos[m.objeto] } : {}),
       // el número del objeto en la 3.ª gen, para la calculadora (el nombre es el de la ROM, en su idioma)
-      ...(m.objeto ? { objetoId: m.objeto } : {})
+      ...(m.objeto && !m.objetoClave ? { objetoId: m.objeto } : {}),
+      // en DS, la clave de objetos.json (los números de la 4.ª gen son otros)
+      ...(m.objetoClave ? { objetoClave: m.objetoClave } : {})
     }))
   }
   return out

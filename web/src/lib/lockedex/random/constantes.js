@@ -36,7 +36,9 @@ export const IDIOMAS = { E: 'inglés', S: 'español', F: 'francés', D: 'alemán
 export const CLASES = {
   rs: { lider: [25], altoMando: [24], campeon: [32], importante: [2, 4, 46, 49, 51] },
   e: { lider: [0x20], altoMando: [0x1f], campeon: [0x26], importante: [0x0b, 0x0d, 0x31, 0x32, 0x35] },
-  frlg: { lider: [84], altoMando: [87], campeon: [90], importante: [81, 83, 89] }
+  frlg: { lider: [84], altoMando: [87], campeon: [90], importante: [81, 83, 89] },
+  // Diamante y Perla (aleatorizarDS.js)
+  dp: { lider: [62, 64, 74, 75, 76, 77, 78, 79], altoMando: [65, 66, 67, 68], campeon: [69], importante: [63, 72, 86, 87, 88, 95, 96] }
 }
 
 // Especies internas: 1–251 como en la Pokédex nacional, 252–276 vacías y 277–411 las de Hoenn
