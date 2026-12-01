@@ -1,3 +1,7 @@
+## Novedades de la 1.46.1
+
+- **Evoluciones por intercambio en un Randomlocke de Diamante o Perla:** si tu ROM se creó con «Evolucionar sin intercambiar», la lista de la regla y el botón «Evolucionar en el .sav» ya no ofrecen las que el juego hace solo (Kadabra al Nv. 37, Onix subiendo de nivel de día con el Revestimiento Metálico…). Ya pasaba así en GBA.
+
 ## Novedades de la 1.46.0
 
 - **Reglas, más limpias.** Al crear una partida («Personalizar») y en los ajustes de la run, las reglas se ven como el Randomizer:
