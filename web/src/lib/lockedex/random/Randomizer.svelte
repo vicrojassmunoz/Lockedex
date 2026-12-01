@@ -171,6 +171,7 @@
         })
       }
       resultado = { ...w, registro, guardadoEnRun: coincide }
+      recordarUltimos()
       previo = coincide ? registro : previo
       estado = 'hecho'
     } catch (e) {
@@ -227,6 +228,7 @@
       })
     }
     resultado = { ...w, registro, guardadoEnRun: coincide }
+    recordarUltimos()
     previo = coincide ? registro : previo
     estado = 'hecho'
   }
@@ -492,14 +494,77 @@
     }
   ]
   let rapido = ''
+  let rapidoTexto = ''
   let temporizadorRapido
+  const avisar = (id, texto) => {
+    rapido = id
+    rapidoTexto = texto
+    clearTimeout(temporizadorRapido)
+    temporizadorRapido = setTimeout(() => (rapido = rapidoTexto = ''), 2500)
+  }
+
+  // Ajustes guardados: los que guarda el usuario con un nombre y los de su última ROM (en este ordenador)
+  const CLAVE_MIOS = 'lockedex.randomizer.ajustes'
+  const CLAVE_ULTIMOS = 'lockedex.randomizer.ultimos'
+  const leerLS = (k, def) => {
+    try {
+      const v = JSON.parse(localStorage.getItem(k) || 'null')
+      return v ?? def
+    } catch {
+      return def
+    }
+  }
+  const escribirLS = (k, v) => {
+    try {
+      localStorage.setItem(k, JSON.stringify(v))
+    } catch {}
+  }
+  let mios = (() => {
+    const l = leerLS(CLAVE_MIOS, [])
+    return Array.isArray(l) ? l.filter((m) => m?.nombre && m.ajustes) : []
+  })()
+  let ultimos = leerLS(CLAVE_ULTIMOS, null)
+  const sinSemilla = (aj) => {
+    const { semilla, ...resto } = copia(aj)
+    return resto
+  }
+  const ponerAjustes = (guardados) => {
+    const nuevo = completarAjustes({ ...copia(guardados), semilla: ajustes.semilla })
+    ajustes = esDS ? soloDS(nuevo) : nuevo
+  }
+  let guardando = false
+  let nombreMio = ''
+  const guardarMio = () => {
+    const nombre = nombreMio.trim().slice(0, 30)
+    if (!nombre) return
+    mios = [...mios.filter((m) => m.nombre !== nombre), { id: `m${Date.now()}`, nombre, ajustes: sinSemilla(ajustes) }]
+    escribirLS(CLAVE_MIOS, mios)
+    guardando = false
+    nombreMio = ''
+    avisar(mios[mios.length - 1].id, t(`Guardados como «${nombre}». La semilla no se guarda: cada ROM sale distinta.`, `Saved as «${nombre}». The seed is not saved: each ROM comes out different.`))
+  }
+  const aplicarMio = (m) => {
+    ponerAjustes(m.ajustes)
+    avisar(m.id, t(`Puestos tus ajustes «${m.nombre}».`, `Your «${m.nombre}» settings applied.`))
+  }
+  const borrarMio = (m) => {
+    mios = mios.filter((x) => x.id !== m.id)
+    escribirLS(CLAVE_MIOS, mios)
+  }
+  const aplicarUltimos = () => {
+    ponerAjustes(ultimos)
+    avisar('ultimos', t('Puestos los ajustes de tu última ROM.', 'Your last ROM settings applied.'))
+  }
+  const recordarUltimos = () => {
+    ultimos = sinSemilla(ajustes)
+    escribirLS(CLAVE_ULTIMOS, ultimos)
+  }
+
   const aplicarRapido = (r) => {
     const nuevo = copia(ajustes)
     for (const [k, v] of Object.entries(r.aplicar)) nuevo[k] = { ...nuevo[k], ...v }
     ajustes = esDS ? soloDS(nuevo) : nuevo
-    rapido = r.id
-    clearTimeout(temporizadorRapido)
-    temporizadorRapido = setTimeout(() => (rapido = ''), 2500)
+    avisar(r.id, t(`Puesto «${r.nombre}»: retócalo a tu gusto.`, `«${r.nombre}» applied: tweak it as you like.`))
   }
   $: encontrados = analisis ? listaEncontrado.filter(([, , , f]) => f(analisis)).length : 0
 </script>
@@ -634,7 +699,25 @@
       {#each RAPIDOS as r}
         <button class:lx-on={rapido === r.id} title={r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
       {/each}
-      {#if rapido}<small role="status">{t(`Puesto «${RAPIDOS.find((x) => x.id === rapido)?.nombre}»: retócalo a tu gusto.`, `«${RAPIDOS.find((x) => x.id === rapido)?.nombre}» applied: tweak it as you like.`)}</small>{/if}
+      {#if ultimos}<button class="lx-rnd-mio" class:lx-on={rapido === 'ultimos'} title={t('Los que usaste para tu última ROM', 'The ones you used for your last ROM')} on:click={aplicarUltimos}>{t('Mi última ROM', 'My last ROM')}</button>{/if}
+      {#each mios as m (m.id)}
+        <span class="lx-rnd-mio-par">
+          <button class="lx-rnd-mio" class:lx-on={rapido === m.id} title={t('Tus ajustes guardados', 'Your saved settings')} on:click={() => aplicarMio(m)}>{m.nombre}</button>
+          <button class="lx-rnd-mio-x" title={t(`Borrar «${m.nombre}»`, `Delete «${m.nombre}»`)} aria-label={t(`Borrar «${m.nombre}»`, `Delete «${m.nombre}»`)} on:click={() => borrarMio(m)}>×</button>
+        </span>
+      {/each}
+      {#if guardando}
+        <form class="lx-rnd-guardar" on:submit|preventDefault={guardarMio}>
+          <!-- svelte-ignore a11y-autofocus -->
+          <input bind:value={nombreMio} maxlength="30" autofocus placeholder={t('Nombre (p. ej. Mi Randomlocke)', 'Name (e.g. My Randomlocke)')} aria-label={t('Nombre de los ajustes', 'Settings name')} />
+          <button type="submit" disabled={!nombreMio.trim()}>{t('Guardar', 'Save')}</button>
+          <button type="button" on:click={() => ((guardando = false), (nombreMio = ''))}>{t('Cancelar', 'Cancel')}</button>
+        </form>
+      {:else}
+        <button class="lx-rnd-guardar-btn" title={t('Guarda los ajustes de ahora con un nombre para usarlos otra vez', 'Save the current settings with a name to use them again')} on:click={() => (guardando = true)}>+ {t('Guardar estos ajustes', 'Save these settings')}</button>
+      {/if}
+      {#if rapidoTexto}<small role="status">{rapidoTexto}</small>{/if}
+
     </div>
 
     <div class="lx-rnd-editor">
@@ -1141,6 +1224,51 @@
     background: var(--tinta);
     color: var(--papel);
   }
+  /* los del usuario: con borde de rayas, para que se distingan de los que trae Lockedex */
+  .lx-rnd-rapidos .lx-rnd-mio {
+    border-style: dashed;
+  }
+  .lx-rnd-mio-par {
+    display: inline-flex;
+    align-items: center;
+  }
+  .lx-rnd-rapidos .lx-rnd-mio-par .lx-rnd-mio {
+    border-radius: 999px 0 0 999px;
+  }
+  .lx-rnd-rapidos .lx-rnd-mio-x {
+    padding: 0 8px;
+    border-left: 0;
+    border-style: dashed;
+    border-radius: 0 999px 999px 0;
+  }
+  .lx-rnd-rapidos .lx-rnd-guardar-btn {
+    border-color: transparent;
+    background: transparent;
+    color: var(--rosa);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :global(.dark) .lx-rnd-rapidos .lx-rnd-guardar-btn {
+    color: #f08cb0;
+  }
+  .lx-rnd-guardar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .lx-rnd-guardar input {
+    width: 14em;
+    padding: 0 8px;
+    border: 2px solid var(--tinta);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--texto);
+    font: inherit;
+  }
+  :global(.dark) .lx-rnd-guardar input {
+    background: #18202b;
+  }
+
 
   /* El menú de secciones y su panel */
   .lx-rnd-editor {

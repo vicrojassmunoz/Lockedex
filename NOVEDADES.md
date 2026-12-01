@@ -1,3 +1,14 @@
+## Novedades de la 1.46.0
+
+- **Reglas, más limpias.** Al crear una partida («Personalizar») y en los ajustes de la run, las reglas se ven como el Randomizer:
+  - a la izquierda, los grupos (Cláusulas, Dificultad, Variantes) con cuántas reglas llevas activas;
+  - a la derecha, una fila por regla, con los valores en línea (el elegido en rojo) y debajo lo que hace;
+  - ya no van en una caja pequeña con barra propia.
+- **Randomizer: tus ajustes guardados.** Además de Suave, Randomlocke y Caos:
+  - «+ Guardar estos ajustes» los guarda con el nombre que quieras y salen al lado de los otros, con su × para borrarlos;
+  - «Mi última ROM» pone los ajustes con los que creaste la última;
+  - la semilla no se guarda, así que cada ROM sale distinta. Para repetir una, sigue estando «Usar su semilla».
+
 ## Novedades de la 1.45.0
 
 - **Randomizer de Diamante y Perla, ya igualado con el de GBA** (falta solo la Poción del PC):

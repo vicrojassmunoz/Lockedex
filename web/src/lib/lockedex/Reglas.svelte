@@ -1,11 +1,14 @@
 <script>
   // Editor de reglas de una run. En la ventana de ajustes guarda al momento;
   // al crear partida (modo "borrador") solo avisa de los cambios.
+  // Como el Randomizer: a la izquierda los grupos (con cuántas reglas lleva cada uno) y a la derecha sus filas,
+  // con los valores en línea y el elegido en rojo, y debajo lo que hace.
   import { createEventDispatcher } from 'svelte'
   import { REGLAS, GRUPOS_REGLAS, PLANTILLAS, leerReglas, guardarReglas } from './reglas.js'
   import { COLOR_TIPO } from './colores.js'
   import { idioma, traducirNombre } from './idioma.js'
   import ListaEvoIntercambio from './ListaEvoIntercambio.svelte'
+  import Opcion from './random/Opcion.svelte'
 
   export let id = ''
   export let borrador = false
@@ -14,6 +17,11 @@
   const dispatch = createEventDispatcher()
   const es = idioma() === 'es'
   const TIPOS = Object.keys(COLOR_TIPO)
+  const SI_NO = [
+    [false, es ? 'No' : 'Off'],
+    [true, es ? 'Sí' : 'On']
+  ]
+  const OPCIONES_TIPO = [['', es ? 'No' : 'Off'], ...TIPOS.map((tp) => [tp, traducirNombre(tp.charAt(0).toUpperCase() + tp.slice(1))])]
 
   const guardar = () => {
     if (!borrador && id) guardarReglas(id, reglas)
@@ -27,8 +35,10 @@
     guardar()
   }
 
-  const alternar = (r) => {
-    reglas[r.id] = !reglas[r.id]
+  const poner = (r, v) => {
+    const antes = reglas[r.id]
+    reglas[r.id] = r.tipo === 'tipo' || r.tipo === 'opciones' ? v : !!v
+    if (String(antes ?? '') === String(reglas[r.id] ?? '')) return
     if (r.id === 'randomlocke') {
       if (!reglas.randomlocke) reglas.entrenadoresAleatorios = false
       dispatch('ajuste', { indice: 1, valor: reglas.randomlocke ? '0' : '1' })
@@ -37,66 +47,78 @@
     guardar()
   }
 
-  const elegirOpcion = (r) => (e) => {
-    reglas[r.id] = e.target.value
-    reglas.plantilla = 'libre'
-    guardar()
-  }
-
-  const elegirTipo = (e) => {
-    reglas.monotipo = e.target.value
-    reglas.plantilla = 'libre'
-    guardar()
-  }
+  const valorDe = (r) => (r.tipo === 'tipo' || r.tipo === 'opciones' ? (reglas[r.id] ?? '') : !!reglas[r.id])
+  const opcionesDe = (r) => (r.tipo === 'opciones' ? r.opciones.map(([v, oes, oen]) => [v, es ? oes : oen]) : r.tipo === 'tipo' ? OPCIONES_TIPO : SI_NO)
+  const activa = (r) => (r.tipo === 'tipo' || r.tipo === 'opciones' ? !!reglas[r.id] : !!reglas[r.id])
 
   $: grupos = Object.entries(GRUPOS_REGLAS).map(([g, nombre]) => [g, nombre, REGLAS.filter((r) => r.grupo === g)])
+  let grupo = Object.keys(GRUPOS_REGLAS)[0]
+  $: actual = grupos.find(([g]) => g === grupo)
+  const resumen = (lista, _r) => {
+    const n = lista.filter((r) => (!r.depende || reglas[r.depende]) && activa(r)).length
+    return n ? (es ? `${n} activa${n === 1 ? '' : 's'}` : `${n} on`) : es ? 'Ninguna' : 'None'
+  }
 </script>
 
 <section class="lx-reglas" data-lx-original>
   <div class="lx-r-cab">
     <h3>{es ? 'Reglas de la run' : 'Run rules'}</h3>
-    <div class="lx-r-plantillas">
+    <div class="lx-r-plantillas" role="radiogroup" aria-label={es ? 'Plantillas' : 'Templates'}>
       {#each Object.entries(PLANTILLAS) as [k, p]}
-        <button class:lx-sel={reglas.plantilla === k} on:click={() => elegirPlantilla(k)}>{es ? p.es : p.en}</button>
+        <button role="radio" aria-checked={reglas.plantilla === k} class:lx-sel={reglas.plantilla === k} on:click={() => elegirPlantilla(k)}>{es ? p.es : p.en}</button>
       {/each}
     </div>
   </div>
 
-  {#each grupos as [g, nombre, lista]}
-    <h4>{es ? nombre[0] : nombre[1]}</h4>
-    <div class="lx-r-lista">
-      {#each lista as r}
-        {#if !r.depende || reglas[r.depende]}
-          <div class="lx-r-regla" class:lx-on={r.tipo === 'tipo' || r.tipo === 'opciones' ? !!reglas[r.id] : reglas[r.id]} class:lx-r-hija={r.depende}>
-            {#if r.tipo === 'opciones'}
-              <select value={reglas[r.id] || ''} on:change={elegirOpcion(r)}>
-                {#each r.opciones as [valor, oes, oen]}<option value={valor}>{es ? oes : oen}</option>{/each}
-              </select>
-            {:else if r.tipo === 'tipo'}
-              <select value={reglas[r.id] || ''} on:change={elegirTipo}>
-                <option value="">{es ? 'No' : 'Off'}</option>
-                {#each TIPOS as tp}<option value={tp}>{traducirNombre(tp.charAt(0).toUpperCase() + tp.slice(1))}</option>{/each}
-              </select>
-            {:else}
-              <button class="lx-r-interruptor" role="switch" aria-checked={!!reglas[r.id]} on:click={() => alternar(r)}><i /></button>
-            {/if}
-            <div>
-              <b>{es ? r.es : r.en}</b>
-              <small>{es ? r.desc[0] : r.desc[1]}</small>
-              {#if r.lista === 'evoIntercambio'}<ListaEvoIntercambio partidaId={id} valor={reglas[r.id]} />{/if}
-            </div>
-          </div>
-        {/if}
+  <div class="lx-r-editor">
+    <nav class="lx-r-menu" aria-label={es ? 'Grupos de reglas' : 'Rule groups'}>
+      {#each grupos as [g, nombre, lista]}
+        <button class:lx-sel={grupo === g} class:lx-cambia={lista.some((r) => (!r.depende || reglas[r.depende]) && activa(r))} aria-current={grupo === g ? 'true' : undefined} on:click={() => (grupo = g)}>
+          <span>{es ? nombre[0] : nombre[1]}</span>
+          <small>{resumen(lista, reglas)}</small>
+        </button>
       {/each}
+    </nav>
+
+    <div class="lx-r-panel">
+      {#if actual}
+        <h4>{es ? actual[1][0] : actual[1][1]}</h4>
+        {#each actual[2] as r (r.id)}
+          {#if !r.depende || reglas[r.depende]}
+            <div class="lx-r-fila" class:lx-r-hija={r.depende}>
+              <Opcion etiqueta={es ? r.es : r.en} opciones={opcionesDe(r)} value={valorDe(r, reglas)} ayuda={es ? r.desc[0] : r.desc[1]} on:cambio={(e) => poner(r, e.detail)} />
+              {#if r.lista === 'evoIntercambio'}<div class="lx-r-extra"><ListaEvoIntercambio partidaId={id} valor={reglas[r.id]} /></div>{/if}
+            </div>
+          {/if}
+        {/each}
+      {/if}
     </div>
-  {/each}
+  </div>
 </section>
 
 <style>
+  /* La paleta del Randomizer (opciones de los juegos de GBA) */
   .lx-reglas {
+    --papel: #f8f8f0;
+    --tinta: #283850;
+    --texto: #303840;
+    --rosa: #c04870;
+    --lateral: #e6eaf2;
+    --rojo: #d83030;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 10px;
+    color: var(--texto);
+    font-family: 'LX Pixel', 'VT323', monospace;
+    font-size: 18px;
+    line-height: 22px;
+  }
+  :global(.dark) .lx-reglas {
+    --papel: #1c2430;
+    --tinta: #8090a8;
+    --texto: #e0e6ee;
+    --lateral: #232d3b;
+    --rojo: #ff7070;
   }
   .lx-r-cab {
     display: flex;
@@ -106,95 +128,139 @@
     flex-wrap: wrap;
   }
   h3 {
-    font-family: 'VT323', monospace;
     font-size: 26px;
     line-height: 1;
   }
-  h4 {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    opacity: 0.6;
-    margin-top: 6px;
-  }
   .lx-r-plantillas {
     display: flex;
-    gap: 4px;
+    gap: 6px;
     flex-wrap: wrap;
   }
   .lx-r-plantillas button {
-    font-size: 13px;
-    padding: 4px 10px;
-    border-radius: 8px;
-    border: 2px solid #1b1b1f;
+    padding: 2px 12px;
+    border: 2px solid var(--tinta);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--texto);
+    font: inherit;
   }
   .lx-r-plantillas button.lx-sel {
-    background: #dc0a2d;
-    color: #fff;
+    background: var(--tinta);
+    color: var(--papel);
   }
-  .lx-r-lista {
+  .lx-r-plantillas button:focus-visible {
+    outline: 2px solid var(--rojo);
+    outline-offset: 2px;
+  }
+  .lx-r-editor {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 6px;
-  }
-  .lx-r-regla {
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    padding: 8px 10px;
+    grid-template-columns: 190px minmax(0, 1fr);
+    min-height: 320px;
+    border: 3px solid var(--tinta);
     border-radius: 10px;
-    background: rgba(0, 0, 0, 0.04);
-    border: 2px solid transparent;
+    overflow: hidden;
+    background: #fff;
   }
-  .lx-r-regla.lx-on {
-    border-color: #1b1b1f;
-    background: rgba(220, 10, 45, 0.06);
+  :global(.dark) .lx-r-editor {
+    background: #18202b;
+  }
+  .lx-r-menu {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+    background: var(--lateral);
+    border-right: 3px solid var(--tinta);
+  }
+  .lx-r-menu button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 6px 10px 6px 26px;
+    border: 0;
+    background: transparent;
+    color: var(--texto);
+    text-align: left;
+    font: inherit;
+  }
+  .lx-r-menu button small {
+    color: #8090a4;
+  }
+  .lx-r-menu button.lx-cambia small {
+    color: var(--rosa);
+  }
+  :global(.dark) .lx-r-menu button.lx-cambia small {
+    color: #f08cb0;
+  }
+  .lx-r-menu button:hover {
+    background: rgba(40, 56, 80, 0.07);
+  }
+  .lx-r-menu button.lx-sel {
+    background: #fff;
+  }
+  :global(.dark) .lx-r-menu button.lx-sel {
+    background: #18202b;
+  }
+  /* el cursor ▶ del menú del juego, en el grupo abierto */
+  .lx-r-menu button.lx-sel::before {
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 11px;
+    border-left: 9px solid var(--rojo);
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+  }
+  .lx-r-menu button:focus-visible {
+    outline: 2px solid var(--tinta);
+    outline-offset: -3px;
+  }
+  .lx-r-panel {
+    padding: 10px 18px 14px;
+    min-width: 0;
+  }
+  .lx-r-panel h4 {
+    margin-bottom: 2px;
+    padding-bottom: 6px;
+    border-bottom: 3px solid var(--tinta);
+    font-size: 22px;
+    line-height: 26px;
+  }
+  .lx-r-fila {
+    border-bottom: 2px dotted #c8d0dc;
+  }
+  .lx-r-fila:last-child {
+    border-bottom: 0;
+  }
+  :global(.dark) .lx-r-fila {
+    border-bottom-color: #3a4658;
+  }
+  /* la línea de puntos ya la pone la fila: la de Opcion, fuera */
+  .lx-r-fila :global(.lx-op) {
+    border-bottom: 0;
   }
   .lx-r-hija {
-    margin-left: 18px;
+    padding-left: 18px;
+    border-left: 3px solid var(--lateral);
   }
-  .lx-r-regla b {
-    display: block;
+  .lx-r-extra {
+    padding: 0 0 8px;
+    font-family: system-ui, sans-serif;
     font-size: 14px;
+    line-height: 18px;
   }
-  .lx-r-regla small {
-    display: block;
-    font-size: 12px;
-    opacity: 0.7;
-    line-height: 1.3;
-  }
-  .lx-r-regla select {
-    font-size: 13px;
-    border: 2px solid #d4d4d8;
-    border-radius: 8px;
-    padding: 2px 4px;
-    background: transparent;
-  }
-  .lx-r-interruptor {
-    flex: none;
-    width: 38px;
-    height: 22px;
-    border-radius: 11px;
-    background: #d4d4d8;
-    position: relative;
-    transition: background 0.15s;
-    margin-top: 2px;
-  }
-  .lx-r-interruptor i {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: #fff;
-    transition: transform 0.15s;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  }
-  .lx-on .lx-r-interruptor {
-    background: #dc0a2d;
-  }
-  .lx-on .lx-r-interruptor i {
-    transform: translateX(16px);
+  @media (max-width: 640px) {
+    .lx-r-editor {
+      grid-template-columns: 1fr;
+    }
+    .lx-r-menu {
+      flex-direction: row;
+      overflow-x: auto;
+      border-right: 0;
+      border-bottom: 3px solid var(--tinta);
+    }
+    .lx-r-menu button {
+      flex: none;
+    }
   }
 </style>
