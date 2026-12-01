@@ -1,3 +1,9 @@
+## Novedades de la 1.42.1
+
+- **Diamante y Perla ya se pueden aleatorizar desde la partida.** En la 1.42.0 el Randomizer aceptaba la ROM de DS, pero Nueva partida y el botón de la run seguían diciendo que solo valían los juegos de GBA. Ahora:
+  - en **Nueva partida**, con Randomlocke y Diamante o Perla, puedes elegir «Crearla con Lockedex»;
+  - en una run de Diamante o Perla que ya tengas, sale el botón **Randomizer** junto a Diario y Ficha.
+
 ## Novedades de la 1.42.0
 
 - **El Randomizer ya acepta Diamante y Perla de DS** (.nds). Elige tu ROM como siempre; Lockedex crea una nueva al lado y la tuya no se toca. De momento cambia:

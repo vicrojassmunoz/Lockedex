@@ -19,8 +19,8 @@
 
   let reglasNuevas = { ...PLANTILLAS.clasico.reglas, plantilla: 'clasico' }
   let personalizar = false
-  // «Aleatorizar mi ROM»: la partida se abre con el randomizer de Lockedex (solo 3.ª gen de GBA)
-  const JUEGOS_RANDOM = ['ruby', 'saph', 'em', 'fr', 'lg']
+  // «Aleatorizar mi ROM»: la partida se abre con el randomizer de Lockedex (3.ª gen de GBA y Diamante/Perla)
+  const JUEGOS_RANDOM = ['ruby', 'saph', 'em', 'fr', 'lg', 'd', 'p']
   // Con Randomlocke se elige de dónde sale la ROM: del randomizer de Lockedex (se abre al crear la partida) o de
   // otro (ya la tienes). Antes era una casilla pequeña que se pasaba por alto
   let origenRom = 'lockedex'
@@ -270,9 +270,9 @@
         </button>
       </div>
       {#if !selected}
-        <p>{es ? 'El randomizer de Lockedex funciona con RojoFuego, VerdeHoja, Rubí, Zafiro y Esmeralda.' : 'The Lockedex randomizer works with FireRed, LeafGreen, Ruby, Sapphire and Emerald.'}</p>
+        <p>{es ? 'El randomizer de Lockedex funciona con RojoFuego, VerdeHoja, Rubí, Zafiro, Esmeralda, Diamante y Perla.' : 'The Lockedex randomizer works with FireRed, LeafGreen, Ruby, Sapphire, Emerald, Diamond and Pearl.'}</p>
       {:else if !juegoConRandomizer}
-        <p>{es ? 'Para este juego no hay randomizer de Lockedex (solo RojoFuego, VerdeHoja, Rubí, Zafiro y Esmeralda): usa tu ROM de otro.' : 'There is no Lockedex randomizer for this game (only FireRed, LeafGreen, Ruby, Sapphire and Emerald): use your ROM from another one.'}</p>
+        <p>{es ? 'Para este juego no hay randomizer de Lockedex (solo RojoFuego, VerdeHoja, Rubí, Zafiro, Esmeralda, Diamante y Perla): usa tu ROM de otro.' : 'There is no Lockedex randomizer for this game (only FireRed, LeafGreen, Ruby, Sapphire, Emerald, Diamond and Pearl): use your ROM from another one.'}</p>
       {/if}
     </section>
   {/if}
