@@ -88,7 +88,6 @@
     compat: { ...aj.compat, modo: 'mantener', mo: 'original' },
     objetosSuelo: { ...aj.objetosSuelo, modo: 'mantener' },
     tiendas: { ...aj.tiendas, modo: 'mantener' },
-    estaticos: { ...aj.estaticos, modo: 'mantener' },
     entrenadores: { ...aj.entrenadores, objetos: 'mantener', extraJefes: 0, extraResto: 0, nombres: false }
   })
   $: esDS = analisis?.formato === 'nds'
@@ -120,6 +119,7 @@
   const ENCONTRADO_DS = [
     ['salvajes', 'Pokémon salvajes', 'Wild Pokémon', (a) => (a.salvajes ? `${a.salvajes.conZona} ${t('zonas', 'areas')}` : null)],
     ['iniciales', 'Iniciales', 'Starters', (a) => (a.iniciales ? '✓' : null)],
+    ['estaticos', 'Regalos y Pokémon fijos', 'Gift and static Pokémon', (a) => (a.estaticos ? `${a.estaticos.length}` : null)],
     ['entrenadores', 'Entrenadores', 'Trainers', (a) => (a.entrenadores ? `${a.entrenadores.n}` : null)],
     ['evoluciones', 'Evoluciones', 'Evolutions', () => '✓'],
     ['capturas', 'Ratio de captura', 'Catch rate', () => '✓']
@@ -574,7 +574,7 @@
       </svg>
       <div class="lx-rnd-inicio-texto">
         <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
-        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o Diamante y Perla de DS (de esas, por ahora, salvajes, iniciales, entrenadores y evoluciones). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or Diamond and Pearl on DS (for those, wild Pokémon, starters, trainers and evolutions for now). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o Diamante y Perla de DS (de esas, por ahora, salvajes, iniciales, regalos y fijos, entrenadores y evoluciones). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or Diamond and Pearl on DS (for those, wild Pokémon, starters, gifts and statics, trainers and evolutions for now). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
           <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba o .nds)…', 'Choose ROM (.gba or .nds)…')}</button>
           {#if rom}<small>{rom.nombre}</small>{/if}
@@ -663,7 +663,12 @@
           {#if analisis.estaticos}
             <Opcion
               etiqueta={t('Regalos y fijos', 'Gifts and statics')}
-              ayuda={analisis.juego?.familia === 'frlg'
+              ayuda={analisis.juego?.familia === 'dp'
+                ? t(
+                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM): el Starly del primer combate, Eevee, los huevos de Happiny y Riolu, Drifloon, Rotom, Spiritomb, los legendarios… Cada especie pasa a ser siempre la misma. Dialga y Palkia, los que vagan y los fósiles, aún no.`,
+                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM): the first-battle Starly, Eevee, the Happiny and Riolu eggs, Drifloon, Rotom, Spiritomb, legendaries… Each species always becomes the same one. Dialga and Palkia, roamers and fossils, not yet.`
+                  )
+                : analisis.juego?.familia === 'frlg'
                 ? t(
                     `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM): el Magikarp de la Ruta 4, Eevee, Lapras, los fósiles, Hitmonlee y Hitmonchan, Snorlax, los legendarios… Cada especie pasa a ser siempre la misma.`,
                     `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM): the Route 4 Magikarp, Eevee, Lapras, fossils, Hitmonlee and Hitmonchan, Snorlax, legendaries… Each species always becomes the same one.`

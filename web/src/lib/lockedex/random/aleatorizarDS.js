@@ -65,11 +65,55 @@ export const esRomDS = (datos) => {
   return b.length >= 0x200 && u32(b, 0x20) === 0x4000 && /^[A-Z0-9]{4}$/.test(String.fromCharCode(...b.subarray(0x0c, 0x10)))
 }
 
+const h16 = (b, o) => b[o] | (b[o + 1] << 8)
+// En inglés, el artículo de delante del nombre («an EEVEE» → «a GIRAFARIG»). Códigos de la tabla de la 4.ª gen:
+// a 0x145, n 0x152, espacio 0x1DE; vocales mayúsculas A E I O U
+const VOCALES = [0x12b, 0x12f, 0x133, 0x139, 0x13f]
+const conArticulo = (viejo, nuevo, idioma) => {
+  const pares = [[viejo, nuevo]]
+  if (idioma === 'en' && viejo?.length && nuevo?.length) {
+    const art = VOCALES.includes(nuevo[0]) ? [0x145, 0x152, 0x1de] : [0x145, 0x1de]
+    pares.push([[0x145, 0x152, 0x1de, ...viejo], [...art, ...nuevo]], [[0x145, 0x1de, ...viejo], [...art, ...nuevo]])
+  }
+  return pares
+}
+
+// --- Regalos y Pokémon fijos de los guiones (fielddata/script/scr_seq_release.narc) ---
+// Órdenes con la especie detrás (números de pret/pokeplatinum, iguales en DP): 0x124 combate salvaje (especie,
+// nivel), 0x125 el primer combate (el Starly del Lago Veraz), 0x2BD combate de legendario, 0x96 dar Pokémon
+// (especie, nivel, objeto, variable) y 0x97 dar huevo (especie, texto). Se buscan solo estos, con su especie y su
+// nivel, para no tocar nada que se le parezca por casualidad. Dialga y Palkia (la especie va en una variable),
+// Mesprit y Cresselia (vagan), los fósiles y el Bidoof de la demostración de captura salen del código: aún no.
+const ESTATICOS_DP = [
+  { op: 0x125, especie: 396, nivel: 2, tipo: 'primero', zona: 'Lake Verity' },
+  { op: 0x124, especie: 479, nivel: 15, tipo: 'fijo', zona: 'Old Chateau' },
+  { op: 0x124, especie: 442, nivel: 25, tipo: 'fijo', zona: 'Route 209' },
+  { op: 0x2bd, especie: 425, nivel: 22, tipo: 'fijo', zona: 'Valley Windworks' },
+  { op: 0x2bd, especie: 482, nivel: 50, tipo: 'fijo', zona: 'Lake Valor' },
+  { op: 0x2bd, especie: 480, nivel: 50, tipo: 'fijo', zona: 'Lake Acuity' },
+  { op: 0x2bd, especie: 485, nivel: 70, tipo: 'fijo', zona: 'Stark Mountain' },
+  { op: 0x2bd, especie: 486, nivel: 70, tipo: 'fijo', zona: 'Snowpoint Temple' },
+  { op: 0x2bd, especie: 487, nivel: 70, tipo: 'fijo', zona: 'Turnback Cave' },
+  { op: 0x96, especie: 133, nivel: 5, tipo: 'regalo', zona: 'Hearthome City' },
+  { op: 0x97, especie: 440, nivel: 1, tipo: 'huevo', zona: 'Hearthome City' },
+  { op: 0x97, especie: 447, nivel: 1, tipo: 'huevo', zona: 'Iron Island' }
+]
+function buscarEstaticos(narc) {
+  const out = []
+  narc.archivos.forEach((b, guion) => {
+    for (let o = 0; o + 6 <= b.length; o++) {
+      const op = h16(b, o)
+      const x = ESTATICOS_DP.find((e) => e.op === op && e.especie === h16(b, o + 2) && (e.op === 0x97 ? h16(b, o + 4) < 0x8000 : e.nivel === h16(b, o + 4)))
+      if (x) out.push({ ...x, guion, o })
+    }
+  })
+  return out
+}
+
 // --- Maletín de los iniciales (overlay 64 en la Perla americana; pret/pokediamond, ov64_021D7B04) ---
 // La función que da el elegido (push {r3, lr}; cmp r0, #0/1/2 → ldr r0, =especie) acaba justo antes de los tres
 // iniciales; los dibujos se hacen con tres bloques «mov r2, #0x81+k; lsl r2, #2; add r0, r5, r2; add r1, r5, #0;
 // sub r2, #0x81+k; bl dibujar» (0x204 − 0x81 = 387, Turtwig…).
-const h16 = (b, o) => b[o] | (b[o + 1] << 8)
 const ELEGIDO = [0xb508, 0x2800, 0xd004, 0x2801, 0xd004, 0x2802, 0xd004]
 const bloqueDibujo = (k) => [0x2281 + k, 0x0092, 0x18a8, 0x1c29, 0x3a81 + k]
 const destinoBL = (b, o) => {
@@ -180,8 +224,10 @@ export const analizarDS = (datosRom, datos = {}) => {
       }
   }
 
-  // Zonas de cada tabla de salvajes, por la tabla de cabeceras de mapa del ARM9
+  // Zonas de cada tabla de salvajes, por la tabla de cabeceras de mapa del ARM9 (y el archivo de textos de cada
+  // guion, para los diálogos de los regalos)
   const zonas = {}
+  const textoDeGuion = {}
   const mapas = datos.mapasDP || []
   if (mapas.length) {
     const arm9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
@@ -191,11 +237,14 @@ export const analizarDS = (datosRom, datos = {}) => {
       if (muestra.every((i) => u16(arm9, x + i * 24 + 18) === mapas[i]) && mapas.every((s, i) => u16(arm9, x + i * 24 + 18) === s)) tabla = x
     if (tabla >= 0)
       for (let i = 0; i < mapas.length; i++) {
+        textoDeGuion[u16(arm9, tabla + i * 24 + 4)] ??= u16(arm9, tabla + i * 24 + 8)
         const w = u16(arm9, tabla + i * 24 + 14)
         const nombre = datos.lugares?.[mapas[i]]
         if (w !== 0xffff && nombre) (zonas[w] ||= []).includes(nombre) || zonas[w].push(nombre)
       }
   }
+  const idGuiones = nds.archivos.find((x) => x.ruta === 'fielddata/script/scr_seq_release.narc')?.id
+  const estaticos = idGuiones !== undefined ? buscarEstaticos(leerNARC(nds.leer(idGuiones))).map((x) => ({ ...x, texto: textoDeGuion[x.guion] ?? null })) : []
   const nSalvajes = leerNARC(nds.leer(archivos.salvajes)).archivos.length
   const nEntrenadores = leerNARC(nds.leer(archivos.trdata)).archivos.length
   return {
@@ -205,6 +254,8 @@ export const analizarDS = (datosRom, datos = {}) => {
     iniciales: iniciales.length ? iniciales : null,
     maletin,
     textos: nds.archivos.find((x) => x.ruta === 'msgdata/msg.narc')?.id ?? null,
+    guiones: idGuiones ?? null,
+    estaticos: estaticos.length ? estaticos : null,
     zonas,
     salvajes: { n: nSalvajes, conZona: Object.keys(zonas).length },
     entrenadores: { n: nEntrenadores }
@@ -495,6 +546,59 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     if (modo !== 'mantener' || mult > 1) cambiados.set(an.archivos.salvajes, escribirNARC(d.salvajes))
   }
 
+  // --- Regalos y fijos: cada especie pasa a ser siempre la misma; un legendario, por otro si se pide ---
+  const registroEstaticos = []
+  if (ajustes.estaticos?.modo && ajustes.estaticos.modo !== 'mantener' && an.estaticos && an.guiones !== null) {
+    const guiones = leerNARC(nds.leer(an.guiones))
+    const cambio = new Map()
+    const usadas = new Set()
+    const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i))
+    const legendarios = todas.filter(legendario)
+    for (const x of an.estaticos) {
+      if (!cambio.has(x.especie)) {
+        const esLeg = legendario(x.especie) && ajustes.estaticos.legendarios
+        let lista = esLeg ? legendarios : normales
+        if (!esLeg && ajustes.salvajes.mismaEtapa) {
+          const misma = lista.filter((i) => etapa(i) === etapa(x.especie))
+          if (misma.length) lista = misma
+        }
+        if (ajustes.estaticos.modo === 'fuerza') lista = parecidas(x.especie, lista, usadas)
+        const libres = lista.filter((i) => !usadas.has(i) && i !== x.especie)
+        const n = azar.elegir(libres.length ? libres : lista)
+        usadas.add(n)
+        cambio.set(x.especie, n)
+      }
+      const n = cambio.get(x.especie)
+      pon16(guiones.archivos[x.guion], x.o + 2, n)
+      if (!registroEstaticos.some((r) => r.antes === alias(x.especie)))
+        registroEstaticos.push({ antes: alias(x.especie), ahora: alias(n), tipo: x.tipo, nivel: x.nivel, zona: zonaEnLaApp(x.zona, datos.zonasApp) })
+    }
+    cambiados.set(an.guiones, escribirNARC(guiones))
+    // los diálogos del mapa que nombran al de antes («¡Cuida bien de EEVEE!»)
+    if (an.textos !== null && an.textos !== undefined) {
+      const msg = cambiados.has(an.textos) ? leerNARC(cambiados.get(an.textos)) : leerNARC(nds.leer(an.textos))
+      const nombres = msg.archivos[362] && leerTextos(msg.archivos[362]).textos
+      if (nombres?.length >= NUM_ESPECIES) {
+        let tocados = 0
+        for (const w of new Set(an.estaticos.map((x) => x.texto).filter((w) => w !== null && msg.archivos[w]))) {
+          const t = leerTextos(msg.archivos[w])
+          const pares = an.estaticos.filter((x) => x.texto === w).flatMap((x) => conArticulo(nombres[x.especie], nombres[cambio.get(x.especie)], an.juego.idioma))
+          let n = 0
+          t.textos = t.textos.map((cs) => {
+            const r = cambiarNombres(cs, pares)
+            n += r.n
+            return r.codigos
+          })
+          if (n) {
+            msg.archivos[w] = escribirTextos(t)
+            tocados++
+          }
+        }
+        if (tocados) cambiados.set(an.textos, escribirNARC(msg))
+      }
+    }
+  }
+
   // --- Entrenadores ---
   const registroEntrenadores = []
   {
@@ -642,6 +746,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     iniciales: iniciales.map(alias),
     salvajes: registroSalvajes,
     entrenadores: registroEntrenadores,
+    ...(registroEstaticos.length ? { estaticos: registroEstaticos } : {}),
     ...(registroEvos.length ? { evoluciones: registroEvos } : {})
   }
   return { rom, registro }
@@ -661,6 +766,11 @@ export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, n
   if (r.evoluciones?.length) {
     L.push('', '== EVOLUCIONES SIN INTERCAMBIAR ==')
     for (const e of r.evoluciones) L.push(`${nombre(e.de)} → ${nombre(e.a)}: ${e.ahora[0] === 4 ? `Nv. ${e.ahora[1]}` : 'subir de nivel de día con su objeto'}`)
+  }
+  if (r.estaticos?.length) {
+    const TIPO = { primero: 'primer combate', fijo: 'fijo', regalo: 'regalo', huevo: 'huevo' }
+    L.push('', '== REGALOS Y FIJOS ==')
+    for (const x of r.estaticos) L.push(`${nombre(x.antes)} → ${nombre(x.ahora)} (${TIPO[x.tipo] || x.tipo}${x.tipo === 'huevo' ? '' : `, Nv. ${x.nivel}`}, ${nombreZona(x.zona)})`)
   }
   L.push('', '== SALVAJES ==')
   const linea = (lista) => [...new Set((lista || []).map((x) => (Array.isArray(x) ? x[2] : x)))].map(nombre).join(', ')
