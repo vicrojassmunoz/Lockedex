@@ -605,10 +605,10 @@ ipcMain.handle('lx:elegir-rom', async (e) => {
   }
   const v = BrowserWindow.fromWebContents(e.sender)
   const { canceled, filePaths } = await dialog.showOpenDialog(v, {
-    title: 'Elige tu ROM de la 3.ª generación',
+    title: 'Elige tu ROM (GBA, o Diamante/Perla de DS)',
     defaultPath: leerConfig().carpetaRom || leerConfig().carpetaSav || app.getPath('documents'),
     filters: [
-      { name: 'ROM de Game Boy Advance', extensions: ['gba'] },
+      { name: 'ROM de GBA o de DS', extensions: ['gba', 'nds'] },
       { name: 'Todos los archivos', extensions: ['*'] }
     ],
     properties: ['openFile']
@@ -616,7 +616,8 @@ ipcMain.handle('lx:elegir-rom', async (e) => {
   if (canceled || !filePaths[0]) return null
   const ruta = filePaths[0]
   const st = fs.statSync(ruta)
-  if (st.size > 32 * 1024 * 1024) return { ruta, nombre: path.basename(ruta), error: 'grande' }
+  // GBA: 32 MB como mucho; DS: 512 MB (Diamante y Perla ocupan 64)
+  if (st.size > (/\.nds$/i.test(ruta) ? 512 : 32) * 1024 * 1024) return { ruta, nombre: path.basename(ruta), error: 'grande' }
   guardarConfig({ carpetaRom: path.dirname(ruta) })
   return { ruta, nombre: path.basename(ruta), tamano: st.size, datos: new Uint8Array(fs.readFileSync(ruta)) }
 })
@@ -628,15 +629,16 @@ ipcMain.handle('lx:guardar-rom-aleatoria', async (_e, { rutaOriginal, datos, suf
     const base = path.basename(rutaOriginal, path.extname(rutaOriginal))
     const limpio = String(sufijo || 'aleatoria').replace(/[\\/:*?"<>|]/g, '').slice(0, 40)
     // el nombre que elija el usuario (sin carpetas ni caracteres prohibidos), o «<original> (Lockedex SEMILLA)»
-    const propio = String(nombre || '').replace(/\.gba$/i, '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 120)
+    const ext = /\.nds$/i.test(rutaOriginal) ? '.nds' : '.gba'
+    const propio = String(nombre || '').replace(/\.(gba|nds)$/i, '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 120)
     const raiz = propio || `${base} (Lockedex ${limpio})`
-    let destino = path.join(dir, `${raiz}.gba`)
-    for (let n = 2; fs.existsSync(destino) && n < 100; n++) destino = path.join(dir, `${raiz} ${n}.gba`)
+    let destino = path.join(dir, `${raiz}${ext}`)
+    for (let n = 2; fs.existsSync(destino) && n < 100; n++) destino = path.join(dir, `${raiz} ${n}${ext}`)
     if (path.resolve(destino) === path.resolve(rutaOriginal)) return { ok: false, motivo: 'misma' }
     await fsp.writeFile(destino, Buffer.from(datos))
     let registro = null
     if (registroTexto) {
-      registro = destino.replace(/\.gba$/i, '.log.txt')
+      registro = destino.replace(/\.(gba|nds)$/i, '.log.txt')
       await fsp.writeFile(registro, registroTexto, 'utf8')
     }
     return { ok: true, ruta: destino, nombre: path.basename(destino), registro: registro && path.basename(registro) }

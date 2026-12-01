@@ -1,0 +1,584 @@
+// Randomizer de Diamante y Perla (4.ª gen, NDS). Trabaja sobre una copia de la ROM: desmonta los paquetes
+// NARC que cambia (salvajes, entrenadores, estadísticas base, evoluciones), los vuelve a montar y monta la ROM
+// con ellos (nds.js). Los iniciales se cambian en los dos overlays donde están.
+//
+// Formatos (pret/pokediamond y comprobados con una ROM de Perla):
+//  · Estadísticas base (poketool/personal/personal.narc; Perla, poketool/personal_pearl): 44 bytes por especie;
+//    PS, Ataque, Defensa, Velocidad, At. Esp., Def. Esp., tipos (2), ratio de captura (byte 8), …, habilidades (22–23).
+//  · Evoluciones (poketool/personal/evo.narc): 7 × (método, parámetro, especie) de 16 bits.
+//  · Movimientos por nivel (poketool/personal/wotbl.narc): (nivel << 9) | movimiento, hasta 0xFFFF.
+//  · Salvajes (fielddata/encountdata/d_enc_data.narc o p_enc_data.narc): 424 bytes por tabla: ratio y 12 huecos de
+//    hierba (nivel, especie: 32 bits), enjambre (2), día (2), noche (2), Pokéradar (4), 6 valores que no son
+//    especies, ranura de GBA (5 juegos × 2), y surf, (golpe roca), caña vieja, buena y súper: ratio + 5 × (nivel
+//    máximo, mínimo, —, especie).
+//  · Entrenadores (poketool/trainer/trdata.narc, 20 bytes: tipo de equipo, clase, —, nº de Pokémon, 4 objetos…)
+//    y sus equipos (trpoke.narc): por Pokémon, dificultad (→ IV), nivel, especie (10 bits; 6 de forma),
+//    [objeto], [4 movimientos].
+//  · Qué tabla de salvajes usa cada mapa: la tabla de cabeceras de mapa del ARM9 (24 bytes por mapa; +14 la
+//    tabla de salvajes, +18 la zona), que se busca con la zona de cada mapa (gen4.json, de pret).
+import { crearAzar } from './azar.js'
+import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
+
+const NUM_ESPECIES = 494 // 1–493
+const INICIALES_DP = [387, 390, 393] // Turtwig, Chimchar, Piplup
+const TAM_ENCUENTRO = 424
+const TAM_MIEMBRO = [6, 14, 8, 16] // según el tipo de equipo: sin nada, movimientos, objeto, objeto y movimientos
+// Clases de entrenador de DP (include/constants/trainer_classes.h de pokediamond)
+export const CLASES_DP = {
+  lider: [62, 64, 74, 75, 76, 77, 78, 79],
+  altoMando: [65, 66, 67, 68],
+  campeon: [69],
+  importante: [63, 72, 86, 87, 88, 95, 96] // Barry, comandantes y jefe Galaxia, Lucas y Maya
+}
+const CONTRAPARTE = [95, 96] // Lucas y Maya: te toca el del otro sexo, con el mismo equipo
+// El tipo de cada gimnasio y de cada miembro del Alto Mando (Volkner, por ejemplo, lleva dos eléctricos de
+// cuatro: por sus Pokémon no saldría). Índices de TIPOS_DS
+const TIPO_JEFE_DP = { 62: 5, 74: 12, 76: 1, 75: 11, 77: 7, 64: 8, 78: 15, 79: 13, 65: 6, 66: 4, 67: 10, 68: 14 }
+const TIPOS_DS = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', '???', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark']
+const TIPOS_VALIDOS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17]
+
+const u16 = (b, o) => b[o] | (b[o + 1] << 8)
+const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0
+const pon16 = (b, o, x) => {
+  b[o] = x & 0xff
+  b[o + 1] = (x >>> 8) & 0xff
+}
+const pon32 = (b, o, x) => {
+  pon16(b, o, x & 0xffff)
+  pon16(b, o + 2, (x >>> 16) & 0xffff)
+}
+
+const JUEGOS_DS = {
+  ADA: { clave: 'd', nombre: 'Diamond', salvajes: 'fielddata/encountdata/d_enc_data.narc', personal: 'poketool/personal/personal.narc' },
+  APA: { clave: 'p', nombre: 'Pearl', salvajes: 'fielddata/encountdata/p_enc_data.narc', personal: 'poketool/personal_pearl/personal.narc' }
+}
+const IDIOMAS = { E: 'en', S: 'es', F: 'fr', D: 'de', I: 'it', J: 'ja', K: 'ko' }
+const ARCHIVOS = { evo: 'poketool/personal/evo.narc', aprendizaje: 'poketool/personal/wotbl.narc', trdata: 'poketool/trainer/trdata.narc', trpoke: 'poketool/trainer/trpoke.narc' }
+
+/** ¿Parece una ROM de DS? (por la cabecera: el ARM9 empieza en 0x4000 y el código es de 4 letras) */
+export const esRomDS = (datos) => {
+  const b = datos instanceof Uint8Array ? datos : new Uint8Array(datos)
+  return b.length >= 0x200 && u32(b, 0x20) === 0x4000 && /^[A-Z0-9]{4}$/.test(String.fromCharCode(...b.subarray(0x0c, 0x10)))
+}
+
+/**
+ * Analiza una ROM de Diamante o Perla. datos = { mapasDP, lugares } (gen4.json). Devuelve lo que necesita el
+ * motor (números de archivo, iniciales, la tabla de mapas…) y lo que enseña el Randomizer.
+ */
+export const analizarDS = (datosRom, datos = {}) => {
+  const nds = leerNDS(datosRom)
+  const codigo = nds.cabecera.codigo
+  const j = JUEGOS_DS[codigo.slice(0, 3)]
+  if (!j) {
+    const cual = /^CPU/.test(codigo) ? 'Platino' : /^IP[KG]/.test(codigo) ? 'HeartGold y SoulSilver' : null
+    throw new Error(cual ? `De momento el Randomizer de DS es solo para Diamante y Perla (${cual}, más adelante).` : 'No es una ROM de Pokémon Diamante o Perla.')
+  }
+  if (codigo[3] === 'J' || codigo[3] === 'K') throw new Error('Las ROM japonesas y coreanas de Diamante y Perla no se pueden aleatorizar (de momento).')
+  const id = (ruta) => {
+    const k = nds.porRuta(ruta)
+    if (k === null) throw new Error(`No encuentro ${ruta} en la ROM.`)
+    return k
+  }
+  const archivos = { salvajes: id(j.salvajes), personal: id(j.personal), evo: id(ARCHIVOS.evo), aprendizaje: id(ARCHIVOS.aprendizaje), trdata: id(ARCHIVOS.trdata), trpoke: id(ARCHIVOS.trpoke) }
+
+  // Iniciales: los tres seguidos (32 bits) en los overlays (el que te los da y la escena del maletín)
+  const iniciales = []
+  const patron = new Uint8Array(12)
+  INICIALES_DP.forEach((e, k) => pon32(patron, k * 4, e))
+  for (const ov of nds.overlays) {
+    const b = nds.leer(ov.archivo)
+    for (let o = 0; o + 12 <= b.length; o += 4) if (patron.every((x, k) => b[o + k] === x)) iniciales.push({ archivo: ov.archivo, o })
+  }
+
+  // Zonas de cada tabla de salvajes, por la tabla de cabeceras de mapa del ARM9
+  const zonas = {}
+  const mapas = datos.mapasDP || []
+  if (mapas.length) {
+    const arm9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
+    const muestra = [0, 1, 2, 3, 50, 100, 300, mapas.length - 1]
+    let tabla = -1
+    for (let x = 0; x + mapas.length * 24 <= arm9.length && tabla < 0; x += 2)
+      if (muestra.every((i) => u16(arm9, x + i * 24 + 18) === mapas[i]) && mapas.every((s, i) => u16(arm9, x + i * 24 + 18) === s)) tabla = x
+    if (tabla >= 0)
+      for (let i = 0; i < mapas.length; i++) {
+        const w = u16(arm9, tabla + i * 24 + 14)
+        const nombre = datos.lugares?.[mapas[i]]
+        if (w !== 0xffff && nombre) (zonas[w] ||= []).includes(nombre) || zonas[w].push(nombre)
+      }
+  }
+  const nSalvajes = leerNARC(nds.leer(archivos.salvajes)).archivos.length
+  const nEntrenadores = leerNARC(nds.leer(archivos.trdata)).archivos.length
+  return {
+    formato: 'nds',
+    juego: { codigo, clave: j.clave, nombre: j.nombre, idioma: IDIOMAS[codigo[3]] || 'en', familia: 'dp' },
+    archivos,
+    iniciales: iniciales.length ? iniciales : null,
+    zonas,
+    salvajes: { n: nSalvajes, conZona: Object.keys(zonas).length },
+    entrenadores: { n: nEntrenadores }
+  }
+}
+
+// Lee las tablas que usa el motor (también para emparejar los jefes con la ROM original)
+const leerDatos = (nds, an) => {
+  const narc = (k) => leerNARC(nds.leer(an.archivos[k]))
+  const personal = narc('personal')
+  const evo = narc('evo')
+  const apr = narc('aprendizaje')
+  const trdata = narc('trdata')
+  const trpoke = narc('trpoke')
+  const salvajes = narc('salvajes')
+  const base = personal.archivos.map((p) => (p.length >= 44 ? { stats: [p[0], p[1], p[2], p[3], p[4], p[5]], tipos: [p[6], p[7]], captura: p[8], habilidades: [p[22], p[23]] } : null))
+  const evos = evo.archivos.map((e) => {
+    const out = []
+    for (let k = 0; k < 7 && k * 6 + 6 <= e.length; k++) {
+      const [m, p, d] = [u16(e, k * 6), u16(e, k * 6 + 2), u16(e, k * 6 + 4)]
+      if (m) out.push({ metodo: m, param: p, destino: d, k })
+    }
+    return out
+  })
+  const aprendizaje = apr.archivos.map((a) => {
+    const out = []
+    for (let o = 0; o + 2 <= a.length; o += 2) {
+      const x = u16(a, o)
+      if (x === 0xffff) break
+      out.push([x >>> 9, x & 0x1ff])
+    }
+    return out
+  })
+  const entrenadores = trdata.archivos.map((t, i) => {
+    const tipo = t[0] & 3
+    const n = t[3]
+    const p = trpoke.archivos[i] || new Uint8Array(0)
+    const tam = TAM_MIEMBRO[tipo]
+    const miembros = []
+    for (let k = 0; k < n && (k + 1) * tam <= p.length; k++) {
+      const o = k * tam
+      const esp = u16(p, o + 4)
+      miembros.push({
+        o,
+        dificultad: u16(p, o),
+        nivel: u16(p, o + 2),
+        esp: esp & 0x3ff,
+        forma: esp >>> 10,
+        objeto: tipo & 2 ? u16(p, o + 6) : 0,
+        movs: tipo & 1 ? [0, 1, 2, 3].map((j) => u16(p, o + (tipo & 2 ? 8 : 6) + j * 2)) : null
+      })
+    }
+    return { i, tipo, clase: t[1], miembros }
+  })
+  return { personal, evo, apr, trdata, trpoke, salvajes, base, evos, aprendizaje, entrenadores }
+}
+
+/** Los entrenadores de la ROM (sin aleatorizar), para emparejar los jefes de Lockedex: [{ equipo, clase }] */
+export const entrenadoresOriginalesDS = (datosRom, an, datos) => {
+  const nds = leerNDS(datosRom)
+  const { entrenadores } = leerDatos(nds, an)
+  const alias = (i) => datos.especies?.[i]?.p || `#${i}`
+  return entrenadores.map((e) => ({ equipo: e.miembros.map((m) => ({ especie: alias(m.esp), nivel: m.nivel })), clase: e.clase }))
+}
+
+/**
+ * Aleatoriza. ajustes: los del de GBA (completarAjustes); se usan salvajes, iniciales, entrenadores (modo,
+ * mismaEtapa, tema, jefes, rivalInicial, sinLegendarios, subirNivel, evolucionados), capturas y evoluciones.
+ * datos = { especies (gen4.json), legendarios (Set de alias), objetosGen4 (número → clave), zonasApp (nombres
+ * de las zonas de la run, para el registro) }. Devuelve { rom, registro }.
+ */
+export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
+  const nds = leerNDS(datosRom instanceof Uint8Array ? datosRom.slice() : new Uint8Array(datosRom))
+  const d = leerDatos(nds, an)
+  const azar = crearAzar(ajustes.semilla)
+  const alias = (i) => datos.especies?.[i]?.p || `#${i}`
+  const legendario = (i) => datos.legendarios?.has(alias(i))
+  const avisos = []
+  const cambiados = new Map() // archivo → datos nuevos
+  const { base, evos } = d
+  const todas = Array.from({ length: NUM_ESPECIES - 1 }, (_, i) => i + 1).filter((i) => base[i])
+  const TOTAL = (i) => base[i].stats.reduce((s, x) => s + x, 0)
+  const nombreTipo = (t) => TIPOS_DS[t] || 'normal'
+
+  // Familias
+  const padre = []
+  const hijos = Array.from({ length: NUM_ESPECIES }, () => [])
+  evos.forEach((lista, i) => {
+    if (i >= NUM_ESPECIES) return
+    for (const e of lista)
+      if (e.destino >= 1 && e.destino < NUM_ESPECIES && padre[e.destino] === undefined) {
+        padre[e.destino] = i
+        if (!hijos[i].includes(e.destino)) hijos[i].push(e.destino)
+      }
+  })
+  const raiz = (i) => {
+    let r = i
+    for (let n = 0; n < 5 && padre[r] !== undefined; n++) r = padre[r]
+    return r
+  }
+  const etapa = (i) => {
+    let n = 1
+    for (let r = i; padre[r] !== undefined && n < 5; r = padre[r]) n++
+    return n
+  }
+  const profundidad = (i) => (hijos[i].length ? 1 + Math.max(...hijos[i].map(profundidad)) : 1)
+  const avanzar = (x, n) => {
+    for (let k = 0; k < n && hijos[x].length; k++) x = azar.elegir(hijos[x])
+    return x
+  }
+  const final = (x) => avanzar(x, 5)
+  const categoria = (i) => (padre[i] === undefined ? (hijos[i].length ? 'basica' : 'unica') : hijos[i].length ? 'media' : 'final')
+  const deSuEtapa = (orig, lista) => {
+    const c = categoria(orig)
+    const misma = lista.filter((x) => categoria(x) === c)
+    if (misma.length) return misma
+    const parecida = lista.filter((x) => (c === 'unica' ? categoria(x) === 'final' : c === 'final' ? categoria(x) === 'unica' : false))
+    return parecida.length ? parecida : lista
+  }
+  const pool = (sinLeg) => todas.filter((i) => !(sinLeg && legendario(i)))
+  const parecidas = (i, lista, usadas) => {
+    const t = TOTAL(i)
+    for (const margen of [0.1, 0.2, 0.35, 1]) {
+      const c = lista.filter((x) => Math.abs(TOTAL(x) - t) <= t * margen)
+      const libres = usadas ? c.filter((x) => !usadas.has(x)) : c
+      if (libres.length) return libres
+      if (c.length && margen === 1) return c
+    }
+    return lista
+  }
+
+  // --- Evoluciones imposibles sin intercambiar: por intercambio → Nv. 37; con objeto → subir de nivel de día
+  // llevándolo (el método 19 de la 4.ª gen: Onix con el Revestimiento Metálico…). No usa el azar
+  const registroEvos = []
+  if (ajustes.evoluciones?.imposibles) {
+    d.evo.archivos.forEach((e, i) => {
+      if (i >= NUM_ESPECIES) return
+      for (const x of evos[i]) {
+        let nuevo = null
+        if (x.metodo === 5) nuevo = [4, 37]
+        else if (x.metodo === 6) nuevo = [19, x.param]
+        if (!nuevo) continue
+        pon16(e, x.k * 6, nuevo[0])
+        pon16(e, x.k * 6 + 2, nuevo[1])
+        registroEvos.push({ de: alias(i), a: alias(x.destino), antes: [x.metodo, x.param], ahora: nuevo })
+        x.metodo = nuevo[0]
+        x.param = nuevo[1]
+      }
+    })
+    if (registroEvos.length) cambiados.set(an.archivos.evo, escribirNARC(d.evo))
+  }
+
+  // --- Capturas más fáciles: ratio mínimo (byte 8). No usa el azar
+  const MINIMO_CAPTURA = { facil: 120, muyFacil: 200, maximo: 255 }[ajustes.capturas?.modo]
+  if (MINIMO_CAPTURA) {
+    for (const i of todas) {
+      if (legendario(i) && !ajustes.capturas.legendarios) continue
+      const p = d.personal.archivos[i]
+      if (p[8] < MINIMO_CAPTURA) p[8] = MINIMO_CAPTURA
+    }
+    cambiados.set(an.archivos.personal, escribirNARC(d.personal))
+  }
+
+  // Los 4 últimos movimientos que sabe a ese nivel
+  const movimientosA = (esp, nivel) => {
+    const lista = (d.aprendizaje[esp] || []).filter(([n]) => n <= nivel).map(([, id]) => id)
+    const out = []
+    for (let k = lista.length - 1; k >= 0 && out.length < 4; k--) if (!out.includes(lista[k])) out.unshift(lista[k])
+    while (out.length < 4) out.push(0)
+    return out
+  }
+
+  // --- Iniciales ---
+  let iniciales = [...INICIALES_DP]
+  if (ajustes.iniciales.modo !== 'mantener') {
+    if (!an.iniciales) avisos.push('No encuentro los iniciales en la ROM: se quedan los de siempre.')
+    else {
+      let candidatas = pool(ajustes.iniciales.sinLegendarios)
+      if (ajustes.iniciales.modo === 'tresEtapas') candidatas = candidatas.filter((i) => padre[i] === undefined && profundidad(i) === 3)
+      const tiposDe = (i) => [...new Set(base[i].tipos.map(nombreTipo))]
+      let elegidas = null
+      if (ajustes.iniciales.triangulo === 'clasico') {
+        const porTipo = ['grass', 'fire', 'water'].map((t) => candidatas.filter((i) => tiposDe(i).includes(t)))
+        if (porTipo.every((l) => l.length)) elegidas = porTipo.map((l) => azar.elegir(l))
+        else avisos.push('No hay iniciales de Planta, Fuego y Agua con esas opciones: van al azar.')
+      } else if (ajustes.iniciales.triangulo === 'cualquiera') {
+        const FUERTE = { fighting: ['normal', 'rock', 'steel', 'ice', 'dark'], flying: ['fighting', 'bug', 'grass'], poison: ['grass'], ground: ['poison', 'rock', 'steel', 'fire', 'electric'], rock: ['flying', 'bug', 'fire', 'ice'], bug: ['grass', 'psychic', 'dark'], ghost: ['ghost', 'psychic'], steel: ['rock', 'ice'], fire: ['bug', 'steel', 'grass', 'ice'], water: ['ground', 'rock', 'fire'], grass: ['ground', 'rock', 'water'], electric: ['flying', 'water'], psychic: ['fighting', 'poison'], ice: ['flying', 'ground', 'grass', 'dragon'], dragon: ['dragon'], dark: ['ghost', 'psychic'] }
+        const gana = (x, y) => tiposDe(x).some((a) => tiposDe(y).some((c) => (FUERTE[a] || []).includes(c)))
+        for (let intento = 0; intento < 4000 && !elegidas; intento++) {
+          const [x, y, z] = [azar.elegir(candidatas), azar.elegir(candidatas), azar.elegir(candidatas)]
+          if (new Set([x, y, z]).size === 3 && gana(x, y) && gana(y, z) && gana(z, x) && !gana(y, x) && !gana(z, y) && !gana(x, z)) elegidas = [x, y, z]
+        }
+        if (!elegidas) avisos.push('No encontré un triángulo de tipos con esas opciones: van al azar.')
+      }
+      if (!elegidas) elegidas = azar.barajar(candidatas).slice(0, 3)
+      iniciales = elegidas
+      const porArchivo = new Map()
+      for (const x of an.iniciales) {
+        const b = porArchivo.get(x.archivo) || nds.leer(x.archivo)
+        iniciales.forEach((e, k) => pon32(b, x.o + k * 4, e))
+        porArchivo.set(x.archivo, b)
+      }
+      for (const [a, b] of porArchivo) cambiados.set(a, b)
+    }
+  }
+
+  // --- Salvajes ---
+  const registroSalvajes = []
+  {
+    const { modo, sinLegendarios, subirNivel, mismaEtapa } = ajustes.salvajes
+    const destino = pool(sinLegendarios)
+    const mult = 1 + Math.max(0, +subirNivel || 0) / 100
+    // Huecos con especie (desplazamiento, ancho: 4 = de 32 bits) de cada tabla
+    const HIERBA = Array.from({ length: 12 }, (_, k) => 8 + k * 8)
+    const SUELTOS = [100, 104, 108, 112, 116, 120, 124, 128, 132, 136, ...Array.from({ length: 10 }, (_, k) => 164 + k * 4)]
+    const AGUA = [204, 248, 292, 336, 380].flatMap((o) => Array.from({ length: 5 }, (_, k) => o + 8 + k * 8))
+    const huecos = [...HIERBA, ...SUELTOS, ...AGUA]
+    let global = null
+    if (modo === 'unoAuno' || modo === 'fuerza') {
+      global = new Map()
+      const usadas = new Set()
+      const barajadas = {}
+      const siguiente = {}
+      const turno = (o) => {
+        const c = mismaEtapa ? categoria(o) : 'todas'
+        barajadas[c] ||= azar.barajar(mismaEtapa ? deSuEtapa(o, destino) : destino)
+        siguiente[c] = (siguiente[c] || 0) + 1
+        return barajadas[c][(siguiente[c] - 1) % barajadas[c].length]
+      }
+      const originales = new Set()
+      for (const t of d.salvajes.archivos) if (t.length >= TAM_ENCUENTRO) for (const o of huecos) if (u32(t, o) > 0 && u32(t, o) < NUM_ESPECIES) originales.add(u32(t, o))
+      for (const o of [...originales].sort((a, b) => a - b)) {
+        const n = modo === 'fuerza' ? azar.elegir(parecidas(o, mismaEtapa ? deSuEtapa(o, destino) : destino, usadas)) : turno(o)
+        usadas.add(n)
+        global.set(o, n)
+      }
+    }
+    d.salvajes.archivos.forEach((t, w) => {
+      if (t.length < TAM_ENCUENTRO) return
+      const local = new Map()
+      const cambiar = (o) => {
+        const orig = u32(t, o)
+        if (!orig || orig >= NUM_ESPECIES) return orig
+        let n = orig
+        if (modo === 'zona') {
+          if (!local.has(orig)) local.set(orig, azar.elegir(mismaEtapa ? deSuEtapa(orig, destino) : destino))
+          n = local.get(orig)
+        } else if (global) n = global.get(orig) ?? orig
+        pon32(t, o, n)
+        return n
+      }
+      if (modo !== 'mantener') huecos.forEach(cambiar)
+      // niveles (en la hierba, uno por hueco; en el agua, máximo y mínimo)
+      if (mult > 1) {
+        for (const o of HIERBA) if (u32(t, o)) pon32(t, o - 4, Math.min(100, Math.round(u32(t, o - 4) * mult)))
+        for (const o of AGUA)
+          if (u32(t, o)) {
+            const max = Math.min(100, Math.round(t[o - 4] * mult))
+            t[o - 3] = Math.min(max, Math.round(t[o - 3] * mult))
+            t[o - 4] = max
+          }
+      }
+      const zonasW = (an.zonas[w] || []).map((z) => zonaEnLaApp(z, datos.zonasApp))
+      const reg = { tabla: w, zonas: [...new Set(zonasW)] }
+      if (u32(t, 0)) reg.tierra = HIERBA.map((o) => [u32(t, o - 4), u32(t, o - 4), alias(u32(t, o))])
+      const sueltos = (desde, n) => Array.from({ length: n }, (_, k) => u32(t, desde + k * 4)).filter((x) => x > 0 && x < NUM_ESPECIES).map(alias)
+      if (u32(t, 0)) {
+        reg.dia = sueltos(108, 2)
+        reg.noche = sueltos(116, 2)
+        reg.enjambre = sueltos(100, 2)
+        reg.radar = sueltos(124, 4)
+      }
+      const agua = (o) => (u32(t, o) ? Array.from({ length: 5 }, (_, k) => [t[o + 5 + k * 8], t[o + 4 + k * 8], alias(u32(t, o + 8 + k * 8))]) : null)
+      if (agua(204)) reg.agua = agua(204)
+      if (agua(248)) reg.roca = agua(248)
+      const pesca = [292, 336, 380].map(agua)
+      if (pesca.some(Boolean)) reg.pesca = pesca.map((x) => x || [])
+      registroSalvajes.push(reg)
+    })
+    if (modo !== 'mantener' || mult > 1) cambiados.set(an.archivos.salvajes, escribirNARC(d.salvajes))
+  }
+
+  // --- Entrenadores ---
+  const registroEntrenadores = []
+  {
+    const cfg = ajustes.entrenadores
+    const claseJefe = new Set([...CLASES_DP.lider, ...CLASES_DP.altoMando, ...CLASES_DP.campeon])
+    const claseImportante = new Set(CLASES_DP.importante)
+    const esJefe = (e) => claseJefe.has(e.clase)
+    const esImportante = (e) => esJefe(e) || claseImportante.has(e.clase)
+    const tiposOriginales = base.map((x) => (x ? [...x.tipos] : [0, 0]))
+    const dominante = (miembros, minimo = Math.floor(miembros.length / 2) + 1) => {
+      const cuenta = {}
+      const primero = {}
+      for (const m of miembros) {
+        for (const t of new Set(tiposOriginales[m.esp])) cuenta[t] = (cuenta[t] || 0) + 1
+        primero[tiposOriginales[m.esp][0]] = (primero[tiposOriginales[m.esp][0]] || 0) + 1
+      }
+      const [t, n] = Object.entries(cuenta).sort((x, y) => y[1] - x[1] || (primero[y[0]] || 0) - (primero[x[0]] || 0))[0] || []
+      return n >= minimo ? +t : null
+    }
+    const temaClase = {}
+    if (cfg.tema === 'clase') {
+      const porClase = {}
+      for (const e of d.entrenadores) if (e.miembros.length) (porClase[e.clase] ||= []).push(...e.miembros)
+      for (const [c, miembros] of Object.entries(porClase)) {
+        const t = dominante(miembros, Math.max(3, Math.ceil(miembros.length / 2)))
+        if (t !== null) temaClase[c] = t
+      }
+    }
+    const tipoPorClase = new Map()
+    const tiposJefe = azar.barajar(TIPOS_VALIDOS)
+    const temaDe = (e) => {
+      if (esJefe(e)) {
+        if (cfg.jefes === 'original') return TIPO_JEFE_DP[e.clase] ?? dominante(e.miembros)
+        if (cfg.jefes === 'azar') {
+          // cada líder (con sus revanchas: la misma clase) un tipo distinto mientras queden
+          if (!tipoPorClase.has(e.clase)) tipoPorClase.set(e.clase, tiposJefe.length ? tiposJefe.shift() : azar.elegir(TIPOS_VALIDOS))
+          return tipoPorClase.get(e.clase)
+        }
+        return null
+      }
+      if (claseImportante.has(e.clase)) return null
+      if (cfg.tema === 'clase') return temaClase[e.clase] ?? (e.miembros.length >= 2 ? dominante(e.miembros) : null)
+      if (cfg.tema === 'azar') {
+        const k = `r${e.i}`
+        if (!tipoPorClase.has(k)) tipoPorClase.set(k, azar.elegir(TIPOS_VALIDOS))
+        return tipoPorClase.get(k)
+      }
+      return null
+    }
+    const { modo, rivalInicial, sinLegendarios, subirNivel, mismaEtapa } = cfg
+    const destino = pool(sinLegendarios)
+    const raicesIni = INICIALES_DP.map(raiz)
+    const mult = 1 + Math.max(0, +subirNivel || 0) / 100
+    const evolucionados = +cfg.evolucionados || 0
+    const gemelos = new Map()
+    let cambiaAlguno = false
+    for (const e of d.entrenadores) {
+      if (!e.miembros.length) {
+        registroEntrenadores.push(null)
+        continue
+      }
+      const p = d.trpoke.archivos[e.i]
+      const tema = temaDe(e)
+      const enEquipo = new Set()
+      const firma = CONTRAPARTE.includes(e.clase) ? `contraparte|${e.miembros.map((m) => `${m.esp}:${m.nivel}`).join(',')}` : null
+      const gemelo = firma ? gemelos.get(firma) : null
+      // el inicial que lleve (el de Barry, o el Infernape de Flint) se aparta antes: que nadie del equipo lo repita
+      const delInicial = (m) => (rivalInicial && esImportante(e) ? raicesIni.indexOf(raiz(m.esp)) : -1)
+      const inicialDe = (m, kIni) => (ajustes.iniciales.modo !== 'mantener' ? avanzar(iniciales[kIni], etapa(m.esp) - etapa(INICIALES_DP[kIni])) : m.esp)
+      if (!gemelo)
+        for (const m of e.miembros) {
+          const kIni = delInicial(m)
+          if (kIni >= 0) enEquipo.add(inicialDe(m, kIni))
+        }
+      e.miembros.forEach((m, k) => {
+        let n = m.esp
+        if (gemelo) n = gemelo[k].esp
+        else {
+          const kIni = delInicial(m)
+          if (kIni >= 0) n = inicialDe(m, kIni)
+          else if (modo !== 'mantener' && kIni < 0) {
+            let lista = destino
+            if (tema !== null) {
+              const delTipo = destino.filter((x) => base[x].tipos.includes(tema))
+              if (delTipo.length) lista = delTipo
+            }
+            if (mismaEtapa) lista = deSuEtapa(m.esp, lista)
+            if (modo === 'fuerza') lista = parecidas(m.esp, lista)
+            const sinRepetir = lista.filter((x) => !enEquipo.has(x))
+            n = azar.elegir(sinRepetir.length ? sinRepetir : lista)
+          }
+        }
+        let nivel = m.nivel
+        if (mult > 1) nivel = Math.min(100, Math.round(m.nivel * mult))
+        if (!gemelo && evolucionados && nivel >= evolucionados) {
+          let f = final(n)
+          if (tema !== null && !base[f].tipos.includes(tema)) {
+            const hojas = (function recoger(x) {
+              return hijos[x].length ? hijos[x].flatMap(recoger) : [x]
+            })(n).filter((x) => base[x].tipos.includes(tema))
+            if (hojas.length) f = azar.elegir(hojas)
+          }
+          n = f
+        }
+        const cambia = n !== m.esp || nivel !== m.nivel
+        if (n !== m.esp) pon16(p, m.o + 4, n) // la forma vuelve a la normal
+        if (nivel !== m.nivel) pon16(p, m.o + 2, nivel)
+        if (m.movs && (cambia || mult > 1)) {
+          m.movs = movimientosA(n, nivel)
+          const om = m.o + (e.tipo & 2 ? 8 : 6)
+          m.movs.forEach((id, j) => pon16(p, om + j * 2, id))
+        }
+        if (cambia) cambiaAlguno = true
+        m.esp = n
+        m.nivel = nivel
+        enEquipo.add(n)
+      })
+      if (firma && !gemelo) gemelos.set(firma, e.miembros.map((m) => ({ esp: m.esp })))
+      registroEntrenadores.push({
+        i: e.i,
+        clase: e.clase,
+        jefe: esJefe(e),
+        ...(tema !== null ? { tipo: nombreTipo(tema) } : {}),
+        equipo: e.miembros.map((m) => ({
+          especie: alias(m.esp),
+          nivel: m.nivel,
+          iv: Math.floor((m.dificultad * 31) / 255),
+          ...(m.movs ? { movimientos: m.movs.filter(Boolean) } : {}),
+          ...(m.objeto ? { objeto: m.objeto, ...(datos.objetosGen4?.[m.objeto] ? { objetoClave: datos.objetosGen4[m.objeto] } : {}) } : {})
+        }))
+      })
+    }
+    if (cambiaAlguno) cambiados.set(an.archivos.trpoke, escribirNARC(d.trpoke))
+  }
+
+  const rom = escribirNDS(nds, cambiados)
+  const registro = {
+    version: 2,
+    formato: 'nds',
+    fecha: Date.now(),
+    juego: { codigo: an.juego.codigo, clave: an.juego.clave, nombre: an.juego.nombre, idioma: an.juego.idioma },
+    semilla: ajustes.semilla,
+    ajustes,
+    avisos,
+    iniciales: iniciales.map(alias),
+    salvajes: registroSalvajes,
+    entrenadores: registroEntrenadores,
+    ...(registroEvos.length ? { evoluciones: registroEvos } : {})
+  }
+  return { rom, registro }
+}
+
+// Nombre de la zona en la lista de la app (si se sabe), por los alias de lugares.js (inyectado: este archivo
+// no importa la app para poder probarse suelto)
+let zonaEnLaApp = (z) => z
+export const usarZonasDeLaApp = (f) => (zonaEnLaApp = (z, lista) => (lista?.length ? f(z, lista) || z : z))
+
+/** El registro en texto (el .log.txt al lado de la ROM): iniciales, salvajes por zona y jefes */
+export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, nombreMov = (id) => `#${id}`) => {
+  const L = []
+  L.push(`Lockedex · ${r.juego?.nombre} (${r.juego?.codigo}) · semilla ${r.semilla} · ${new Date(r.fecha).toLocaleString()}`)
+  if (r.avisos?.length) L.push('', ...r.avisos.map((a) => `! ${a}`))
+  L.push('', '== INICIALES ==', r.iniciales.map(nombre).join(', '))
+  if (r.evoluciones?.length) {
+    L.push('', '== EVOLUCIONES SIN INTERCAMBIAR ==')
+    for (const e of r.evoluciones) L.push(`${nombre(e.de)} → ${nombre(e.a)}: ${e.ahora[0] === 4 ? `Nv. ${e.ahora[1]}` : 'subir de nivel de día con su objeto'}`)
+  }
+  L.push('', '== SALVAJES ==')
+  const linea = (lista) => [...new Set((lista || []).map((x) => (Array.isArray(x) ? x[2] : x)))].map(nombre).join(', ')
+  for (const s of r.salvajes || []) {
+    if (!s.zonas?.length) continue
+    const partes = []
+    if (s.tierra) partes.push(`hierba: ${linea(s.tierra)}`)
+    if (s.dia?.length) partes.push(`día: ${linea(s.dia)}`)
+    if (s.noche?.length) partes.push(`noche: ${linea(s.noche)}`)
+    if (s.agua) partes.push(`surf: ${linea(s.agua)}`)
+    if (s.pesca) partes.push(`pesca: ${linea(s.pesca.flat())}`)
+    if (s.radar?.length) partes.push(`Pokéradar: ${linea(s.radar)}`)
+    if (partes.length) L.push(`${s.zonas.map(nombreZona).join(' / ')}: ${partes.join(' · ')}`)
+  }
+  L.push('', '== JEFES ==')
+  for (const e of r.entrenadores || []) {
+    if (!e?.jefe) continue
+    L.push(`#${e.i}${e.tipo ? ` (${e.tipo})` : ''}: ${e.equipo.map((m) => `${nombre(m.especie)} Nv. ${m.nivel}${m.movimientos?.length ? ` [${m.movimientos.map(nombreMov).join(', ')}]` : ''}`).join(' · ')}`)
+  }
+  return L.join('\n')
+}

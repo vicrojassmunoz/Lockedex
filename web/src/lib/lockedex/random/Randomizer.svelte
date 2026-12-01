@@ -1,5 +1,6 @@
 <script>
-  // Randomizer de Lockedex para las ROM de la 3.ª gen: eliges tu ROM, ves qué ha encontrado, eliges qué
+  // Randomizer de Lockedex para las ROM de la 3.ª gen y de Diamante/Perla (aleatorizarDS.js; de esas, por ahora,
+  // salvajes, iniciales, entrenadores, capturas y evoluciones): eliges tu ROM, ves qué ha encontrado, eliges qué
   // cambiar y crea una ROM nueva al lado de la tuya (la original no se toca), con su registro. Los ajustes
   // y el registro se quedan en la run: las rutas, los iniciales y los jefes los usan.
   import { onMount, getContext } from 'svelte'
@@ -9,6 +10,8 @@
   let verIniciales = !nivelSpoilers()
   import { semillaNueva } from './azar.js'
   import { leerRandom, guardarRandom, borrarRandom, emparejarJefes } from './registro.js'
+  import { esRomDS, analizarDS, aleatorizarDS, entrenadoresOriginalesDS, usarZonasDeLaApp, registroEnTextoDS } from './aleatorizarDS.js'
+  import { zonaDeLaLista } from '../lugares.js'
   import { leerPartida, cargarLiga, cargarRutas } from '../partida.js'
   import { leerSavGuardado } from '../equipo.js'
   import Games from '$lib/data/games.json'
@@ -56,22 +59,44 @@
     if (!lx?.elegirRom) return (error = t('Esto solo funciona en la aplicación de escritorio.', 'This only works in the desktop app.'))
     const r = await lx.elegirRom()
     if (!r) return
-    if (r.error === 'grande') return (error = t('Ese archivo es demasiado grande para ser una ROM de GBA.', 'That file is too big to be a GBA ROM.'))
+    if (r.error === 'grande') return (error = t('Ese archivo es demasiado grande para ser una ROM de GBA o de DS.', 'That file is too big to be a GBA or DS ROM.'))
     rom = r
     estado = 'analizando'
     await new Promise((ok) => setTimeout(ok, 30))
     try {
-      analisis = analizarRom(r.datos)
+      if (esRomDS(r.datos)) {
+        const g4 = await cargar('gen4.json')
+        const an = analizarDS(r.datos, { mapasDP: g4?.mapasDP, lugares: g4?.lugares })
+        // con la forma del análisis de GBA que usa la pantalla (lo que no hay en DS, sin poner: esas secciones no salen)
+        analisis = { ...an, juego: { ...an.juego, compatible: true }, base: true, evoluciones: true, aprendizaje: null }
+        ajustes = soloDS(ajustes)
+      } else analisis = analizarRom(r.datos)
     } catch (e) {
       analisis = { juego: null, problemas: [String(e?.message || e)] }
     }
     estado = 'listo'
   }
 
+  // DS: lo que aún no aleatoriza se queda como está (y los ajustes rápidos no lo encienden)
+  const soloDS = (aj) => ({
+    ...aj,
+    tipos: { ...aj.tipos, modo: 'mantener' },
+    habilidades: { ...aj.habilidades, modo: 'mantener' },
+    movimientos: { ...aj.movimientos, modo: 'mantener' },
+    mt: { ...aj.mt, modo: 'mantener' },
+    tutores: { ...aj.tutores, modo: 'mantener' },
+    compat: { ...aj.compat, modo: 'mantener', mo: 'original' },
+    objetosSuelo: { ...aj.objetosSuelo, modo: 'mantener' },
+    tiendas: { ...aj.tiendas, modo: 'mantener' },
+    estaticos: { ...aj.estaticos, modo: 'mantener' },
+    entrenadores: { ...aj.entrenadores, objetos: 'mantener', extraJefes: 0, extraResto: 0, nombres: false }
+  })
+  $: esDS = analisis?.formato === 'nds'
+
   $: juegoRun = partida?.juego
   $: coincide = !!(analisis?.juego?.clave && juegoRun && analisis.juego.clave === juegoRun)
   $: criticos = analisis && analisis.base !== null && analisis.evoluciones !== null && analisis.aprendizaje !== null
-  $: sePuede = analisis?.juego?.compatible && criticos && (analisis.salvajes || analisis.entrenadores || analisis.iniciales)
+  $: sePuede = esDS ? !!analisis?.juego?.compatible : analisis?.juego?.compatible && criticos && (analisis.salvajes || analisis.entrenadores || analisis.iniciales)
   $: cambiaDatos = ajustes.tipos.modo !== 'mantener' || ajustes.habilidades.modo !== 'mantener' || ajustes.movimientos.modo !== 'mantener'
 
   const ENCONTRADO = [
@@ -92,6 +117,14 @@
     ['tiendas', 'Tiendas', 'Shops', (a) => (a.tiendas ? `${a.tiendas.length}` : null)],
     ['libre', 'Espacio libre', 'Free space', (a) => (a.libre ? `${Math.round((a.libre.fin - a.libre.inicio) / 1024)} KB` : null)]
   ]
+  const ENCONTRADO_DS = [
+    ['salvajes', 'Pokémon salvajes', 'Wild Pokémon', (a) => (a.salvajes ? `${a.salvajes.conZona} ${t('zonas', 'areas')}` : null)],
+    ['iniciales', 'Iniciales', 'Starters', (a) => (a.iniciales ? '✓' : null)],
+    ['entrenadores', 'Entrenadores', 'Trainers', (a) => (a.entrenadores ? `${a.entrenadores.n}` : null)],
+    ['evoluciones', 'Evoluciones', 'Evolutions', () => '✓'],
+    ['capturas', 'Ratio de captura', 'Catch rate', () => '✓']
+  ]
+  $: listaEncontrado = esDS ? ENCONTRADO_DS : ENCONTRADO
   const marca = (v) => (v === 'na' ? '–' : v ? '✓' : '✗')
   const detalle = (v) => (v === 'na' ? t('no tiene', 'none') : v && v !== '✓' ? v : '')
 
@@ -111,6 +144,7 @@
     estado = 'creando'
     await new Promise((ok) => setTimeout(ok, 30))
     try {
+      if (esDS) return await crearDS()
       const datos = await datosMotor()
       const { rom: nueva, registro } = aleatorizar(rom.datos, analisis, ajustes, datos)
       // Qué entrenador de la ROM es cada jefe de Lockedex, para cada inicial (el rival cambia con él)
@@ -144,6 +178,53 @@
       error = String(e?.message || e)
       estado = 'listo'
     }
+  }
+
+  // DS: el motor de aleatorizarDS.js; lo demás (guardar la ROM, el registro en la run, las reglas), como en GBA
+  const crearDS = async () => {
+    const [g4, esp, movs, objs4, rutas] = await Promise.all([
+      cargar('gen4.json'),
+      cargar('especies.json'),
+      cargar('movimientos.json'),
+      cargar('objetos-gen4.json'),
+      cargarRutas(Games[juegoRun]?.lid).catch(() => [])
+    ])
+    const zonasApp = (Array.isArray(rutas) ? rutas : []).filter((r) => r.type === 'route').map((r) => r.name)
+    usarZonasDeLaApp(zonaDeLaLista)
+    const datos = {
+      especies: g4.especies,
+      legendarios: new Set(Object.entries(esp || {}).filter(([, e]) => e.l).map(([k]) => k)),
+      objetosGen4: objs4,
+      zonasApp: coincide ? zonasApp : []
+    }
+    const { rom: nueva, registro } = aleatorizarDS(rom.datos, analisis, soloDS(ajustes), datos)
+    if (coincide) {
+      const originales = entrenadoresOriginalesDS(rom.datos, analisis, datos)
+      const grupos = Object.fromEntries((Array.isArray(rutas) ? rutas : []).filter((r) => r.type === 'gym').map((r) => [String(r.value), r.group]))
+      const opciones = { familia: 'dp', grupos, generoJugador: leerSavGuardado(id)?.entrenador?.genero || null }
+      registro.jefes = {}
+      for (const ini of ['grass', 'fire', 'water']) registro.jefes[ini] = emparejarJefes(await cargarLiga(juegoRun, ini).catch(() => ({})), originales, opciones)
+    }
+    const porId = Object.fromEntries(Object.values(movs || {}).map((m) => [m.id, m]))
+    const nombreMov = (i) => (es ? porId[i]?.es : porId[i]?.en) || `#${i}`
+    const texto = registroEnTextoDS(registro, nombre, (z) => traducirNombre(z), nombreMov)
+    const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: ajustes.semilla, nombre: nombreArchivo.trim(), registroTexto: texto })
+    if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
+    registro.rom = { original: rom.nombre, nombre: w.nombre, ruta: w.ruta, registro: w.registro }
+    if (coincide) {
+      guardarRandom(id, registro)
+      const reglas = leerReglas(id)
+      guardarReglas(id, {
+        ...reglas,
+        randomlocke: true,
+        entrenadoresAleatorios: ajustes.entrenadores.modo !== 'mantener' || ajustes.iniciales.modo !== 'mantener',
+        datosAleatorios: false,
+        nivelesJefes: +ajustes.entrenadores.subirNivel ? String(ajustes.entrenadores.subirNivel) : ''
+      })
+    }
+    resultado = { ...w, registro, guardadoEnRun: coincide }
+    previo = coincide ? registro : previo
+    estado = 'hecho'
   }
 
   // Qué entrenador de la ROM es cada jefe, para cada inicial (el rival cambia con él). Con la ROM original:
@@ -411,17 +492,17 @@
   const aplicarRapido = (r) => {
     const nuevo = copia(ajustes)
     for (const [k, v] of Object.entries(r.aplicar)) nuevo[k] = { ...nuevo[k], ...v }
-    ajustes = nuevo
+    ajustes = esDS ? soloDS(nuevo) : nuevo
     rapido = r.id
     clearTimeout(temporizadorRapido)
     temporizadorRapido = setTimeout(() => (rapido = ''), 2500)
   }
-  $: encontrados = analisis ? ENCONTRADO.filter(([, , , f]) => f(analisis)).length : 0
+  $: encontrados = analisis ? listaEncontrado.filter(([, , , f]) => f(analisis)).length : 0
 </script>
 
 <section class="lx-rnd" data-lx-original>
   <header>
-    <h2>{t('RANDOMIZER', 'RANDOMIZER')} <small>{t('3.ª gen', 'Gen 3')}</small></h2>
+    <h2>{t('RANDOMIZER', 'RANDOMIZER')} <small>{esDS ? t('Diamante y Perla', 'Diamond and Pearl') : t('3.ª gen', 'Gen 3')}</small></h2>
     <button class="lx-rnd-x" on:click={close} aria-label={t('Cerrar', 'Close')}>✕</button>
   </header>
 
@@ -434,8 +515,8 @@
         <button
           on:click={() => (ajustes = { ...ajustes, semilla: previo.semilla })}
           title={t('Para rehacer la misma ROM con lo que haya mejorado Lockedex: con la misma ROM original y los mismos ajustes, sale igual hasta donde no ha cambiado nada. Tu .sav sigue valiendo.', 'To redo the same ROM with Lockedex’s improvements: with the same original ROM and settings, it comes out the same wherever nothing changed. Your save still works.')}>{t('Usar su semilla', 'Use its seed')}</button>
-        <button on:click={reemparejar} title={t('Si el equipo de algún jefe no era el que te tocó, vuelve a mirarlo con tu ROM original', 'If a boss team was not the one you faced, check again with your original ROM')}>{t('Volver a emparejar los jefes', 'Match bosses again')}</button>
-        <button on:click={comprobar} title={t('Compara tu ROM aleatoria con la original y guarda un informe para mandar si algo del juego falla', 'Compares your random ROM with the original and saves a report to send if something in the game breaks')}>{t('Comprobar mi ROM', 'Check my ROM')}</button>
+        {#if previo.formato !== 'nds'}<button on:click={reemparejar} title={t('Si el equipo de algún jefe no era el que te tocó, vuelve a mirarlo con tu ROM original', 'If a boss team was not the one you faced, check again with your original ROM')}>{t('Volver a emparejar los jefes', 'Match bosses again')}</button>
+        <button on:click={comprobar} title={t('Compara tu ROM aleatoria con la original y guarda un informe para mandar si algo del juego falla', 'Compares your random ROM with the original and saves a report to send if something in the game breaks')}>{t('Comprobar mi ROM', 'Check my ROM')}</button>{/if}
         <button on:click={quitar}>{t('Quitar de la run', 'Remove from run')}</button>
       </span>
       {#if reemparejando}<small>{reemparejando}</small>{/if}
@@ -493,9 +574,9 @@
       </svg>
       <div class="lx-rnd-inicio-texto">
         <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
-        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma. Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language. Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o Diamante y Perla de DS (de esas, por ahora, salvajes, iniciales, entrenadores y evoluciones). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or Diamond and Pearl on DS (for those, wild Pokémon, starters, trainers and evolutions for now). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
-          <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba)…', 'Choose ROM (.gba)…')}</button>
+          <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba o .nds)…', 'Choose ROM (.gba or .nds)…')}</button>
           {#if rom}<small>{rom.nombre}</small>{/if}
         </span>
         {#if estado === 'analizando'}<p>{t('Leyendo la ROM…', 'Reading the ROM…')}</p>{/if}
@@ -528,9 +609,9 @@
         <small>{analisis.juego.codigo} · {analisis.juego.idioma}{analisis.juego.revision ? ` · rev. ${analisis.juego.revision}` : ''} · {rom.nombre}</small>
       </div>
       <details class="lx-rnd-encontrado">
-        <summary>{t(`Encontrado: ${encontrados} de ${ENCONTRADO.length}`, `Found: ${encontrados} of ${ENCONTRADO.length}`)}</summary>
+        <summary>{t(`Encontrado: ${encontrados} de ${listaEncontrado.length}`, `Found: ${encontrados} of ${listaEncontrado.length}`)}</summary>
         <ul>
-          {#each ENCONTRADO as [k, e, n, f]}
+          {#each listaEncontrado as [k, e, n, f]}
             <li class:lx-rnd-falta={!f(analisis)}>{marca(f(analisis))} {t(e, n)}{detalle(f(analisis)) ? ` (${detalle(f(analisis))})` : ''}</li>
           {/each}
         </ul>
@@ -557,14 +638,14 @@
         {#each secciones as sec}
           <button class:lx-sel={seccion === sec.id} class:lx-cambia={sec.hay && sec.cambia} disabled={!sec.hay} aria-current={seccion === sec.id ? 'true' : undefined} on:click={() => (seccion = sec.id)}>
             <span>{sec.nombre}</span>
-            <small>{sec.hay ? sec.resumen : t('No está en la ROM', 'Not in this ROM')}</small>
+            <small>{sec.hay ? sec.resumen : esDS ? t('Aún no en DS', 'Not on DS yet') : t('No está en la ROM', 'Not in this ROM')}</small>
           </button>
         {/each}
       </nav>
 
       <div class="lx-rnd-panel">
         {#if actual && !actual.hay}
-          <p class="lx-rnd-nota">{t('Esto no lo he encontrado en tu ROM.', 'I could not find this in your ROM.')}</p>
+          <p class="lx-rnd-nota">{esDS ? t('En Diamante y Perla esto todavía no se puede cambiar.', 'This cannot be changed in Diamond and Pearl yet.') : t('Esto no lo he encontrado en tu ROM.', 'I could not find this in your ROM.')}</p>
         {:else if seccion === 'salvajes'}
           <h3>{t('Pokémon salvajes', 'Wild Pokémon')}</h3>
           <Opcion
@@ -655,11 +736,12 @@
           <Opcion etiqueta={t('Respetar la etapa', 'Keep the stage')} opciones={SI_NO} bind:value={ajustes.entrenadores.mismaEtapa} disabled={ajustes.entrenadores.modo === 'mantener'} ayuda={t('Básicos por básicos y finales por finales.', 'Basic for basic, final for final.')} />
           <Opcion etiqueta={t('El rival lleva su inicial', 'Rival carries their starter')} opciones={SI_NO} bind:value={ajustes.entrenadores.rivalInicial} disabled={ajustes.entrenadores.modo === 'mantener'} />
           <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.entrenadores.sinLegendarios} disabled={ajustes.entrenadores.modo === 'mantener'} />
-          <Opcion etiqueta={t('Mezclar sus nombres', 'Shuffle their names')} opciones={SI_NO} bind:value={ajustes.entrenadores.nombres} ayuda={t('Los de los entrenadores normales; los jefes se quedan con el suyo.', 'Regular trainers only; bosses keep theirs.')} />
+          {#if !esDS}<Opcion etiqueta={t('Mezclar sus nombres', 'Shuffle their names')} opciones={SI_NO} bind:value={ajustes.entrenadores.nombres} ayuda={t('Los de los entrenadores normales; los jefes se quedan con el suyo.', 'Regular trainers only; bosses keep theirs.')} />{/if}
         {:else if seccion === 'dificultad'}
           <h3>{t('Dificultad de los combates', 'Battle difficulty')}</h3>
           <Opcion etiqueta={t('Subir niveles', 'Raise levels')} opciones={PCTS} bind:value={ajustes.entrenadores.subirNivel} ayuda={t('El nivel máximo y el riesgo de Lockedex lo tienen en cuenta.', 'Lockedex level caps and risk take it into account.')} />
           <Opcion etiqueta={t('Totalmente evolucionados desde', 'Fully evolved from')} opciones={[[0, t('No', 'No')], ...[25, 30, 35, 40, 45, 50].map((n) => [n, t(`Nv. ${n}`, `Lv. ${n}`)])]} bind:value={ajustes.entrenadores.evolucionados} />
+          {#if esDS}<p class="lx-rnd-nota">{t('En Diamante y Perla, de momento, los objetos y los Pokémon de más no cambian.', 'In Diamond and Pearl, items and extra Pokémon do not change for now.')}</p>{:else}
           <Opcion
             etiqueta={t('Objetos equipados', 'Held items')}
             opciones={[
@@ -684,8 +766,10 @@
             bind:value={ajustes.entrenadores.extraResto}
             disabled={!analisis.libre}
             ayuda={analisis.libre ? t('Hasta 6 por equipo, al nivel del más fuerte.', 'Up to 6 per team, at the level of the strongest.') : t('No hay espacio libre en esta ROM para Pokémon de más.', 'No free space in this ROM for extra Pokémon.')} />
+          {/if}
         {:else if seccion === 'especies'}
-          <h3>{t('Tipos, habilidades y evoluciones', 'Types, abilities and evolutions')}</h3>
+          <h3>{esDS ? t('Evoluciones', 'Evolutions') : t('Tipos, habilidades y evoluciones', 'Types, abilities and evolutions')}</h3>
+          {#if !esDS}
           <Opcion
             etiqueta={t('Tipos', 'Types')}
             opciones={[
@@ -704,7 +788,8 @@
             bind:value={ajustes.habilidades.modo} />
           <Opcion etiqueta={t('Sin Superguarda', 'No Wonder Guard')} opciones={SI_NO} bind:value={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} />
           <Opcion etiqueta={t('Sin habilidades inútiles', 'No useless abilities')} opciones={SI_NO} bind:value={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} ayuda={t('Las que no hacen nada en combate: Hedor, Más, Menos, Fuga, Ausente…', 'Those that do nothing in battle: Stench, Plus, Minus, Run Away, Truant…')} />
-          <Opcion etiqueta={t('Evolucionar sin intercambiar', 'Evolve without trading')} opciones={SI_NO} bind:value={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} ayuda={t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20.')} />
+          {/if}
+          <Opcion etiqueta={t('Evolucionar sin intercambiar', 'Evolve without trading')} opciones={SI_NO} bind:value={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} ayuda={esDS ? t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto (Onix, Scyther, Rhydon…), subiendo de nivel de día con él equipado.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones (Onix, Scyther, Rhydon…) by levelling up in the daytime while holding it.') : t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20.')} />
           {#if cambiaDatos}<p class="lx-rnd-nota">{t('El riesgo y el asistente de combate usarán los tipos, habilidades y movimientos de la ROM nueva.', 'Risk and the battle assistant will use the types, abilities and moves of the new ROM.')}</p>{/if}
         {:else if seccion === 'movimientos'}
           <h3>{t('Movimientos por nivel', 'Level-up moves')}</h3>
@@ -809,7 +894,7 @@
       </label>
       <label class="lx-rnd-nombre" title={t('Se guarda en la carpeta de tu ROM, sin tocar la original. El .sav del emulador suele llevar el mismo nombre que la ROM.', 'Saved next to your ROM, without touching the original. Emulator saves usually share the ROM name.')}>
         <span>{t('Archivo', 'File')}</span>
-        <input bind:value={nombreArchivo} placeholder={rom ? `${rom.nombre.replace(/\.[^.]+$/, '')} (Lockedex ${ajustes.semilla})` : ''} maxlength="120" /><small>.gba</small>
+        <input bind:value={nombreArchivo} placeholder={rom ? `${rom.nombre.replace(/\.[^.]+$/, '')} (Lockedex ${ajustes.semilla})` : ''} maxlength="120" /><small>{esDS ? '.nds' : '.gba'}</small>
       </label>
       <button class="lx-rnd-principal lx-rnd-crear" disabled={estado === 'creando' || !ajustes.semilla} on:click={crear}>
         {estado === 'creando' ? t('Creando…', 'Creating…') : t('Crear ROM aleatoria', 'Create random ROM')}

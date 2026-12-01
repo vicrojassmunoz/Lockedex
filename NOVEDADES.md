@@ -1,3 +1,13 @@
+## Novedades de la 1.42.0
+
+- **El Randomizer ya acepta Diamante y Perla de DS** (.nds). Elige tu ROM como siempre; Lockedex crea una nueva al lado y la tuya no se toca. De momento cambia:
+  - **Pokémon salvajes:** hierba (también los de día, de noche, de enjambre, del Pokéradar y de la ranura de GBA), surf y las tres cañas. 1 a 1, por zona o por fuerza, y niveles subidos si quieres.
+  - **Iniciales**, también solo de tres etapas. Barry lleva el que gana al tuyo.
+  - **Entrenadores**, con los líderes y el Alto Mando del tipo de su gimnasio, el rival con tu contrario y Lucas y Maya con el mismo equipo. Niveles subidos y totalmente evolucionados desde un nivel, con los movimientos que les tocan.
+  - **Ratio de captura** y **evoluciones sin intercambiar** (Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, subiendo de nivel de día con él equipado).
+- Como en GBA, **la run se entera de todo:** qué sale en cada zona (en el buscador de encuentros), los iniciales, los equipos de los jefes y el nivel máximo.
+- **Todavía no** cambia en DS: Pokémon fijos y regalos, árboles de miel, Gran Pantano, objetos, MT, tipos, habilidades ni movimientos. En el Randomizer salen como «Aún no en DS».
+
 ## Novedades de la 1.41.2
 
 - **Regla nueva: «Huevos de regalo»** (Reglas → Cláusulas). Al leer el .sav, decides dónde cuenta el encuentro de un huevo regalado, como el Riolu de Riley:
