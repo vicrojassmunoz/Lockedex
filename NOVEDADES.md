@@ -1,3 +1,15 @@
+## Novedades de la 1.44.0
+
+- **El Randomizer de Diamante y Perla ya hace casi todo lo del de GBA.** Con «Caos» o desde cada sección se pueden cambiar también:
+  - **Tipos y habilidades**, al azar o por líneas evolutivas.
+  - **Movimientos por nivel**, con el porcentaje de ataques buenos y sin los movimientos malos si quieres.
+  - **MT** (las 92; las MO no cambian) y **quién aprende cada una**. «Dejar Excavar, Daño Secreto y Destello» las deja como estaban.
+  - **Objetos del suelo**: las 255 Poké Balls del suelo, mezcladas o al azar.
+  - **Tiendas**: la normal (con las mismas medallas para cada hueco) y las especiales. «Siguen vendiendo lo básico» deja la Poké Ball y la Poción.
+  - **Entrenadores**: objetos equipados (jefes, importantes o todos) y **Pokémon de más**, de una etapa que cuadre con su nivel.
+- Como en GBA, con tipos, habilidades o movimientos cambiados, **el riesgo, el asistente de combate y la Caja usan los de tu ROM**.
+- Todavía no en DS: los objetos ocultos, lo que te dan los personajes y mezclar los nombres de los entrenadores. Diamante y Perla no tienen tutores.
+
 ## Novedades de la 1.43.0
 
 - **Randomizer de Diamante y Perla: regalos y Pokémon fijos.** Como en GBA, cada uno pasa a ser otra especie, siempre la misma:

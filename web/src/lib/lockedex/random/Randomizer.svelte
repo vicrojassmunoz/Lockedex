@@ -68,7 +68,7 @@
         const g4 = await cargar('gen4.json')
         const an = analizarDS(r.datos, { mapasDP: g4?.mapasDP, lugares: g4?.lugares })
         // con la forma del análisis de GBA que usa la pantalla (lo que no hay en DS, sin poner: esas secciones no salen)
-        analisis = { ...an, juego: { ...an.juego, compatible: true }, base: true, evoluciones: true, aprendizaje: null }
+        analisis = { ...an, juego: { ...an.juego, compatible: true }, base: true, evoluciones: true, aprendizaje: true, compatMT: an.mt ? true : null, libre: { inicio: 0, fin: 0 } }
         ajustes = soloDS(ajustes)
       } else analisis = analizarRom(r.datos)
     } catch (e) {
@@ -80,15 +80,9 @@
   // DS: lo que aún no aleatoriza se queda como está (y los ajustes rápidos no lo encienden)
   const soloDS = (aj) => ({
     ...aj,
-    tipos: { ...aj.tipos, modo: 'mantener' },
-    habilidades: { ...aj.habilidades, modo: 'mantener' },
-    movimientos: { ...aj.movimientos, modo: 'mantener' },
-    mt: { ...aj.mt, modo: 'mantener' },
     tutores: { ...aj.tutores, modo: 'mantener' },
-    compat: { ...aj.compat, modo: 'mantener', mo: 'original' },
-    objetosSuelo: { ...aj.objetosSuelo, modo: 'mantener' },
-    tiendas: { ...aj.tiendas, modo: 'mantener' },
-    entrenadores: { ...aj.entrenadores, objetos: 'mantener', extraJefes: 0, extraResto: 0, nombres: false }
+    objetosSuelo: { ...aj.objetosSuelo, ocultos: false, regalos: false, pc: false },
+    entrenadores: { ...aj.entrenadores, nombres: false }
   })
   $: esDS = analisis?.formato === 'nds'
 
@@ -122,6 +116,10 @@
     ['estaticos', 'Regalos y Pokémon fijos', 'Gift and static Pokémon', (a) => (a.estaticos ? `${a.estaticos.length}` : null)],
     ['entrenadores', 'Entrenadores', 'Trainers', (a) => (a.entrenadores ? `${a.entrenadores.n}` : null)],
     ['evoluciones', 'Evoluciones', 'Evolutions', () => '✓'],
+    ['tipos', 'Tipos y habilidades', 'Types and abilities', () => '✓'],
+    ['aprendizaje', 'Movimientos por nivel', 'Level-up moves', () => '✓'],
+    ['mt', 'MT y MO', 'TMs and HMs', (a) => (a.mt ? '✓' : null)],
+    ['objetosSuelo', 'Objetos del suelo', 'Field items', (a) => (a.objetosSuelo ? `${a.objetosSuelo.length}` : null)],
     ['capturas', 'Ratio de captura', 'Catch rate', () => '✓']
   ]
   $: listaEncontrado = esDS ? ENCONTRADO_DS : ENCONTRADO
@@ -182,11 +180,12 @@
 
   // DS: el motor de aleatorizarDS.js; lo demás (guardar la ROM, el registro en la run, las reglas), como en GBA
   const crearDS = async () => {
-    const [g4, esp, movs, objs4, rutas] = await Promise.all([
+    const [g4, esp, movs, objs4, habs, rutas] = await Promise.all([
       cargar('gen4.json'),
       cargar('especies.json'),
       cargar('movimientos.json'),
       cargar('objetos-gen4.json'),
+      cargar('habilidades.json'),
       cargarRutas(Games[juegoRun]?.lid).catch(() => [])
     ])
     const zonasApp = (Array.isArray(rutas) ? rutas : []).filter((r) => r.type === 'route').map((r) => r.name)
@@ -195,6 +194,9 @@
       especies: g4.especies,
       legendarios: new Set(Object.entries(esp || {}).filter(([, e]) => e.l).map(([k]) => k)),
       objetosGen4: objs4,
+      // por número, con el nombre como los del GBA («speed-boost»), que es como los lee el riesgo
+      habilidades: Object.values(habs || {}).reduce((l, h) => ((h.id <= 123 ? (l[h.id] = String(h.en).toLowerCase().replace(/[^a-z0-9]+/g, '-')) : 0), l), []),
+      movimientos: Object.fromEntries(Object.values(movs || {}).map((m) => [m.id, m])),
       zonasApp: coincide ? zonasApp : []
     }
     const { rom: nueva, registro } = aleatorizarDS(rom.datos, analisis, soloDS(ajustes), datos)
@@ -218,7 +220,7 @@
         ...reglas,
         randomlocke: true,
         entrenadoresAleatorios: ajustes.entrenadores.modo !== 'mantener' || ajustes.iniciales.modo !== 'mantener',
-        datosAleatorios: false,
+        datosAleatorios: cambiaDatos,
         nivelesJefes: +ajustes.entrenadores.subirNivel ? String(ajustes.entrenadores.subirNivel) : ''
       })
     }
@@ -574,7 +576,7 @@
       </svg>
       <div class="lx-rnd-inicio-texto">
         <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
-        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o Diamante y Perla de DS (de esas, por ahora, salvajes, iniciales, regalos y fijos, entrenadores y evoluciones). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or Diamond and Pearl on DS (for those, wild Pokémon, starters, gifts and statics, trainers and evolutions for now). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o Diamante y Perla de DS (de esas, todo menos los objetos ocultos y los que te dan los personajes). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or Diamond and Pearl on DS (for those, everything except hidden items and items NPCs give you). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
           <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba o .nds)…', 'Choose ROM (.gba or .nds)…')}</button>
           {#if rom}<small>{rom.nombre}</small>{/if}
@@ -746,7 +748,6 @@
           <h3>{t('Dificultad de los combates', 'Battle difficulty')}</h3>
           <Opcion etiqueta={t('Subir niveles', 'Raise levels')} opciones={PCTS} bind:value={ajustes.entrenadores.subirNivel} ayuda={t('El nivel máximo y el riesgo de Lockedex lo tienen en cuenta.', 'Lockedex level caps and risk take it into account.')} />
           <Opcion etiqueta={t('Totalmente evolucionados desde', 'Fully evolved from')} opciones={[[0, t('No', 'No')], ...[25, 30, 35, 40, 45, 50].map((n) => [n, t(`Nv. ${n}`, `Lv. ${n}`)])]} bind:value={ajustes.entrenadores.evolucionados} />
-          {#if esDS}<p class="lx-rnd-nota">{t('En Diamante y Perla, de momento, los objetos y los Pokémon de más no cambian.', 'In Diamond and Pearl, items and extra Pokémon do not change for now.')}</p>{:else}
           <Opcion
             etiqueta={t('Objetos equipados', 'Held items')}
             opciones={[
@@ -771,10 +772,8 @@
             bind:value={ajustes.entrenadores.extraResto}
             disabled={!analisis.libre}
             ayuda={analisis.libre ? t('Hasta 6 por equipo, al nivel del más fuerte.', 'Up to 6 per team, at the level of the strongest.') : t('No hay espacio libre en esta ROM para Pokémon de más.', 'No free space in this ROM for extra Pokémon.')} />
-          {/if}
         {:else if seccion === 'especies'}
-          <h3>{esDS ? t('Evoluciones', 'Evolutions') : t('Tipos, habilidades y evoluciones', 'Types, abilities and evolutions')}</h3>
-          {#if !esDS}
+          <h3>{t('Tipos, habilidades y evoluciones', 'Types, abilities and evolutions')}</h3>
           <Opcion
             etiqueta={t('Tipos', 'Types')}
             opciones={[
@@ -793,7 +792,6 @@
             bind:value={ajustes.habilidades.modo} />
           <Opcion etiqueta={t('Sin Superguarda', 'No Wonder Guard')} opciones={SI_NO} bind:value={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} />
           <Opcion etiqueta={t('Sin habilidades inútiles', 'No useless abilities')} opciones={SI_NO} bind:value={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} ayuda={t('Las que no hacen nada en combate: Hedor, Más, Menos, Fuga, Ausente…', 'Those that do nothing in battle: Stench, Plus, Minus, Run Away, Truant…')} />
-          {/if}
           <Opcion etiqueta={t('Evolucionar sin intercambiar', 'Evolve without trading')} opciones={SI_NO} bind:value={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} ayuda={esDS ? t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto (Onix, Scyther, Rhydon…), subiendo de nivel de día con él equipado.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones (Onix, Scyther, Rhydon…) by levelling up in the daytime while holding it.') : t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20.')} />
           {#if cambiaDatos}<p class="lx-rnd-nota">{t('El riesgo y el asistente de combate usarán los tipos, habilidades y movimientos de la ROM nueva.', 'Risk and the battle assistant will use the types, abilities and moves of the new ROM.')}</p>{/if}
         {:else if seccion === 'movimientos'}
@@ -819,7 +817,8 @@
             ]}
             bind:value={ajustes.mt.modo}
             disabled={!analisis.mt} />
-          <Opcion etiqueta={t('Dejar Excavar y Daño Secreto', 'Keep Dig and Secret Power')} opciones={SI_NO} bind:value={ajustes.mt.campo} disabled={ajustes.mt.modo === 'mantener'} ayuda={t('Se usan fuera de combate.', 'They are used outside battle.')} />
+          <Opcion etiqueta={esDS ? t('Dejar Excavar, Daño Secreto y Destello', 'Keep Dig, Secret Power and Flash') : t('Dejar Excavar y Daño Secreto', 'Keep Dig and Secret Power')} opciones={SI_NO} bind:value={ajustes.mt.campo} disabled={ajustes.mt.modo === 'mantener'} ayuda={t('Se usan fuera de combate.', 'They are used outside battle.')} />
+          {#if !esDS}
           <Opcion
             etiqueta={t('Movimientos de los tutores', 'Tutor moves')}
             opciones={[
@@ -829,6 +828,7 @@
             bind:value={ajustes.tutores.modo}
             disabled={!analisis.tutores}
             ayuda={!analisis.tutores && analisis.juego?.familia === 'rs' ? t('Rubí y Zafiro no tienen tutores.', 'Ruby and Sapphire have no tutors.') : ''} />
+          {/if}
           <Opcion etiqueta={t('Que hagan daño', 'Damaging')} opciones={PORC([30, 45, 60, 75, 90])} bind:value={ajustes.mt.danino} disabled={ajustes.mt.modo === 'mantener' && ajustes.tutores.modo === 'mantener'} />
           <Opcion
             etiqueta={t('Quién aprende cada MT', 'Who learns each TM')}
