@@ -512,12 +512,9 @@
     opacity: 0.75;
     margin-left: auto;
   }
+  /* El editor de reglas, entero (sin caja con barra propia): como el Randomizer, menú de grupos y sus filas */
   .lx-reglas-editor {
     max-width: calc(100vw - 120px);
-    max-height: 45vh;
-    overflow: auto;
-    padding: 8px 10px;
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.03);
+    margin: 4px 0 10px;
   }
 </style>

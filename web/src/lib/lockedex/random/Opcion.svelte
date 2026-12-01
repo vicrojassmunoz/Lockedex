@@ -1,13 +1,20 @@
 <script>
   // Una fila del Randomizer como las del menú de OPCIONES de los juegos de GBA: el nombre a la izquierda y
   // los valores a la derecha, con el elegido en rojo. Debajo, la explicación del valor elegido (si la tiene).
+  import { createEventDispatcher } from 'svelte'
   export let etiqueta = ''
   export let opciones = [] // [[valor, texto, explicación?], …]
   export let value
   export let disabled = false
   export let ayuda = '' // explicación fija, si el valor no trae la suya
 
+  const dispatch = createEventDispatcher()
   const igual = (a, b) => String(a) === String(b)
+  // con bind:value cambia el valor; sin él, el que la usa se entera por «cambio»
+  const elegir = (v) => {
+    value = v
+    dispatch('cambio', v)
+  }
   $: elegida = opciones.find(([v]) => igual(v, value))
   $: explicacion = elegida?.[2] || ayuda
 </script>
@@ -16,7 +23,7 @@
   <span class="lx-op-etq">{etiqueta}</span>
   <span class="lx-op-valores">
     {#each opciones as [v, texto]}
-      <button type="button" role="radio" aria-checked={igual(v, value)} class:lx-on={igual(v, value)} {disabled} on:click={() => (value = v)}>{texto}</button>
+      <button type="button" role="radio" aria-checked={igual(v, value)} class:lx-on={igual(v, value)} {disabled} on:click={() => elegir(v)}>{texto}</button>
     {/each}
   </span>
   {#if explicacion}<small class="lx-op-ayuda">{explicacion}</small>{/if}
