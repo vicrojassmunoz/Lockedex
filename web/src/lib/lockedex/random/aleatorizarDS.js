@@ -127,6 +127,19 @@ const ESTATICOS_DP = [
   { op: 0x97, especie: 440, nivel: 1, tipo: 'huevo', zona: 'Hearthome City' },
   { op: 0x97, especie: 447, nivel: 1, tipo: 'huevo', zona: 'Iron Island' }
 ]
+// Los guiones eligen el equipo de Barry (y otras escenas) comparando tu inicial con Turtwig, Chimchar y Piplup:
+// «GetPlayerStarter 0x800C; CompareVarValue 0x800C, especie; GoToIf/CallIf…» (0x00DE, 0x0011, 0x001C/0x001D).
+// Con iniciales nuevos ninguna coincide y todo cae en el caso por defecto (el de Piplup: Barry con el de Turtwig)
+function buscarComparaciones(narc) {
+  const out = []
+  narc.archivos.forEach((b, guion) => {
+    for (let o = 0; o + 8 <= b.length; o++) {
+      const k = INICIALES_DP.indexOf(h16(b, o + 4))
+      if (k >= 0 && h16(b, o) === 0x11 && [0x800c, 0x8008].includes(h16(b, o + 2)) && [0x1c, 0x1d].includes(h16(b, o + 6))) out.push({ guion, o: o + 4, k })
+    }
+  })
+  return out
+}
 function buscarEstaticos(narc) {
   const out = []
   narc.archivos.forEach((b, guion) => {
@@ -273,7 +286,9 @@ export const analizarDS = (datosRom, datos = {}) => {
       }
   }
   const idGuiones = nds.archivos.find((x) => x.ruta === 'fielddata/script/scr_seq_release.narc')?.id
-  const estaticos = idGuiones !== undefined ? buscarEstaticos(leerNARC(nds.leer(idGuiones))).map((x) => ({ ...x, texto: textoDeGuion[x.guion] ?? null })) : []
+  const narcGuiones = idGuiones !== undefined ? leerNARC(nds.leer(idGuiones)) : null
+  const estaticos = narcGuiones ? buscarEstaticos(narcGuiones).map((x) => ({ ...x, texto: textoDeGuion[x.guion] ?? null })) : []
+  const comparaInicial = narcGuiones ? buscarComparaciones(narcGuiones) : []
   // La tabla de MT del ARM9 (sin comprimir en DP: se cambia en su sitio)
   let mt = null
   {
@@ -338,6 +353,7 @@ export const analizarDS = (datosRom, datos = {}) => {
     textos: nds.archivos.find((x) => x.ruta === 'msgdata/msg.narc')?.id ?? null,
     guiones: idGuiones ?? null,
     estaticos: estaticos.length ? estaticos : null,
+    comparaInicial,
     zonas,
     salvajes: { n: nSalvajes, conZona: Object.keys(zonas).length },
     entrenadores: { n: nEntrenadores }
@@ -718,6 +734,12 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         porArchivo.set(an.maletin.archivo, b)
       } else avisos.push('No encuentro el dibujo del maletín: enseñará los iniciales de siempre (te dará los nuevos).')
       for (const [a, b] of porArchivo) cambiados.set(a, b)
+      // las comparaciones de los guiones, con los nuevos (si no, Barry elige siempre el mismo)
+      if (an.comparaInicial?.length && an.guiones !== null && an.guiones !== undefined) {
+        const guiones = leerNARC(nds.leer(an.guiones))
+        for (const x of an.comparaInicial) pon16(guiones.archivos[x.guion], x.o, iniciales[x.k])
+        cambiados.set(an.guiones, escribirNARC(guiones))
+      } else avisos.push('No encuentro en los guiones dónde se mira tu inicial: Barry puede llevar el mismo que tú.')
       const msg = an.textos !== null && an.textos !== undefined ? textosMaletin(nds.leer(an.textos), iniciales, (i) => base[i].tipos.map(nombreTipo)) : null
       if (msg) cambiados.set(an.textos, msg)
       else avisos.push('No encuentro los textos del maletín: dirán los nombres de siempre.')
@@ -803,7 +825,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   // --- Regalos y fijos: cada especie pasa a ser siempre la misma; un legendario, por otro si se pide ---
   const registroEstaticos = []
   if (ajustes.estaticos?.modo && ajustes.estaticos.modo !== 'mantener' && an.estaticos && an.guiones !== null) {
-    const guiones = leerNARC(nds.leer(an.guiones))
+    const guiones = cambiados.has(an.guiones) ? leerNARC(cambiados.get(an.guiones)) : leerNARC(nds.leer(an.guiones))
     const cambio = new Map()
     const usadas = new Set()
     const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i))

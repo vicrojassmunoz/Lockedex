@@ -1,3 +1,8 @@
+## Novedades de la 1.44.1
+
+- **Randomizer de Diamante y Perla: Barry ya no lleva tu mismo inicial.** El juego elige el equipo de Barry (y otras escenas) comparando tu inicial con Turtwig, Chimchar y Piplup. Con iniciales nuevos no coincidía ninguno y Barry se quedaba siempre con el de la primera casilla. Ahora esas comparaciones usan los iniciales nuevos.
+- Si ya habías empezado, crea la ROM otra vez con «Usar su semilla» y los mismos ajustes. Salen los mismos iniciales y tu partida sigue valiendo.
+
 ## Novedades de la 1.44.0
 
 - **El Randomizer de Diamante y Perla ya hace casi todo lo del de GBA.** Con «Caos» o desde cada sección se pueden cambiar también:
