@@ -1,3 +1,14 @@
+## Novedades de la 1.43.0
+
+- **Randomizer de Diamante y Perla: regalos y Pokémon fijos.** Como en GBA, cada uno pasa a ser otra especie, siempre la misma:
+  - el Starly del primer combate, en el Lago Veraz;
+  - Eevee de Bebe y los huevos de Happiny y Riolu;
+  - Drifloon de los Molinos, Rotom de la Vieja Chateau y Spiritomb de la Torre Memoria;
+  - los legendarios: Azelf, Uxie, Heatran, Regigigas y Giratina. Con «Legendarios por legendarios», salen otros legendarios.
+- Los diálogos dicen el nombre nuevo («¿Quieres el GIRAFARIG que tengo?»).
+- La run apunta cada regalo y cada fijo en su zona, como en GBA.
+- Todavía no cambian: Dialga y Palkia, Mesprit y Cresselia (los que vagan), los fósiles y el Bidoof de la demostración de captura.
+
 ## Novedades de la 1.42.2
 
 - **Randomizer de Diamante y Perla: el maletín enseña los iniciales nuevos.** Antes te daba el nuevo, pero en el maletín salían Turtwig, Chimchar y Piplup. Ahora salen los nuevos, con su nombre y su categoría en el texto («Live Coal Pokémon MAGBY!»), en el color de su tipo.
