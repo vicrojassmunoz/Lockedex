@@ -26,9 +26,15 @@ export const nivelDeRegla = (reglas) => {
 export const evolucionesPorIntercambio = async (partidaId = null, gen = 3) => {
   if (gen === 4) {
     const d4 = await cargar('evoluciones-gen4.json')
+    // con una ROM aleatoria de Lockedex que las cambió («Evolucionar sin intercambiar»), esas ya no son por
+    // intercambio: evolucionan por nivel o subiendo de nivel con el objeto
+    let cambios4 = []
+    try {
+      cambios4 = leerRandom(partidaId)?.evoluciones || []
+    } catch {}
     const out4 = []
     for (const [de, lista] of Object.entries(d4?.especies || {}))
-      for (const [m, p, a] of lista) if (m === 'TRADE' || m === 'TRADE_WITH_HELD_ITEM') out4.push({ de, a, objeto: m === 'TRADE' ? null : p })
+      for (const [m, p, a] of lista) if ((m === 'TRADE' || m === 'TRADE_WITH_HELD_ITEM') && !cambios4.some((e) => e.de === de && e.a === a)) out4.push({ de, a, objeto: m === 'TRADE' ? null : p })
     return out4
   }
   const d = await cargar('evoluciones-gen3.json')
