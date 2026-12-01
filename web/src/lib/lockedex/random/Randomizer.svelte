@@ -502,7 +502,7 @@
 
 <section class="lx-rnd" data-lx-original>
   <header>
-    <h2>{t('RANDOMIZER', 'RANDOMIZER')} <small>{esDS ? t('Diamante y Perla', 'Diamond and Pearl') : t('3.ª gen', 'Gen 3')}</small></h2>
+    <h2>{t('RANDOMIZER', 'RANDOMIZER')} <small>{esDS || (!analisis && ['d', 'p'].includes(juegoRun)) ? t('Diamante y Perla', 'Diamond and Pearl') : t('3.ª gen', 'Gen 3')}</small></h2>
     <button class="lx-rnd-x" on:click={close} aria-label={t('Cerrar', 'Close')}>✕</button>
   </header>
 
