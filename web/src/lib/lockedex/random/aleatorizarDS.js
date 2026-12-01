@@ -22,6 +22,7 @@
 import { crearAzar } from './azar.js'
 import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
 import { leerTextos, escribirTextos, cambiarNombres } from './textoDS.js'
+import { SUPERGUARDA, HABILIDADES_MALAS, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
 
 const NUM_ESPECIES = 494 // 1–493
 const INICIALES_DP = [387, 390, 393] // Turtwig, Chimchar, Piplup
@@ -39,6 +40,34 @@ const CONTRAPARTE = [95, 96] // Lucas y Maya: te toca el del otro sexo, con el m
 // cuatro: por sus Pokémon no saldría). Índices de TIPOS_DS
 const TIPO_JEFE_DP = { 62: 5, 74: 12, 76: 1, 75: 11, 77: 7, 64: 8, 78: 15, 79: 13, 65: 6, 66: 4, 67: 10, 68: 14 }
 const TIPOS_DS = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', '???', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark']
+const MAX_MOV_DS = 467 // Mirada Roca (Rock Climb) es el último de la 4.ª gen
+const NUM_MT_DS = 92
+const NUM_MO_DS = 8
+// Las primeras MT de la 4.ª gen (Puño Certero, Garra Dragón, Hidropulso, Paz Mental, Rugido, Tóxico, Granizo,
+// Corpulencia, Recurrente, Poder Oculto): la tabla MT → movimiento del ARM9 (92 MT y 8 MO de 16 bits)
+const MT_INICIO_DS = [264, 337, 352, 347, 46, 92, 258, 339, 331, 237]
+// MT que se usan fuera de combate: Excavar (28), Daño Secreto (43) y Destello (70)
+const MT_CAMPO_DS = [27, 42, 69]
+// Habilidades que no se reparten: además de las malas del GBA, Cura Lenta (112), Zoquete (103), Rezagado (100)
+// y Multitipo (121, solo de Arceus)
+const HABILIDADES_MALAS_DS = [...HABILIDADES_MALAS, 112, 103, 100]
+// Objetos equipados de los entrenadores (por su clave en objetos-gen4.json), como en GBA
+const OBJETO_DE_TIPO_DS = {
+  normal: 'silkscarf', fighting: 'blackbelt', flying: 'sharpbeak', poison: 'poisonbarb', ground: 'softsand', rock: 'hardstone', bug: 'silverpowder', ghost: 'spelltag', steel: 'metalcoat',
+  fire: 'charcoal', water: 'mysticwater', grass: 'miracleseed', electric: 'magnet', psychic: 'twistedspoon', ice: 'nevermeltice', dragon: 'dragonfang', dark: 'blackglasses'
+}
+const BAYAS_DS = ['oranberry', 'sitrusberry', 'lumberry', 'cheriberry', 'chestoberry', 'pechaberry', 'rawstberry', 'aspearberry', 'persimberry', 'leppaberry', 'liechiberry', 'ganlonberry', 'salacberry', 'petayaberry', 'apicotberry']
+const COMBATE_DS = ['leftovers', 'sitrusberry', 'lumberry', 'quickclaw', 'kingsrock', 'scopelens', 'brightpowder', 'focusband', 'shellbell', 'whiteherb', 'mentalherb', 'choiceband', 'lifeorb', 'expertbelt', 'focussash', 'choicescarf', 'choicespecs', 'wiseglasses', 'muscleband']
+// Objetos del suelo: el guion común de las Poké Balls del suelo (setvar 0x8008, objeto; setvar 0x8009, cantidad)
+const ES_MT_DS = (o) => o >= 328 && o <= 419
+const NO_TOCAR_DS = (o) => !o || o >= 420 // MO, objetos clave y cartas
+// Tiendas (pret/pokediamond, scrcmd_mart.c): la normal es una tabla de (objeto, medallas) que empieza por
+// Poké Ball 1, Super Ball 3, Ultra Ball 4, Poción 1; las especiales, listas de objetos acabadas en 0xFFFF a las que
+// apunta una tabla de 19 punteros (la primera: Carta Aérea, Curación Ball)
+const TIENDA_NORMAL_DS = [4, 1, 3, 3, 2, 4, 17, 1]
+const ES_CARTA_DS = (o) => o >= 137 && o <= 148
+const BASICOS_DS = [4, 17] // Poké Ball y Poción
+const PARA_TIENDA_DS = ['pokeball', 'greatball', 'ultraball', 'netball', 'diveball', 'nestball', 'repeatball', 'timerball', 'luxuryball', 'quickball', 'duskball', 'healball', 'potion', 'superpotion', 'hyperpotion', 'maxpotion', 'fullrestore', 'revive', 'antidote', 'paralyzeheal', 'awakening', 'burnheal', 'iceheal', 'fullheal', 'ether', 'escaperope', 'repel', 'superrepel', 'maxrepel', 'xattack', 'xdefense', 'xspeed', 'xaccuracy', 'xspatk', 'xspdef', 'direhit', 'guardspec', 'firestone', 'waterstone', 'thunderstone', 'leafstone', 'moonstone', 'sunstone', 'shinystone', 'duskstone', 'dawnstone', 'hpup', 'protein', 'iron', 'carbos', 'calcium', 'zinc', 'oranberry', 'sitrusberry', 'lumberry', 'heartscale']
 const TIPOS_VALIDOS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17]
 
 const u16 = (b, o) => b[o] | (b[o + 1] << 8)
@@ -245,6 +274,56 @@ export const analizarDS = (datosRom, datos = {}) => {
   }
   const idGuiones = nds.archivos.find((x) => x.ruta === 'fielddata/script/scr_seq_release.narc')?.id
   const estaticos = idGuiones !== undefined ? buscarEstaticos(leerNARC(nds.leer(idGuiones))).map((x) => ({ ...x, texto: textoDeGuion[x.guion] ?? null })) : []
+  // La tabla de MT del ARM9 (sin comprimir en DP: se cambia en su sitio)
+  let mt = null
+  {
+    const arm9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
+    for (let o = 0; o + 200 <= arm9.length && !mt; o += 2) if (MT_INICIO_DS.every((m, k) => u16(arm9, o + k * 2) === m)) mt = { o }
+  }
+  // Objetos del suelo: el guion con más «setvar 0x8008, objeto; setvar 0x8009, cantidad»
+  let objetosSuelo = null
+  if (idGuiones !== undefined) {
+    const guiones = leerNARC(nds.leer(idGuiones))
+    let mejor = null
+    guiones.archivos.forEach((b, guion) => {
+      const pos = []
+      for (let o = 0; o + 12 <= b.length; o++) if (u16(b, o) === 0x28 && u16(b, o + 2) === 0x8008 && u16(b, o + 6) === 0x28 && u16(b, o + 8) === 0x8009) pos.push(o + 4)
+      if (pos.length > 50 && (!mejor || pos.length > mejor.pos.length)) mejor = { guion, pos }
+    })
+    if (mejor) objetosSuelo = mejor.pos.map((o) => ({ guion: mejor.guion, o }))
+  }
+  // Tiendas, en el ARM9
+  let tiendas = null
+  {
+    const a9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
+    const ram = u32(nds.rom, 0x28)
+    let normal = -1
+    for (let o = 0; o + 80 <= a9.length && normal < 0; o += 2) if (TIENDA_NORMAL_DS.every((x, k) => u16(a9, o + k * 2) === x)) normal = o
+    const lista = (ptr) => {
+      const o = ptr - ram
+      if (o < 0 || o + 2 > a9.length) return null
+      const out = []
+      for (let k = 0; k < 20; k++) {
+        const x = u16(a9, o + k * 2)
+        if (x === 0xffff) return out.length ? { o, n: out.length } : null
+        if (!x || x > 600) return null
+        out.push(x)
+      }
+      return null
+    }
+    let especiales = null
+    for (let o = 0; o + 19 * 4 <= a9.length && !especiales; o += 4) {
+      const l0 = lista(u32(a9, o))
+      if (!l0 || l0.n !== 2 || u16(a9, l0.o) !== 146 || u16(a9, l0.o + 2) !== 14) continue
+      const ls = Array.from({ length: 19 }, (_, k) => lista(u32(a9, o + k * 4)))
+      if (ls.every(Boolean)) especiales = ls
+    }
+    if (normal >= 0) {
+      let n = 0
+      while (n < 40 && u16(a9, normal + n * 4) && u16(a9, normal + n * 4) < 600 && u16(a9, normal + n * 4 + 2) <= 8) n++
+      tiendas = { normal: { o: normal, n }, especiales }
+    }
+  }
   const nSalvajes = leerNARC(nds.leer(archivos.salvajes)).archivos.length
   const nEntrenadores = leerNARC(nds.leer(archivos.trdata)).archivos.length
   return {
@@ -253,6 +332,9 @@ export const analizarDS = (datosRom, datos = {}) => {
     archivos,
     iniciales: iniciales.length ? iniciales : null,
     maletin,
+    mt,
+    objetosSuelo,
+    tiendas,
     textos: nds.archivos.find((x) => x.ruta === 'msgdata/msg.narc')?.id ?? null,
     guiones: idGuiones ?? null,
     estaticos: estaticos.length ? estaticos : null,
@@ -303,6 +385,7 @@ const leerDatos = (nds, an) => {
         dificultad: u16(p, o),
         nivel: u16(p, o + 2),
         esp: esp & 0x3ff,
+        esp0: esp & 0x3ff,
         forma: esp >>> 10,
         objeto: tipo & 2 ? u16(p, o + 6) : 0,
         movs: tipo & 1 ? [0, 1, 2, 3].map((j) => u16(p, o + (tipo & 2 ? 8 : 6) + j * 2)) : null
@@ -406,6 +489,177 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       }
     })
     if (registroEvos.length) cambiados.set(an.archivos.evo, escribirNARC(d.evo))
+  }
+
+  // Las estadísticas base se vuelven a montar al final de cada parte que las toca
+  const guardarPersonal = () => cambiados.set(an.archivos.personal, escribirNARC(d.personal))
+  const arm9 = [] // [desplazamiento en el ARM9, bytes]
+
+  // --- Tipos (bytes 6 y 7): al azar o por líneas evolutivas, como en GBA ---
+  if (ajustes.tipos?.modo && ajustes.tipos.modo !== 'mantener') {
+    const nuevos = []
+    const unTipo = (evitar) => {
+      let t
+      do t = azar.elegir(TIPOS_VALIDOS)
+      while (t === evitar)
+      return t
+    }
+    for (const i of todas) {
+      const doble = base[i].tipos[0] !== base[i].tipos[1]
+      if (ajustes.tipos.modo === 'azar' || padre[i] === undefined) {
+        const t1 = unTipo(-1)
+        nuevos[i] = [t1, doble ? unTipo(t1) : t1]
+      }
+    }
+    if (ajustes.tipos.modo === 'linea') {
+      for (const i of [...todas].sort((a, c) => etapa(a) - etapa(c))) {
+        if (padre[i] === undefined) continue
+        const p = nuevos[padre[i]] || base[padre[i]].tipos
+        const gana = base[i].tipos[0] !== base[i].tipos[1] && base[padre[i]].tipos[0] === base[padre[i]].tipos[1]
+        nuevos[i] = gana ? [p[0], unTipo(p[0])] : [...p]
+      }
+    }
+    for (const i of todas) {
+      if (!nuevos[i]) continue
+      base[i].tipos = nuevos[i]
+      d.personal.archivos[i][6] = nuevos[i][0]
+      d.personal.archivos[i][7] = nuevos[i][1]
+    }
+    guardarPersonal()
+  }
+
+  // --- Habilidades (bytes 22 y 23); el segundo hueco nunca vacío ---
+  const nombresHab = datos.habilidades || []
+  if (ajustes.habilidades?.modo && ajustes.habilidades.modo !== 'mantener' && nombresHab.length > 1) {
+    const permitidas = nombresHab.map((h, i) => (h ? i : 0)).filter((i) => i && i !== 121 && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA) && !(ajustes.habilidades.sinMalas && HABILIDADES_MALAS_DS.includes(i)))
+    const elegir = (n) => {
+      const a = azar.elegir(permitidas)
+      if (n < 2) return [a, 0]
+      let c
+      do c = azar.elegir(permitidas)
+      while (c === a)
+      return [a, c]
+    }
+    const nuevas = []
+    for (const i of [...todas].sort((a, c) => etapa(a) - etapa(c))) {
+      const n = base[i].habilidades[1] && base[i].habilidades[1] !== base[i].habilidades[0] ? 2 : 1
+      if (ajustes.habilidades.modo === 'linea' && padre[i] !== undefined && nuevas[padre[i]]) {
+        const p = nuevas[padre[i]]
+        nuevas[i] = n === 2 ? [p[0], p[1] || elegir(2)[1]] : [p[0], p[1] || p[0]]
+      } else nuevas[i] = elegir(n)
+    }
+    for (const i of todas) {
+      if (!nuevas[i][1]) nuevas[i] = [nuevas[i][0], nuevas[i][0]]
+      base[i].habilidades = nuevas[i]
+      d.personal.archivos[i][22] = nuevas[i][0]
+      d.personal.archivos[i][23] = nuevas[i][1]
+    }
+    guardarPersonal()
+  }
+
+  // --- Movimientos por nivel (wotbl: (nivel << 9) | movimiento), como en GBA ---
+  const movs = Object.values(datos.movimientos || {})
+    .map((m) => ({ id: +m.id, tipo: m.tipo === 'fairy' ? 'normal' : m.tipo, potencia: +m.potencia || 0, precision: +m.precision || 100 }))
+    .filter((m) => m.id >= 1 && m.id <= MAX_MOV_DS && m.id !== 165)
+  const movPorId = new Map(movs.map((m) => [m.id, m]))
+  let aprendizajeCambiado = false
+  if (ajustes.movimientos?.modo === 'azar' && movs.length) {
+    const movsNivel = ajustes.movimientos.sinMalos ? movs.filter((m) => !MOVIMIENTOS_MALOS.includes(m.id)) : movs
+    const danino = movsNivel.filter((m) => m.potencia > 1)
+    const buenos = (nivel) => {
+      const [min, max] = nivel < 20 ? [35, 75] : nivel < 35 ? [55, 100] : [70, 999]
+      return danino.filter((m) => m.potencia >= min && m.potencia <= max && m.precision >= 70)
+    }
+    const pct = Math.max(0, Math.min(100, +ajustes.movimientos.mismoTipo || 0)) / 100
+    const pctDanino = Math.max(0, Math.min(100, +ajustes.movimientos.danino || 0)) / 100
+    for (const i of todas) {
+      const lista = d.aprendizaje[i]
+      if (!lista?.length) continue
+      const tipos = base[i].tipos.map(nombreTipo)
+      const usados = new Set()
+      const nueva = lista.map(([nivel]) => {
+        let m
+        for (let k = 0; k < 20; k++) {
+          let donde = movsNivel
+          if (pctDanino > 0 && azar.prob(pctDanino)) donde = buenos(nivel).length ? buenos(nivel) : danino
+          const l = azar.prob(pct) ? donde.filter((x) => tipos.includes(x.tipo)) : donde
+          m = azar.elegir(l.length ? l : donde)
+          if (!usados.has(m.id)) break
+        }
+        usados.add(m.id)
+        return [nivel, m.id]
+      })
+      const primero = Math.min(...nueva.map(([n]) => n))
+      if (!nueva.some(([n, id]) => n === primero && danino.some((x) => x.id === id))) {
+        const delTipo = danino.filter((x) => tipos.includes(x.tipo) && x.potencia <= 60)
+        const k = nueva.findIndex(([n]) => n === primero)
+        nueva[k] = [primero, azar.elegir(delTipo.length ? delTipo : danino.filter((x) => x.potencia <= 60)).id]
+      }
+      const a = d.apr.archivos[i]
+      nueva.forEach(([nivel, id], k) => pon16(a, k * 2, (nivel << 9) | id))
+      d.aprendizaje[i] = nueva
+    }
+    cambiados.set(an.archivos.aprendizaje, escribirNARC(d.apr))
+    aprendizajeCambiado = true
+  }
+
+  // --- MT (tabla del ARM9; las MO no cambian) y quién aprende cada una (bytes 28–43 de las estadísticas base) ---
+  const rom0 = nds.rom
+  const arm9Base = u32(rom0, 0x20)
+  const mtMovs = an.mt ? Array.from({ length: NUM_MT_DS + NUM_MO_DS }, (_, k) => u16(rom0, arm9Base + an.mt.o + k * 2)) : null
+  let mtCambiadas = false
+  if (mtMovs && ajustes.mt?.modo === 'azar' && movs.length) {
+    const fijos = ajustes.mt.campo ? MT_CAMPO_DS : []
+    const prohibidos = new Set([...mtMovs.slice(NUM_MT_DS), ...fijos.map((k) => mtMovs[k]), 165])
+    const pctDanino = Math.max(0, Math.min(100, +ajustes.mt.danino || 0)) / 100
+    const otros = movs.filter((m) => !prohibidos.has(m.id) && !MOVIMIENTOS_INUTILES.includes(m.id))
+    const buenos = otros.filter((m) => m.potencia >= 50)
+    const usados = new Set()
+    for (let k = 0; k < NUM_MT_DS; k++) {
+      if (fijos.includes(k)) continue
+      let m
+      for (let t = 0; t < 60; t++) {
+        m = azar.elegir(azar.prob(pctDanino) && buenos.length ? buenos : otros)
+        if (!usados.has(m.id)) break
+      }
+      usados.add(m.id)
+      mtMovs[k] = m.id
+    }
+    const bytes = new Uint8Array((NUM_MT_DS + NUM_MO_DS) * 2)
+    mtMovs.forEach((id, k) => pon16(bytes, k * 2, id))
+    arm9.push([an.mt.o, bytes])
+    mtCambiadas = true
+  }
+  const compat = ajustes.compat || { modo: 'mantener', mo: 'original' }
+  let compatCambiada = false
+  const bitsMT = Array.from({ length: NUM_ESPECIES }, (_, i) => {
+    const p = d.personal.archivos[i]
+    return Array.from({ length: NUM_MT_DS + NUM_MO_DS }, (_, k) => (p && p.length >= 44 ? ((p[28 + (k >> 3)] >> (k & 7)) & 1) === 1 : false))
+  })
+  if (mtMovs && (compat.modo !== 'mantener' || compat.mo === 'todos')) {
+    const UNIVERSALES = new Set([92, 237, 182, 218, 216, 104, 263, 290, 156, 213, 164, 102, 203, 214, 173, 207, 363, 445])
+    const tira = (i, id) => {
+      if (compat.modo === 'total') return true
+      if (compat.modo === 'azar') return azar.prob(0.45)
+      const t = movPorId.get(id)?.tipo
+      if (UNIVERSALES.has(id)) return azar.prob(0.9)
+      if (base[i].tipos.map(nombreTipo).includes(t)) return azar.prob(0.8)
+      return azar.prob(t === 'normal' ? 0.5 : 0.22)
+    }
+    for (const i of [...todas].sort((a, c) => etapa(a) - etapa(c))) {
+      const p = padre[i]
+      const deMT = (k) => (compat.modo !== 'mantener' && (k < NUM_MT_DS || compat.mo === 'igual') ? tira(i, mtMovs[k]) || (p !== undefined && bitsMT[p][k]) : bitsMT[i][k])
+      bitsMT[i] = bitsMT[i].map((_, k) => (k >= NUM_MT_DS && compat.mo === 'todos' ? true : deMT(k)))
+    }
+    for (const i of todas) {
+      const p = d.personal.archivos[i]
+      for (let j = 0; j < 16; j++) p[28 + j] = 0
+      bitsMT[i].forEach((x, k) => {
+        if (x) p[28 + (k >> 3)] |= 1 << (k & 7)
+      })
+    }
+    guardarPersonal()
+    compatCambiada = true
   }
 
   // --- Capturas más fáciles: ratio mínimo (byte 8). No usa el azar
@@ -599,6 +853,52 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     }
   }
 
+  // --- Objetos del suelo: mezclados (cada Poké Ball, el objeto de otra) o al azar entre los del juego ---
+  const registroSuelo = []
+  if (ajustes.objetosSuelo?.modo && ajustes.objetosSuelo.modo !== 'mantener' && an.objetosSuelo?.length && an.guiones !== null) {
+    const guiones = cambiados.has(an.guiones) ? leerNARC(cambiados.get(an.guiones)) : leerNARC(nds.leer(an.guiones))
+    const g = guiones.archivos[an.objetosSuelo[0].guion]
+    const sitios = an.objetosSuelo.filter((x) => !NO_TOCAR_DS(u16(g, x.o)))
+    const antes = sitios.map((x) => [u16(g, x.o), u16(g, x.o + 6)])
+    const nuevos = ajustes.objetosSuelo.modo === 'mezclar' ? azar.barajar(antes) : antes.map(() => azar.elegir(antes))
+    sitios.forEach((x, k) => {
+      pon16(g, x.o, nuevos[k][0])
+      pon16(g, x.o + 6, ES_MT_DS(nuevos[k][0]) ? 1 : nuevos[k][1])
+      registroSuelo.push([antes[k][0], nuevos[k][0]])
+    })
+    cambiados.set(an.guiones, escribirNARC(guiones))
+  }
+
+  // --- Tiendas: cada objeto, otro de los que se venden (sin repetir en la misma tienda); las cartas no ---
+  let tiendasCambiadas = 0
+  if (ajustes.tiendas?.modo === 'azar' && an.tiendas) {
+    const idObj = new Map(Object.entries(datos.objetosGen4 || {}).map(([id, k]) => [k, +id]))
+    const venta = PARA_TIENDA_DS.map((k) => idObj.get(k)).filter(Boolean)
+    const a9b = u32(nds.rom, 0x20)
+    const cambiar = (o, n, paso) => {
+      const bytes = new Uint8Array(n * paso)
+      bytes.set(nds.rom.subarray(a9b + o, a9b + o + n * paso))
+      const usados = new Set()
+      for (let k = 0; k < n; k++) {
+        const x = u16(bytes, k * paso)
+        if (ES_CARTA_DS(x) || (ajustes.tiendas.basicos && BASICOS_DS.includes(x))) {
+          usados.add(x)
+          continue
+        }
+        const libres = venta.filter((v) => !usados.has(v))
+        const nuevo = azar.elegir(libres.length ? libres : venta)
+        usados.add(nuevo)
+        pon16(bytes, k * paso, nuevo)
+      }
+      arm9.push([o, bytes])
+      tiendasCambiadas++
+    }
+    if (venta.length) {
+      cambiar(an.tiendas.normal.o, an.tiendas.normal.n, 4)
+      for (const l of an.tiendas.especiales || []) cambiar(l.o, l.n, 2)
+    }
+  }
+
   // --- Entrenadores ---
   const registroEntrenadores = []
   {
@@ -649,6 +949,22 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       return null
     }
     const { modo, rivalInicial, sinLegendarios, subirNivel, mismaEtapa } = cfg
+    const gemelosEquipo = new Map()
+    let trdataCambiado = false
+    const idObjeto = new Map(Object.entries(datos.objetosGen4 || {}).map(([id, k]) => [k, +id]))
+    const ids = (claves) => claves.map((k) => idObjeto.get(k)).filter(Boolean)
+    const bayas = ids(BAYAS_DS)
+    const combate = ids(COMBATE_DS)
+    const elegirObjeto = (esp, usados) => {
+      let lista = bayas
+      if (cfg.objetosClase !== 'bayas') {
+        const delTipo = idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(azar.elegir(base[esp].tipos))])
+        if (delTipo && !usados.has(delTipo) && azar.prob(0.35)) return delTipo
+        lista = combate.filter((o) => !['choiceband', 'muscleband'].includes(datos.objetosGen4[o]) || base[esp].stats[1] >= base[esp].stats[4])
+      }
+      const libres = lista.filter((o) => !usados.has(o))
+      return azar.elegir(libres.length ? libres : lista.length ? lista : [0])
+    }
     const destino = pool(sinLegendarios)
     const raicesIni = INICIALES_DP.map(raiz)
     const mult = 1 + Math.max(0, +subirNivel || 0) / 100
@@ -717,6 +1033,60 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         enEquipo.add(n)
       })
       if (firma && !gemelo) gemelos.set(firma, e.miembros.map((m) => ({ esp: m.esp })))
+      const conObjetos = cfg.objetos && cfg.objetos !== 'mantener' && (cfg.objetos === 'todos' || (cfg.objetos === 'importantes' && esImportante(e)) || (cfg.objetos === 'jefes' && esJefe(e)))
+      let extra = Math.max(0, +(esImportante(e) ? cfg.extraJefes : cfg.extraResto) || 0)
+      const copia = firma ? gemelosEquipo.get(firma) : null
+      if (copia) {
+        d.trpoke.archivos[e.i] = copia.bytes.slice()
+        d.trdata.archivos[e.i][0] = copia.tipo
+        d.trdata.archivos[e.i][3] = copia.miembros.length
+        e.miembros = copia.miembros.map((m) => ({ ...m }))
+        trdataCambiado = cambiaAlguno = true
+      } else if (conObjetos || extra) {
+        const nivelMax = Math.max(...e.miembros.map((m) => m.nivel))
+        const dif = e.miembros[0].dificultad
+        for (; extra > 0 && e.miembros.length < 6; extra--) {
+          // de una etapa que cuadre con su nivel (nada de un Glalie al Nv. 10)
+          const etapaMax = nivelMax < 20 ? 1 : nivelMax < 36 ? 2 : 3
+          let lista = destino.filter((x) => !enEquipo.has(x) && etapa(x) <= etapaMax)
+          if (tema !== null) {
+            const delTipo = lista.filter((x) => base[x].tipos.includes(tema))
+            if (delTipo.length) lista = delTipo
+          }
+          let n = azar.elegir(lista.length ? lista : destino)
+          if (evolucionados && nivelMax >= evolucionados) n = final(n)
+          enEquipo.add(n)
+          e.miembros.push({ dificultad: dif, nivel: nivelMax, esp: n, esp0: -1, forma: 0, objeto: 0, movs: e.tipo & 1 ? movimientosA(n, nivelMax) : null })
+        }
+        if (conObjetos) {
+          const usados = new Set()
+          for (const m of e.miembros) {
+            m.objeto = elegirObjeto(m.esp, usados)
+            usados.add(m.objeto)
+          }
+        }
+        const tipo = e.tipo | (conObjetos ? 2 : 0)
+        const tam = TAM_MIEMBRO[tipo]
+        const out = new Uint8Array(e.miembros.length * tam)
+        e.miembros.forEach((m, k) => {
+          const o = k * tam
+          pon16(out, o, m.dificultad)
+          pon16(out, o + 2, m.nivel)
+          pon16(out, o + 4, m.esp | ((m.esp === m.esp0 ? m.forma : 0) << 10))
+          let q = o + 6
+          if (tipo & 2) {
+            pon16(out, q, m.objeto || 0)
+            q += 2
+          }
+          if (tipo & 1) (m.movs || movimientosA(m.esp, m.nivel)).forEach((id, j) => pon16(out, q + j * 2, id || 0))
+        })
+        d.trpoke.archivos[e.i] = out
+        d.trdata.archivos[e.i][0] = tipo
+        d.trdata.archivos[e.i][3] = e.miembros.length
+        e.tipo = tipo
+        if (firma) gemelosEquipo.set(firma, { bytes: out, tipo, miembros: e.miembros.map((m) => ({ ...m })) })
+        trdataCambiado = cambiaAlguno = true
+      }
       registroEntrenadores.push({
         i: e.i,
         clase: e.clase,
@@ -732,9 +1102,11 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       })
     }
     if (cambiaAlguno) cambiados.set(an.archivos.trpoke, escribirNARC(d.trpoke))
+    if (trdataCambiado) cambiados.set(an.archivos.trdata, escribirNARC(d.trdata))
   }
 
   const rom = escribirNDS(nds, cambiados)
+  for (const [o, bytes] of arm9) rom.set(bytes, u32(rom, 0x20) + o)
   const registro = {
     version: 2,
     formato: 'nds',
@@ -747,8 +1119,28 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     salvajes: registroSalvajes,
     entrenadores: registroEntrenadores,
     ...(registroEstaticos.length ? { estaticos: registroEstaticos } : {}),
+    ...(ajustes.habilidades?.modo && ajustes.habilidades.modo !== 'mantener' ? { habilidadesDobladas: true } : {}),
     ...(registroEvos.length ? { evoluciones: registroEvos } : {})
   }
+  if ((ajustes.tipos?.modo && ajustes.tipos.modo !== 'mantener') || (ajustes.habilidades?.modo && ajustes.habilidades.modo !== 'mantener')) {
+    registro.especies = {}
+    for (const i of todas)
+      registro.especies[alias(i)] = {
+        tipos: [...new Set(base[i].tipos.map(nombreTipo))],
+        habilidades: base[i].habilidades.filter(Boolean).map((h) => nombresHab[h]).filter(Boolean)
+      }
+  }
+  if (aprendizajeCambiado) {
+    registro.aprendizaje = {}
+    for (const i of todas) if (d.aprendizaje[i]?.length) registro.aprendizaje[alias(i)] = d.aprendizaje[i]
+  }
+  if (mtCambiadas) registro.mt = mtMovs.slice(0, NUM_MT_DS)
+  if (compatCambiada) {
+    registro.compat = {}
+    for (const i of todas) registro.compat[alias(i)] = { mt: bitsMT[i].map((x, k) => (x ? k : -1)).filter((k) => k >= 0) }
+  }
+  if (compatCambiada || mtCambiadas) registro.mtTodas = mtMovs
+  if (registroSuelo.length) registro.objetosSuelo = registroSuelo
   return { rom, registro }
 }
 
@@ -771,6 +1163,14 @@ export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, n
     const TIPO = { primero: 'primer combate', fijo: 'fijo', regalo: 'regalo', huevo: 'huevo' }
     L.push('', '== REGALOS Y FIJOS ==')
     for (const x of r.estaticos) L.push(`${nombre(x.antes)} → ${nombre(x.ahora)} (${TIPO[x.tipo] || x.tipo}${x.tipo === 'huevo' ? '' : `, Nv. ${x.nivel}`}, ${nombreZona(x.zona)})`)
+  }
+  if (r.especies) {
+    L.push('', '== TIPOS Y HABILIDADES ==')
+    for (const [a, e] of Object.entries(r.especies)) L.push(`${nombre(a)}: ${e.tipos.join('/')} · ${[...new Set(e.habilidades)].join(' / ')}`)
+  }
+  if (r.mt?.length) {
+    L.push('', '== MT ==')
+    r.mt.forEach((id, k) => L.push(`MT${String(k + 1).padStart(2, '0')}: ${nombreMov(id)}`))
   }
   L.push('', '== SALVAJES ==')
   const linea = (lista) => [...new Set((lista || []).map((x) => (Array.isArray(x) ? x[2] : x)))].map(nombre).join(', ')
