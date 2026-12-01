@@ -68,7 +68,7 @@
         const g4 = await cargar('gen4.json')
         const an = analizarDS(r.datos, { mapasDP: g4?.mapasDP, lugares: g4?.lugares })
         // con la forma del análisis de GBA que usa la pantalla (lo que no hay en DS, sin poner: esas secciones no salen)
-        analisis = { ...an, juego: { ...an.juego, compatible: true }, base: true, evoluciones: true, aprendizaje: true, compatMT: an.mt ? true : null, libre: { inicio: 0, fin: 0 } }
+        analisis = { ...an, juego: { ...an.juego, compatible: true }, base: true, evoluciones: true, aprendizaje: true, compatMT: an.mt ? true : null, libre: { inicio: 0, fin: 0 }, objetosOcultos: an.ocultos ? { length: an.ocultos.n } : null, regalos: an.regalos }
         ajustes = soloDS(ajustes)
       } else analisis = analizarRom(r.datos)
     } catch (e) {
@@ -81,8 +81,8 @@
   const soloDS = (aj) => ({
     ...aj,
     tutores: { ...aj.tutores, modo: 'mantener' },
-    objetosSuelo: { ...aj.objetosSuelo, ocultos: false, regalos: false, pc: false },
-    entrenadores: { ...aj.entrenadores, nombres: false }
+    objetosSuelo: { ...aj.objetosSuelo, pc: false },
+    entrenadores: { ...aj.entrenadores }
   })
   $: esDS = analisis?.formato === 'nds'
 
@@ -120,6 +120,8 @@
     ['aprendizaje', 'Movimientos por nivel', 'Level-up moves', () => '✓'],
     ['mt', 'MT y MO', 'TMs and HMs', (a) => (a.mt ? '✓' : null)],
     ['objetosSuelo', 'Objetos del suelo', 'Field items', (a) => (a.objetosSuelo ? `${a.objetosSuelo.length}` : null)],
+    ['objetosOcultos', 'Objetos ocultos', 'Hidden items', (a) => (a.objetosOcultos ? `${a.objetosOcultos.length}` : null)],
+    ['regalos', 'Objetos que dan los personajes', 'NPC item gifts', (a) => (a.regalos ? `${a.regalos.length}` : null)],
     ['capturas', 'Ratio de captura', 'Catch rate', () => '✓']
   ]
   $: listaEncontrado = esDS ? ENCONTRADO_DS : ENCONTRADO
@@ -576,7 +578,7 @@
       </svg>
       <div class="lx-rnd-inicio-texto">
         <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
-        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o Diamante y Perla de DS (de esas, todo menos los objetos ocultos y los que te dan los personajes). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or Diamond and Pearl on DS (for those, everything except hidden items and items NPCs give you). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o Diamante y Perla de DS (de esas, todo menos la Poción del PC y Dialga y Palkia). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or Diamond and Pearl on DS (for those, everything except the PC Potion and Dialga and Palkia). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
           <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba o .nds)…', 'Choose ROM (.gba or .nds)…')}</button>
           {#if rom}<small>{rom.nombre}</small>{/if}
@@ -667,8 +669,8 @@
               etiqueta={t('Regalos y fijos', 'Gifts and statics')}
               ayuda={analisis.juego?.familia === 'dp'
                 ? t(
-                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM): el Starly del primer combate, Eevee, los huevos de Happiny y Riolu, Drifloon, Rotom, Spiritomb, los legendarios… Cada especie pasa a ser siempre la misma. Dialga y Palkia, los que vagan y los fósiles, aún no.`,
-                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM): the first-battle Starly, Eevee, the Happiny and Riolu eggs, Drifloon, Rotom, Spiritomb, legendaries… Each species always becomes the same one. Dialga and Palkia, roamers and fossils, not yet.`
+                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM): el Starly del primer combate, Eevee, los huevos de Happiny y Riolu, Drifloon, Rotom, Spiritomb, los fósiles, los legendarios… Cada especie pasa a ser siempre la misma. Dialga y Palkia y los que vagan, aún no.`,
+                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM): the first-battle Starly, Eevee, the Happiny and Riolu eggs, Drifloon, Rotom, Spiritomb, fossils, legendaries… Each species always becomes the same one. Dialga and Palkia and roamers, not yet.`
                   )
                 : analisis.juego?.familia === 'frlg'
                 ? t(
@@ -743,7 +745,7 @@
           <Opcion etiqueta={t('Respetar la etapa', 'Keep the stage')} opciones={SI_NO} bind:value={ajustes.entrenadores.mismaEtapa} disabled={ajustes.entrenadores.modo === 'mantener'} ayuda={t('Básicos por básicos y finales por finales.', 'Basic for basic, final for final.')} />
           <Opcion etiqueta={t('El rival lleva su inicial', 'Rival carries their starter')} opciones={SI_NO} bind:value={ajustes.entrenadores.rivalInicial} disabled={ajustes.entrenadores.modo === 'mantener'} />
           <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.entrenadores.sinLegendarios} disabled={ajustes.entrenadores.modo === 'mantener'} />
-          {#if !esDS}<Opcion etiqueta={t('Mezclar sus nombres', 'Shuffle their names')} opciones={SI_NO} bind:value={ajustes.entrenadores.nombres} ayuda={t('Los de los entrenadores normales; los jefes se quedan con el suyo.', 'Regular trainers only; bosses keep theirs.')} />{/if}
+          <Opcion etiqueta={t('Mezclar sus nombres', 'Shuffle their names')} opciones={SI_NO} bind:value={ajustes.entrenadores.nombres} ayuda={t('Los de los entrenadores normales; los jefes se quedan con el suyo.', 'Regular trainers only; bosses keep theirs.')} />
         {:else if seccion === 'dificultad'}
           <h3>{t('Dificultad de los combates', 'Battle difficulty')}</h3>
           <Opcion etiqueta={t('Subir niveles', 'Raise levels')} opciones={PCTS} bind:value={ajustes.entrenadores.subirNivel} ayuda={t('El nivel máximo y el riesgo de Lockedex lo tienen en cuenta.', 'Lockedex level caps and risk take it into account.')} />

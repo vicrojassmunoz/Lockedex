@@ -1,3 +1,14 @@
+## Novedades de la 1.45.0
+
+- **Randomizer de Diamante y Perla, ya igualado con el de GBA** (falta solo la Poción del PC):
+  - **Objetos que te dan los personajes** (76 en tu ROM): las MT de los líderes, la Garra Rápida, la Cinta Focus… Activa «Y los regalos» en Objetos.
+  - **Objetos ocultos** (229), con «También los ocultos».
+  - **Fósiles**: el museo de Pirita revive otra especie (siempre la misma para cada fósil), con «Regalos y fijos».
+  - **Nombres de los entrenadores normales**, mezclados («Mezclar sus nombres»). Los jefes, rivales y villanos se quedan con el suyo.
+- **Fuera los objetos malos** en el suelo, en los ocultos y en los regalos: fragmentos, setas, perlas, Polvo Estelar, Pepitas, abonos, flautas, Muñeco Poké y las bayas que no hacen nada en combate. Al mezclar, el que toque uno malo recibe uno bueno.
+- La Piedra Espíritu (la de Spiritomb), las MO y los objetos clave no se tocan nunca.
+- Con la misma semilla y los mismos ajustes, todo lo de antes sale igual. Cambian solo lo nuevo y lo que antes salía malo.
+
 ## Novedades de la 1.44.1
 
 - **Randomizer de Diamante y Perla: Barry ya no lleva tu mismo inicial.** El juego elige el equipo de Barry (y otras escenas) comparando tu inicial con Turtwig, Chimchar y Piplup. Con iniciales nuevos no coincidía ninguno y Barry se quedaba siempre con el de la primera casilla. Ahora esas comparaciones usan los iniciales nuevos.

@@ -60,7 +60,28 @@ const BAYAS_DS = ['oranberry', 'sitrusberry', 'lumberry', 'cheriberry', 'chestob
 const COMBATE_DS = ['leftovers', 'sitrusberry', 'lumberry', 'quickclaw', 'kingsrock', 'scopelens', 'brightpowder', 'focusband', 'shellbell', 'whiteherb', 'mentalherb', 'choiceband', 'lifeorb', 'expertbelt', 'focussash', 'choicescarf', 'choicespecs', 'wiseglasses', 'muscleband']
 // Objetos del suelo: el guion común de las Poké Balls del suelo (setvar 0x8008, objeto; setvar 0x8009, cantidad)
 const ES_MT_DS = (o) => o >= 328 && o <= 419
-const NO_TOCAR_DS = (o) => !o || o >= 420 // MO, objetos clave y cartas
+const NO_TOCAR_DS = (o) => !o || o >= 420 || o === 111 // MO, objetos clave y la Piedra Espíritu (Spiritomb)
+// Lo que puede salir al azar en el suelo, en los ocultos y en los regalos, con su peso (las veces que sale en la
+// lista). Fuera los objetos malos: fragmentos, setas, perlas, Polvo Estelar y demás que solo sirven para vender,
+// abonos, flautas, cartas, Muñeco Poké, Cola Furia y las bayas que no hacen nada en combate
+const BUENOS_DS = Object.entries({
+  potion: 4, superpotion: 4, hyperpotion: 3, maxpotion: 1, fullrestore: 1, revive: 3, maxrevive: 1, fullheal: 2, antidote: 1, paralyzeheal: 1, awakening: 1, burnheal: 1, iceheal: 1, ether: 2, maxether: 1, elixir: 1, maxelixir: 1, escaperope: 1, repel: 1, superrepel: 1, maxrepel: 1,
+  pokeball: 2, greatball: 3, ultraball: 3, netball: 1, diveball: 1, nestball: 1, repeatball: 1, timerball: 1, luxuryball: 1, quickball: 1, duskball: 1, healball: 1,
+  rarecandy: 3, ppup: 2, ppmax: 1, hpup: 1, protein: 1, iron: 1, carbos: 1, calcium: 1, zinc: 1,
+  firestone: 1, waterstone: 1, thunderstone: 1, leafstone: 1, moonstone: 1, sunstone: 1, shinystone: 1, duskstone: 1, dawnstone: 1, ovalstone: 1, razorclaw: 1, razorfang: 1, protector: 1, electirizer: 1, magmarizer: 1, dubiousdisc: 1, reapercloth: 1, upgrade: 1, dragonscale: 1, deepseatooth: 1, deepseascale: 1,
+  leftovers: 1, lifeorb: 1, choiceband: 1, choicespecs: 1, choicescarf: 1, focussash: 1, expertbelt: 1, shellbell: 1, quickclaw: 1, kingsrock: 1, scopelens: 1, brightpowder: 1, focusband: 1, whiteherb: 1, mentalherb: 1, wiseglasses: 1, muscleband: 1, lightclay: 1, metronome: 1, widelens: 1,
+  silkscarf: 1, blackbelt: 1, sharpbeak: 1, poisonbarb: 1, softsand: 1, hardstone: 1, silverpowder: 1, spelltag: 1, metalcoat: 1, charcoal: 1, mysticwater: 1, miracleseed: 1, magnet: 1, twistedspoon: 1, nevermeltice: 1, dragonfang: 1, blackglasses: 1,
+  oranberry: 2, sitrusberry: 2, lumberry: 2, cheriberry: 1, chestoberry: 1, pechaberry: 1, rawstberry: 1, aspearberry: 1, persimberry: 1, leppaberry: 1, liechiberry: 1, ganlonberry: 1, salacberry: 1, petayaberry: 1, apicotberry: 1, heartscale: 1, honey: 1
+})
+// Objetos malos: los que, al mezclar los del suelo, se cambian por uno de los buenos
+const MALOS_DS = new Set(['redshard', 'blueshard', 'yellowshard', 'greenshard', 'tinymushroom', 'bigmushroom', 'pearl', 'bigpearl', 'stardust', 'starpiece', 'nugget', 'shoalsalt', 'shoalshell', 'growthmulch', 'dampmulch', 'stablemulch', 'gooeymulch', 'blueflute', 'redflute', 'yellowflute', 'blackflute', 'whiteflute', 'pokedoll', 'fluffytail', 'razzberry', 'blukberry', 'nanabberry', 'wepearberry', 'pinapberry', 'pomegberry', 'kelpsyberry', 'qualotberry', 'hondewberry', 'grepaberry', 'tamatoberry', 'cornnberry', 'magostberry', 'rabutaberry', 'nomelberry', 'spelonberry', 'pamtreberry', 'watmelberry', 'durinberry', 'belueberry'])
+// Regalos de objetos de los personajes: setvar 0x8004, objeto; setvar 0x8005, cantidad; y después «¿cabe en la
+// mochila?» (0x007D) o el guion común de dar un objeto (0x0014 0x07FC, 0x07FE, 0x07DD, 0x07DE, 0x07FF). Los que
+// van seguidos de otra cosa (mirar si lo tienes, quitarlo…) no se tocan
+const DAR_OBJETO_DS = [0x7fc, 0x7fe, 0x7dd, 0x7de, 0x7ff]
+// Fósiles (pret/pokediamond, gFossilPokemonMap del ARM9): (objeto, especie) de 16 bits; el museo de Pirita los
+// revive al Nv. 20
+const FOSILES_DS = [103, 142, 101, 138, 102, 140, 99, 345, 100, 347, 104, 410, 105, 408]
 // Tiendas (pret/pokediamond, scrcmd_mart.c): la normal es una tabla de (objeto, medallas) que empieza por
 // Poké Ball 1, Super Ball 3, Ultra Ball 4, Poción 1; las especiales, listas de objetos acabadas en 0xFFFF a las que
 // apunta una tabla de 19 punteros (la primera: Carta Aérea, Curación Ball)
@@ -112,7 +133,8 @@ const conArticulo = (viejo, nuevo, idioma) => {
 // nivel), 0x125 el primer combate (el Starly del Lago Veraz), 0x2BD combate de legendario, 0x96 dar Pokémon
 // (especie, nivel, objeto, variable) y 0x97 dar huevo (especie, texto). Se buscan solo estos, con su especie y su
 // nivel, para no tocar nada que se le parezca por casualidad. Dialga y Palkia (la especie va en una variable),
-// Mesprit y Cresselia (vagan), los fósiles y el Bidoof de la demostración de captura salen del código: aún no.
+// Mesprit y Cresselia (vagan) y el Bidoof de la demostración de captura salen del código: aún no. Los fósiles,
+// de su tabla del ARM9 (FOSILES_DS).
 const ESTATICOS_DP = [
   { op: 0x125, especie: 396, nivel: 2, tipo: 'primero', zona: 'Lake Verity' },
   { op: 0x124, especie: 479, nivel: 15, tipo: 'fijo', zona: 'Old Chateau' },
@@ -289,6 +311,34 @@ export const analizarDS = (datosRom, datos = {}) => {
   const narcGuiones = idGuiones !== undefined ? leerNARC(nds.leer(idGuiones)) : null
   const estaticos = narcGuiones ? buscarEstaticos(narcGuiones).map((x) => ({ ...x, texto: textoDeGuion[x.guion] ?? null })) : []
   const comparaInicial = narcGuiones ? buscarComparaciones(narcGuiones) : []
+  const regalos = []
+  if (narcGuiones)
+    narcGuiones.archivos.forEach((b, guion) => {
+      for (let o = 0; o + 16 <= b.length; o++)
+        if (u16(b, o) === 0x28 && u16(b, o + 2) === 0x8004 && u16(b, o + 6) === 0x28 && u16(b, o + 8) === 0x8005) {
+          const sig = u16(b, o + 12)
+          const ok = (sig === 0x7d && u16(b, o + 14) === 0x8004) || (sig === 0x14 && DAR_OBJETO_DS.includes(u16(b, o + 14)))
+          if (ok && !NO_TOCAR_DS(u16(b, o + 4))) regalos.push({ guion, o: o + 4 })
+        }
+    })
+  let fosiles = null
+  {
+    const a9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
+    for (let o = 0; o + 28 <= a9.length && !fosiles; o += 2) if (FOSILES_DS.every((x, k) => u16(a9, o + k * 2) === x)) fosiles = { o }
+  }
+  // Objetos ocultos: tabla del ARM9 de 8 bytes (objeto, cantidad, alcance, —, bandera); empieza por la Piedra
+  // Espíritu de la Ruta 208 y una Poción
+  let ocultos = null
+  {
+    const a9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
+    const valida = (o) => u16(a9, o) >= 1 && u16(a9, o) < 470 && a9[o + 2] >= 1 && a9[o + 2] <= 10
+    for (let o = 0; o + 16 <= a9.length && !ocultos; o += 4)
+      if (u16(a9, o) === 111 && a9[o + 2] === 1 && u16(a9, o + 8) === 17 && a9[o + 10] === 1) {
+        let n = 0
+        while (o + n * 8 + 8 <= a9.length && valida(o + n * 8)) n++
+        if (n > 100) ocultos = { o, n }
+      }
+  }
   // La tabla de MT del ARM9 (sin comprimir en DP: se cambia en su sitio)
   let mt = null
   {
@@ -354,6 +404,9 @@ export const analizarDS = (datosRom, datos = {}) => {
     guiones: idGuiones ?? null,
     estaticos: estaticos.length ? estaticos : null,
     comparaInicial,
+    regalos: regalos.length ? regalos : null,
+    ocultos,
+    fosiles,
     zonas,
     salvajes: { n: nSalvajes, conZona: Object.keys(zonas).length },
     entrenadores: { n: nEntrenadores }
@@ -850,6 +903,27 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         registroEstaticos.push({ antes: alias(x.especie), ahora: alias(n), tipo: x.tipo, nivel: x.nivel, zona: zonaEnLaApp(x.zona, datos.zonasApp) })
     }
     cambiados.set(an.guiones, escribirNARC(guiones))
+    // los fósiles (tabla del ARM9), con su propio azar
+    if (an.fosiles) {
+      const azarF = crearAzar(`${ajustes.semilla}|fosiles`)
+      const bytes = new Uint8Array(28)
+      FOSILES_DS.forEach((x, k) => pon16(bytes, k * 2, x))
+      for (let k = 0; k < 7; k++) {
+        const viejo = FOSILES_DS[k * 2 + 1]
+        let lista = normales
+        if (ajustes.salvajes.mismaEtapa) {
+          const misma = lista.filter((i) => etapa(i) === etapa(viejo))
+          if (misma.length) lista = misma
+        }
+        if (ajustes.estaticos.modo === 'fuerza') lista = parecidas(viejo, lista, usadas)
+        const libres = lista.filter((i) => !usadas.has(i) && i !== viejo)
+        const n = azarF.elegir(libres.length ? libres : lista)
+        usadas.add(n)
+        pon16(bytes, k * 4 + 2, n)
+        registroEstaticos.push({ antes: alias(viejo), ahora: alias(n), tipo: 'regalo', nivel: 20, zona: zonaEnLaApp('Oreburgh City', datos.zonasApp) })
+      }
+      arm9.push([an.fosiles.o, bytes])
+    }
     // los diálogos del mapa que nombran al de antes («¡Cuida bien de EEVEE!»)
     if (an.textos !== null && an.textos !== undefined) {
       const msg = cambiados.has(an.textos) ? leerNARC(cambiados.get(an.textos)) : leerNARC(nds.leer(an.textos))
@@ -877,18 +951,58 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
 
   // --- Objetos del suelo: mezclados (cada Poké Ball, el objeto de otra) o al azar entre los del juego ---
   const registroSuelo = []
+  const azar2 = crearAzar(`${ajustes.semilla}|objetos`)
+  const buenos = (() => {
+    const id = new Map(Object.entries(datos.objetosGen4 || {}).map(([k, v]) => [v, +k]))
+    const out = []
+    for (const [k, peso] of BUENOS_DS) if (id.has(k)) for (let n = 0; n < peso; n++) out.push(id.get(k))
+    // y todas las MT, una vez cada una
+    for (let k = 328; k <= 419; k++) out.push(k)
+    return out
+  })()
   if (ajustes.objetosSuelo?.modo && ajustes.objetosSuelo.modo !== 'mantener' && an.objetosSuelo?.length && an.guiones !== null) {
     const guiones = cambiados.has(an.guiones) ? leerNARC(cambiados.get(an.guiones)) : leerNARC(nds.leer(an.guiones))
     const g = guiones.archivos[an.objetosSuelo[0].guion]
     const sitios = an.objetosSuelo.filter((x) => !NO_TOCAR_DS(u16(g, x.o)))
     const antes = sitios.map((x) => [u16(g, x.o), u16(g, x.o + 6)])
-    const nuevos = ajustes.objetosSuelo.modo === 'mezclar' ? azar.barajar(antes) : antes.map(() => azar.elegir(antes))
+    // un sorteo por sitio, como antes de vetar los malos: lo demás sale igual con la misma semilla
+    const nuevos = ajustes.objetosSuelo.modo === 'mezclar' ? azar.barajar(antes) : antes.map(([, q]) => [azar.elegir(buenos), q])
+    for (const n of nuevos) if (MALOS_DS.has(datos.objetosGen4?.[n[0]])) n[0] = azar2.elegir(buenos)
     sitios.forEach((x, k) => {
       pon16(g, x.o, nuevos[k][0])
       pon16(g, x.o + 6, ES_MT_DS(nuevos[k][0]) ? 1 : nuevos[k][1])
       registroSuelo.push([antes[k][0], nuevos[k][0]])
     })
+    // los que te dan los personajes
+    if (ajustes.objetosSuelo.regalos && an.regalos) {
+      const ant = an.regalos.map((x) => u16(guiones.archivos[x.guion], x.o))
+      const nue = ajustes.objetosSuelo.modo === 'mezclar' ? azar2.barajar(ant) : ant.map(() => azar2.elegir(buenos))
+      an.regalos.forEach((x, k) => {
+        const b = guiones.archivos[x.guion]
+        let n = nue[k]
+        if (MALOS_DS.has(datos.objetosGen4?.[n])) n = azar2.elegir(buenos)
+        pon16(b, x.o, n)
+        if (ES_MT_DS(n)) pon16(b, x.o + 6, 1)
+        registroSuelo.push([ant[k], n])
+      })
+    }
     cambiados.set(an.guiones, escribirNARC(guiones))
+  }
+  // los ocultos (tabla del ARM9)
+  if (ajustes.objetosSuelo?.modo && ajustes.objetosSuelo.modo !== 'mantener' && ajustes.objetosSuelo.ocultos && an.ocultos) {
+    const a9b = u32(nds.rom, 0x20)
+    const bytes = nds.rom.slice(a9b + an.ocultos.o, a9b + an.ocultos.o + an.ocultos.n * 8)
+    const ks = Array.from({ length: an.ocultos.n }, (_, k) => k).filter((k) => !NO_TOCAR_DS(u16(bytes, k * 8)))
+    const ant = ks.map((k) => u16(bytes, k * 8))
+    const nue = ajustes.objetosSuelo.modo === 'mezclar' ? azar2.barajar(ant) : ant.map(() => azar2.elegir(buenos))
+    ks.forEach((k, j) => {
+      let n = nue[j]
+      if (MALOS_DS.has(datos.objetosGen4?.[n])) n = azar2.elegir(buenos)
+      pon16(bytes, k * 8, n)
+      if (ES_MT_DS(n)) bytes[k * 8 + 2] = 1
+      registroSuelo.push([ant[j], n])
+    })
+    arm9.push([an.ocultos.o, bytes])
   }
 
   // --- Tiendas: cada objeto, otro de los que se venden (sin repetir en la misma tienda); las cartas no ---
@@ -1125,6 +1239,25 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     }
     if (cambiaAlguno) cambiados.set(an.archivos.trpoke, escribirNARC(d.trpoke))
     if (trdataCambiado) cambiados.set(an.archivos.trdata, escribirNARC(d.trdata))
+  }
+
+  // --- Nombres de los entrenadores normales, mezclados (los jefes, rivales y villanos se quedan el suyo) ---
+  let nombresMezclados = 0
+  if (ajustes.entrenadores?.nombres && an.textos !== null && an.textos !== undefined) {
+    const msg = cambiados.has(an.textos) ? leerNARC(cambiados.get(an.textos)) : leerNARC(nds.leer(an.textos))
+    const nEnt = d.trdata.archivos.length
+    const w = msg.archivos.findIndex((f) => f.length > 4000 && leerTextos(f).textos.length === nEnt)
+    if (w >= 0) {
+      const t = leerTextos(msg.archivos[w])
+      const fijos = new Set([...CLASES_DP.lider, ...CLASES_DP.altoMando, ...CLASES_DP.campeon, ...CLASES_DP.importante])
+      const ks = d.entrenadores.filter((e) => e.miembros.length && !fijos.has(e.clase) && t.textos[e.i]?.length).map((e) => e.i)
+      const azarN = crearAzar(`${ajustes.semilla}|nombres`)
+      const nuevos = azarN.barajar(ks.map((k) => t.textos[k]))
+      ks.forEach((k, j) => (t.textos[k] = nuevos[j]))
+      msg.archivos[w] = escribirTextos(t)
+      cambiados.set(an.textos, escribirNARC(msg))
+      nombresMezclados = ks.length
+    } else avisos.push('No encuentro los nombres de los entrenadores: se quedan como estaban.')
   }
 
   const rom = escribirNDS(nds, cambiados)
