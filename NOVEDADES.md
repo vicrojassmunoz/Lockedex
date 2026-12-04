@@ -1,3 +1,8 @@
+## Novedades de la 1.46.8
+
+- **Randomizer: tu rival ya coge el inicial que gana al tuyo.** Con los iniciales en «Triángulo» salía al revés: se quedaba el que perdía contra el tuyo. Vale para las ROM nuevas.
+- **«Usar su semilla» sigue repitiendo las ROM de antes tal como eran.** Si quieres corregir una de ellas, está la opción nueva «El inicial de tu rival».
+
 ## Novedades de la 1.46.7
 
 - **Un .sav de otra run ya no la cambia.** Si eliges una partida de otro juego, no se toca nada. Si es de otro entrenador (por ejemplo, la de una ROM nueva), Lockedex te pregunta antes; cuando llega sola desde el emulador, avisa y no aplica nada. Para darla por buena, elígela con «Cambiar .sav» y acepta.

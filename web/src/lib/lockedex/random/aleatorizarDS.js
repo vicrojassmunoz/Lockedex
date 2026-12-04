@@ -20,6 +20,7 @@
 //  · Qué tabla de salvajes usa cada mapa: la tabla de cabeceras de mapa del ARM9 (24 bytes por mapa; +14 la
 //    tabla de salvajes, +18 la zona), que se busca con la zona de cada mapa (gen4.json, de pret).
 import { crearAzar } from './azar.js'
+import { ordenDelRival, especieDelRival } from './aleatorizar.js'
 import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
 import { leerTextos, escribirTextos, cambiarNombres } from './textoDS.js'
 import { SUPERGUARDA, HABILIDADES_MALAS, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
@@ -753,6 +754,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
 
   // --- Iniciales ---
   let iniciales = [...INICIALES_DP]
+  let inicialesTirada = null // el orden de la búsqueda, si luego se le da la vuelta
   if (ajustes.iniciales.modo !== 'mantener') {
     if (!an.iniciales) avisos.push('No encuentro los iniciales en la ROM: se quedan los de siempre.')
     else {
@@ -772,6 +774,10 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
           if (new Set([x, y, z]).size === 3 && gana(x, y) && gana(y, z) && gana(z, x) && !gana(y, x) && !gana(z, y) && !gana(x, z)) elegidas = [x, y, z]
         }
         if (!elegidas) avisos.push('No encontré un triángulo de tipos con esas opciones: van al azar.')
+        else if (ajustes.iniciales.rivalFuerte) {
+          inicialesTirada = elegidas
+          elegidas = ordenDelRival(elegidas)
+        }
       }
       if (!elegidas) elegidas = azar.barajar(candidatas).slice(0, 3)
       iniciales = elegidas
@@ -1119,7 +1125,9 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       const gemelo = firma ? gemelos.get(firma) : null
       // el inicial que lleve (el de Barry, o el Infernape de Flint) se aparta antes: que nadie del equipo lo repita
       const delInicial = (m) => (rivalInicial && esImportante(e) ? raicesIni.indexOf(raiz(m.esp)) : -1)
-      const inicialDe = (m, kIni) => (ajustes.iniciales.modo !== 'mantener' ? avanzar(iniciales[kIni], etapa(m.esp) - etapa(INICIALES_DP[kIni])) : m.esp)
+      const tirada = inicialesTirada || iniciales
+      const inicialDe = (m, kIni) => (ajustes.iniciales.modo !== 'mantener' ? avanzar(tirada[kIni], etapa(m.esp) - etapa(INICIALES_DP[kIni])) : m.esp)
+      const antes = e.miembros.map((m) => ({ esp: m.esp, kIni: delInicial(m) }))
       if (!gemelo)
         for (const m of e.miembros) {
           const kIni = delInicial(m)
@@ -1223,6 +1231,26 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         if (firma) gemelosEquipo.set(firma, { bytes: out, tipo, miembros: e.miembros.map((m) => ({ ...m })) })
         trdataCambiado = cambiaAlguno = true
       }
+      // el rival se queda el inicial que gana al tuyo
+      if (inicialesTirada)
+        antes.forEach(({ esp, kIni }, k) => {
+          if (kIni < 0 || iniciales[kIni] === tirada[kIni]) return
+          const m = e.miembros[k]
+          const viejo = m.esp
+          m.esp = especieDelRival({ semilla: ajustes.semilla, inicial: iniciales[kIni], pasos: etapa(esp) - etapa(INICIALES_DP[kIni]), evolucionar: !!evolucionados && m.nivel >= evolucionados, tema, hijos, tiposDe: (i) => base[i].tipos })
+          // el equipo puede haberse rehecho entero (objetos, Pokémon de más o copiado de su gemelo): entonces cada uno
+          // va en su sitio nuevo, con el tipo de equipo nuevo
+          const datosEq = d.trpoke.archivos[e.i]
+          const tipo = d.trdata.archivos[e.i][0]
+          // el objeto de su tipo, por el del tipo nuevo
+          if (tipo & 2 && m.objeto && base[viejo].tipos.some((x) => idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(x)]) === m.objeto)) m.objeto = idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(base[m.esp].tipos[0])]) || m.objeto
+          if (m.movs) m.movs = movimientosA(m.esp, m.nivel)
+          const o = datosEq !== p ? k * TAM_MIEMBRO[tipo] : m.o
+          pon16(datosEq, o + 4, m.esp)
+          if (tipo & 2 && m.objeto) pon16(datosEq, o + 6, m.objeto)
+          if (tipo & 1 && m.movs) m.movs.forEach((id, j) => pon16(datosEq, o + (tipo & 2 ? 8 : 6) + j * 2, id))
+          cambiaAlguno = true
+        })
       registroEntrenadores.push({
         i: e.i,
         clase: e.clase,

@@ -598,7 +598,7 @@
       <span class="lx-rnd-fila">
         {#if previo.rom?.ruta && lx?.mostrarArchivo}<button on:click={() => lx.mostrarArchivo(previo.rom.ruta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
         <button
-          on:click={() => (ajustes = { ...ajustes, semilla: previo.semilla })}
+          on:click={() => (ajustes = { ...ajustes, semilla: previo.semilla, iniciales: { ...ajustes.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true } })}
           title={t('Para rehacer la misma ROM con lo que haya mejorado Lockedex: con la misma ROM original y los mismos ajustes, sale igual hasta donde no ha cambiado nada. Tu .sav sigue valiendo.', 'To redo the same ROM with Lockedex’s improvements: with the same original ROM and settings, it comes out the same wherever nothing changed. Your save still works.')}>{t('Usar su semilla', 'Use its seed')}</button>
         {#if previo.formato !== 'nds'}<button on:click={reemparejar} title={t('Si el equipo de algún jefe no era el que te tocó, vuelve a mirarlo con tu ROM original', 'If a boss team was not the one you faced, check again with your original ROM')}>{t('Volver a emparejar los jefes', 'Match bosses again')}</button>
         <button on:click={comprobar} title={t('Compara tu ROM aleatoria con la original y guarda un informe para mandar si algo del juego falla', 'Compares your random ROM with the original and saves a report to send if something in the game breaks')}>{t('Comprobar mi ROM', 'Check my ROM')}</button>{/if}
@@ -811,10 +811,20 @@
             opciones={[
               ['no', t('Cualquiera', 'Any')],
               ['clasico', t('Planta, Fuego y Agua', 'Grass, Fire, Water')],
-              ['cualquiera', t('Triángulo', 'Triangle'), t('Tres tipos en los que cada uno gana al siguiente.', 'Three types where each beats the next.')]
+              ['cualquiera', t('Triángulo', 'Triangle'), t('Tres tipos que se ganan en círculo.', 'Three types that beat each other in a circle.')]
             ]}
             bind:value={ajustes.iniciales.triangulo}
             disabled={ajustes.iniciales.modo === 'mantener'} />
+          {#if ajustes.iniciales.triangulo === 'cualquiera'}
+            <Opcion
+              etiqueta={t('El inicial de tu rival', 'Your rival’s starter')}
+              opciones={[
+                [true, t('Gana al tuyo', 'Beats yours'), t('Como en los juegos originales.', 'Like in the original games.')],
+                [false, t('Pierde contra el tuyo', 'Loses to yours'), t('Como salía antes de la 1.46.8. Es lo que hay que dejar para repetir igual una ROM de entonces.', 'How it came out before 1.46.8. Keep it to redo a ROM from back then exactly.')]
+              ]}
+              bind:value={ajustes.iniciales.rivalFuerte}
+              disabled={ajustes.iniciales.modo === 'mantener'} />
+          {/if}
           <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.iniciales.sinLegendarios} disabled={ajustes.iniciales.modo === 'mantener'} />
         {:else if seccion === 'entrenadores'}
           <h3>{t('Entrenadores y jefes', 'Trainers and bosses')}</h3>

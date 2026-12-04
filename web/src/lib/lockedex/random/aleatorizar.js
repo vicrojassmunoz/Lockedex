@@ -5,7 +5,8 @@
 // ajustes = {
 //   semilla,
 //   salvajes:     { modo: 'mantener' | 'unoAuno' | 'zona' | 'fuerza', mismaEtapa, sinLegendarios, subirNivel (%) },
-//   iniciales:    { modo: 'mantener' | 'azar' | 'tresEtapas', triangulo: 'no' | 'clasico' | 'cualquiera', sinLegendarios },
+//   iniciales:    { modo: 'mantener' | 'azar' | 'tresEtapas', triangulo: 'no' | 'clasico' | 'cualquiera', sinLegendarios,
+//                   rivalFuerte (con 'cualquiera': el rival lleva el que gana al tuyo) },
 //   entrenadores: { modo: 'mantener' | 'azar' | 'fuerza', mismaEtapa, rivalInicial, sinLegendarios, subirNivel (%),
 //                   tema: 'no' | 'clase' | 'azar' (un tipo por entrenador), jefes: 'original' | 'azar' | 'no' (tipo de
 //                   líderes, Alto Mando y campeón), evolucionados (nivel desde el que van totalmente evolucionados; 0 = no),
@@ -89,7 +90,7 @@ const TOTAL = (e) => e.stats.reduce((s, x) => s + x, 0)
 
 export const AJUSTES_POR_DEFECTO = {
   salvajes: { modo: 'unoAuno', mismaEtapa: true, sinLegendarios: true, subirNivel: 0 },
-  iniciales: { modo: 'tresEtapas', triangulo: 'clasico', sinLegendarios: true },
+  iniciales: { modo: 'tresEtapas', triangulo: 'clasico', sinLegendarios: true, rivalFuerte: true },
   entrenadores: {
     modo: 'azar',
     mismaEtapa: true,
@@ -116,6 +117,32 @@ export const AJUSTES_POR_DEFECTO = {
   evoluciones: { imposibles: true },
   capturas: { modo: 'mantener', legendarios: false },
   estaticos: { modo: 'azar', legendarios: true }
+}
+
+// El rival coge el inicial del hueco siguiente al tuyo, y en el juego original ese le gana al tuyo (pret:
+// Planta, Fuego, Agua). El triángulo se busca al revés (cada hueco gana al siguiente), así que se les da la
+// vuelta después de buscarlo, y el del hueco del centro no se mueve: una partida empezada con él se puede rehacer
+// con su semilla. Los entrenadores se sortean con el orden de la búsqueda (`inicialesTirada`) y al final solo se
+// cambia quien lleve un inicial movido: de otro modo el objeto o la rama de evolución del rival gastarían otras
+// tiradas y cambiarían medio juego
+export const ordenDelRival = ([x, y, z]) => [z, y, x]
+
+// La especie que lleva quien en el original llevaba la línea del inicial `k`, sin tocar el azar principal: la misma
+// etapa desde el inicial nuevo y, si toca evolucionarlo, la última (con su tipo, si el entrenador tiene uno). En las
+// líneas que se ramifican, la rama sale de un azar propio y es la misma en todos sus combates
+export const especieDelRival = ({ semilla, inicial, pasos, evolucionar, tema, hijos, tiposDe }) => {
+  const avanzar = (x, n) => {
+    for (let k = 0; k < n && hijos[x].length; k++) x = crearAzar(`${semilla}|rival|${x}`).elegir(hijos[x])
+    return x
+  }
+  const n = avanzar(inicial, pasos)
+  if (!evolucionar) return n
+  const f = avanzar(n, 5)
+  if (tema === null || tiposDe(f).includes(tema)) return f
+  const hojas = (function recoger(x) {
+    return hijos[x].length ? hijos[x].flatMap(recoger) : [x]
+  })(n).filter((x) => tiposDe(x).includes(tema))
+  return hojas[0] ?? f
 }
 
 // Ajustes completos: los que faltan (de versiones anteriores del registro), con su valor por defecto
@@ -368,6 +395,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   // --- 4. Iniciales ---
   const inicialesOriginales = INICIALES[familia]
   let iniciales = [...inicialesOriginales]
+  let inicialesTirada = null // el orden de la búsqueda, si luego se le da la vuelta
   if (ajustes.iniciales.modo !== 'mantener') {
     const sinLeg = ajustes.iniciales.sinLegendarios
     let candidatas = pool(sinLeg)
@@ -389,6 +417,10 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         if (new Set([x, y, z]).size === 3 && gana(x, y) && gana(y, z) && gana(z, x) && !gana(y, x) && !gana(z, y) && !gana(x, z)) elegidas = [x, y, z]
       }
       if (!elegidas) avisos.push('No encontré un triángulo de tipos con esas opciones: van al azar.')
+      else if (ajustes.iniciales.rivalFuerte) {
+        inicialesTirada = elegidas
+        elegidas = ordenDelRival(elegidas)
+      }
     }
     if (!elegidas) elegidas = azar.barajar(candidatas).slice(0, 3)
     iniciales = elegidas
@@ -621,6 +653,8 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       const usadosObj = new Set()
       const firma = claseImportante.has(e.clase) ? `${e.clase}|${e.miembros.length}|${(originales[e.i].miembros || []).map((m) => `${m.esp}:${m.nivel}`).join(',')}` : null
       const gemelo = firma ? gemelos.get(firma) : null
+      const antes = e.miembros.map((m) => m.esp)
+      const tirada = inicialesTirada || iniciales
       if (gemelo) {
         e.miembros.forEach((m, k) => {
           const g = gemelo[k]
@@ -638,7 +672,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         const kIni = rivalInicial && !nuevo && esImportante(e) ? raicesIni.indexOf(raiz(m.esp)) : -1
         if (kIni >= 0 && ajustes.iniciales.modo !== 'mantener') {
           // la misma etapa que en el original, contando desde el inicial nuevo
-          n = avanzar(iniciales[kIni], etapa(m.esp) - etapa(inicialesOriginales[kIni]))
+          n = avanzar(tirada[kIni], etapa(m.esp) - etapa(inicialesOriginales[kIni]))
         } else if ((modo !== 'mantener' || nuevo) && kIni < 0) {
           let lista = destino
           if (tema !== null) {
@@ -681,6 +715,24 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
           m.movs.forEach((id, j) => pon16(b, m.oMovs + j * 2, id))
         }
       })
+      // el rival se queda el inicial que gana al tuyo (el gemelo ya lo copia hecho)
+      if (inicialesTirada && !gemelo && rivalInicial && esImportante(e))
+        e.miembros.forEach((m, k) => {
+          const kIni = k < tamOriginal[e.i] ? raicesIni.indexOf(raiz(antes[k])) : -1
+          if (kIni < 0 || iniciales[kIni] === tirada[kIni]) return
+          const viejo = m.esp
+          m.esp = especieDelRival({ semilla: ajustes.semilla, inicial: iniciales[kIni], pasos: etapa(antes[k]) - etapa(inicialesOriginales[kIni]), evolucionar: !!evolucionados && m.nivel >= evolucionados, tema, hijos, tiposDe: (i) => base[i].tipos })
+          pon16(b, m.o + 4, m.esp)
+          // el objeto de su tipo, por el del tipo nuevo
+          if (conObjetos(e) && e.flags & 2 && base[viejo].tipos.some((x) => OBJETO_DE_TIPO[nombreTipo(x)] === m.objeto)) {
+            m.objeto = OBJETO_DE_TIPO[nombreTipo(base[m.esp].tipos[0])] || m.objeto
+            pon16(b, m.o + 6, m.objeto)
+          }
+          if (m.oMovs !== null) {
+            m.movs = movimientosA(m.esp, m.nivel)
+            m.movs.forEach((id, j) => pon16(b, m.oMovs + j * 2, id))
+          }
+        })
       if (firma && !gemelo) gemelos.set(firma, e.miembros.map((m) => ({ esp: m.esp, nivel: m.nivel, objeto: m.objeto, movs: m.movs ? [...m.movs] : null })))
       registroEntrenadores.push({
         i: e.i,
