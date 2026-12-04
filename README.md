@@ -12,7 +12,7 @@ Está basada en [nuzlocke-redux](https://nuzlocke-redux.vercel.app) (de domtronn
 - **Estilo Pokédex** y **todo en español**, con los nombres oficiales de movimientos, habilidades, objetos y lugares.
 - **Información al pasar el ratón** por cualquier movimiento, habilidad u objeto: tipo, categoría, potencia, precisión, PP y descripción.
 - **Nivel de riesgo de cada jefe** y un **asistente de combate** con consejos y los movimientos que aprende tu equipo hasta el nivel máximo.
-- **Importación de partidas .sav** de Rubí, Zafiro, Esmeralda, RojoFuego, VerdeHoja, Diamante y Perla: equipo y cajas con niveles, movimientos, naturalezas e IVs. Si quieres, se reimporta sola cada vez que guardas en el emulador, y el riesgo se calcula con la calculadora de daño de Smogon.
+- **Importación de partidas .sav** de Rubí, Zafiro, Esmeralda, RojoFuego, VerdeHoja, Diamante, Perla y Platino: equipo y cajas con niveles, movimientos, naturalezas e IVs. Si quieres, se reimporta sola cada vez que guardas en el emulador, y el riesgo se calcula con la calculadora de daño de Smogon.
 - **Randomizer propio** para la 3.ª generación de GBA y Diamante y Perla de DS: crea una ROM nueva al lado de la tuya.
 - **Modo Analista**: prepara cualquier combate sin partida, con equipos a mano, copiados de tu run o tu .sav, aleatorios o de Showdown.
 - **Reglas de Nuzlocke** con plantillas (Clásico, Hardcore, Randomlocke) y cláusulas ampliadas, con avisos si las rompes. Incluye un **modo Randomlocke**.

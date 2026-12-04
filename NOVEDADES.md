@@ -1,3 +1,9 @@
+## Novedades de la 1.47.0
+
+- **Platino: Lockedex ya lee tu partida.** Equipo, cajas, medallas y dónde estás. Se vincula como las demás (en DeSmuME, el .dsv de la carpeta Battery) y la run se actualiza al guardar.
+- **Egglocke en Platino: los huevos, directos a tu PC.** Con la regla Egglocke, el botón «Huevos» de la partida los genera y los mete en el .sav, con copia de seguridad antes. **Cierra el juego en el emulador antes de meterlos** y no cargues un estado guardado después. Nacen a nivel 1; con «Eclosión rápida», en unos 255 pasos.
+- **Todavía no en Platino:** evolucionar desde el .sav los que evolucionan por intercambio, ni el Randomizer.
+
 ## Novedades de la 1.46.8
 
 - **Randomizer: tu rival ya coge el inicial que gana al tuyo.** Con los iniciales en «Triángulo» salía al revés: se quedaba el que perdía contra el tuyo. Vale para las ROM nuevas.

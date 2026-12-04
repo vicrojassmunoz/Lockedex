@@ -1,5 +1,5 @@
-// Lector de partidas de 4.ª generación (NDS). Por ahora Diamante y Perla; Platino y HeartGold/SoulSilver
-// tienen los bloques de otro tamaño y se reconocen para avisar.
+// Lector de partidas de 4.ª generación (NDS): Diamante, Perla y Platino. HeartGold/SoulSilver tienen los
+// bloques de otro tamaño y se reconocen para avisar.
 //
 // Formato (comprobado con una partida real de Diamante y con pret/pokeplatinum):
 //  · 512 KB en dos mitades de 256 KB. DeSmuME (.dsv) añade al final un pie de texto de 122 bytes.
@@ -35,6 +35,25 @@ export const DP = {
   // Dónde guardaste: el primero de los Location de FieldOverworldState (mapa, warp, x, z, cara)
   ubicacion: 0x1238
 }
+// Bloque general de Platino: los datos del entrenador y el equipo van 4 bytes más adelante
+// (comprobado con una partida real: nombre, ID, idioma, juego, equipo y ubicación).
+export const PT = {
+  nombre: 0x68,
+  id: 0x78,
+  genero: 0x80,
+  medallas: 0x82,
+  horas: 0x8a,
+  minutos: 0x8c,
+  tamEquipo: 0x9c,
+  equipo: 0xa0,
+  // Location.mapHeaderID, el primero de FieldOverworldState (comprobado: Pueblo Arena y su Centro Pokémon)
+  ubicacion: 0x1280
+}
+export const GENERAL = { dp: DP, pt: PT }
+// Bit de la medalla de cada gimnasio, por su orden en la historia (la app cuenta así a los líderes). El .sav
+// guarda siempre Lignito, Bosque, Adoquín, Ciénaga, Reliquia… (generated/badges.txt de pokeplatinum), pero
+// en Platino Fantina (Reliquia) es la tercera
+const ORDEN_MEDALLAS = { dp: [0, 1, 2, 3, 4, 5, 6, 7], pt: [0, 1, 4, 2, 3, 5, 6, 7] }
 // Huevos de regalo de la 4.ª gen: quién te lo dio (lugar especial del .sav) → la zona donde está
 const HUEVOS_REGALO = {
   2009: 'Hearthome City', // el montañero de Ciudad Corazón (Happiny, DP)
@@ -43,6 +62,12 @@ const HUEVOS_REGALO = {
 }
 // Edificios con zona propia que van dentro de una ciudad o ruta (para decir dónde estás)
 const EDIFICIOS = {
+  // los de Platino
+  'Global Terminal': 'Jubilife City',
+  'T.G. Eterna Bldg': 'Eterna City',
+  "ROTOM's Room": 'Eterna City',
+  Villa: 'Resort Area',
+  Battleground: 'Survival Area',
   'Jubilife TV': 'Jubilife City',
   'Pokétch Co.': 'Jubilife City',
   GTS: 'Jubilife City',
@@ -247,30 +272,30 @@ export const leerPartidaGen4 = (buffer, tablas) => {
   if (!b) throw new Error('El archivo es demasiado pequeño para ser una partida de DS.')
   const juego = juegoDeDS(buffer)
   if (!juego) throw new Error('No parece una partida de Pokémon de DS.')
-  if (juego !== 'dp')
-    throw new Error(juego === 'pt' ? 'Las partidas de Platino todavía no se pueden leer (de momento, Diamante y Perla).' : 'Las partidas de HeartGold y SoulSilver todavía no se pueden leer (de momento, Diamante y Perla).')
+  const D = GENERAL[juego]
+  if (!D) throw new Error('Las partidas de HeartGold y SoulSilver todavía no se pueden leer (de momento, Diamante, Perla y Platino).')
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   const { g, pc } = bloquesBuenos(b, v, juego)
 
   const entrenador = {
-    nombre: texto(v, g + DP.nombre, 8, tablas.caracteres),
-    genero: v.getUint8(g + DP.genero) ? 'chica' : 'chico',
-    id: v.getUint16(g + DP.id, true),
-    horas: v.getUint16(g + DP.horas, true),
-    minutos: v.getUint8(g + DP.minutos)
+    nombre: texto(v, g + D.nombre, 8, tablas.caracteres),
+    genero: v.getUint8(g + D.genero) ? 'chica' : 'chico',
+    id: v.getUint16(g + D.id, true),
+    horas: v.getUint16(g + D.horas, true),
+    minutos: v.getUint8(g + D.minutos)
   }
-  // Dónde estás: número de mapa → su zona (tabla de pret/pokediamond)
-  const mapa = v.getUint32(g + DP.ubicacion, true)
-  const zona = tablas.lugares?.[tablas.mapasDP?.[mapa]]
+  // Dónde estás: número de mapa → su zona (tablas de pret/pokediamond y pret/pokeplatinum)
+  const mapa = v.getUint32(g + D.ubicacion, true)
+  const zona = tablas.lugares?.[(juego === 'pt' ? tablas.mapasPt : tablas.mapasDP)?.[mapa]]
   const ubicacion = zona && zona !== 'Mystery Zone' ? { mapa, lugar: EDIFICIOS[zona] || zona } : null
 
-  const bits = v.getUint8(g + DP.medallas)
-  const medallas = Array.from({ length: 8 }, (_, i) => !!((bits >> i) & 1))
+  const bits = v.getUint8(g + D.medallas)
+  const medallas = ORDEN_MEDALLAS[juego].map((bit) => !!((bits >> bit) & 1))
 
   const equipo = []
-  const tam = Math.min(6, v.getUint32(g + DP.tamEquipo, true))
+  const tam = Math.min(6, v.getUint32(g + D.tamEquipo, true))
   for (let i = 0; i < tam; i++) {
-    const p = leerPokemon(v, g + DP.equipo + i * TAM_EQUIPO_MON, true, tablas)
+    const p = leerPokemon(v, g + D.equipo + i * TAM_EQUIPO_MON, true, tablas)
     if (p && !p.huevo) equipo.push({ ...p, posicion: i })
   }
 

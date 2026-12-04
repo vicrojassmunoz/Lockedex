@@ -1,10 +1,10 @@
 // Zona actual según el .sav importado: el mapa donde guardaste (grupo y número) pasado a la zona de la
 // app con web/static/lx/zonas-sav.json (lo genera herramientas/zonas_sav.py desde los decomps de pret).
-// RojoFuego/VerdeHoja, Rubí/Zafiro y Esmeralda (en los hacks los mapas no coinciden). En Diamante y Perla
+// RojoFuego/VerdeHoja, Rubí/Zafiro y Esmeralda (en los hacks los mapas no coinciden). En Diamante, Perla y Platino
 // el lector del .sav ya da el nombre (sav/gen4.js).
 import { leerSavGuardado } from './equipo.js'
 
-const JUEGOS = { rfvh: ['fr', 'lg'], rz: ['ruby', 'saph'], esmeralda: ['em'], dp: ['d', 'p'] }
+const JUEGOS = { rfvh: ['fr', 'lg'], rz: ['ruby', 'saph'], esmeralda: ['em'], dp: ['d', 'p'], pt: ['pt'] }
 let tabla = null
 const cargar = () =>
   (tabla ||= fetch('/lx/zonas-sav.json')

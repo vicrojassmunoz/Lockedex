@@ -1,10 +1,13 @@
 <script>
-  // Generador de Egglocke: huevos al azar del juego de la run y, en la 3.ª gen, directos al PC del .sav
+  // Generador de Egglocke: huevos al azar del juego de la run y, en la 3.ª gen y Platino, directos al PC del .sav
   import { onMount, getContext } from 'svelte'
   import { leerPartida } from './partida.js'
   import { claveRutaSav } from './equipo.js'
-  import { generarHuevos, paraSavGen3, leerHuevosRun, guardarHuevosRun, JUEGOS_GEN3 } from './egglocke.js'
+  import { generarHuevos, paraSavGen3, paraSavGen4, leerHuevosRun, guardarHuevosRun, JUEGOS_GEN3, JUEGOS_GEN4 } from './egglocke.js'
   import { meterHuevos, huecosLibres, juegoDelSav, VERSION_JUEGO } from './sav/huevosGen3.js'
+  import * as ds from './sav/huevosGen4.js'
+  import { juegoDeDS } from './sav/gen4.js'
+  import { tablasGen4 } from './sav/leer.js'
   import { tipos as tiposEs } from './datos.js'
   import { leerRandom } from './random/registro.js'
   import { t, idioma, traducirNombre } from './idioma.js'
@@ -32,7 +35,10 @@
   let desdeCaja = 0
 
   $: gen = partida?.info?.gen || 3
-  $: escribible = partida && JUEGOS_GEN3.includes(partida.juego)
+  const ESCRIBIBLES = [...JUEGOS_GEN3, ...JUEGOS_GEN4]
+  $: escribible = partida && ESCRIBIBLES.includes(partida.juego)
+  $: enDS = !!partida && JUEGOS_GEN4.includes(partida.juego)
+  $: numCajas = enDS ? 18 : 14
   $: usados = (guardado?.lista || []).filter((h) => h.usado).length
 
   onMount(async () => {
@@ -44,7 +50,7 @@
     if (random?.ajustes?.salvajes) opciones.sinLegendarios = !!random.ajustes.salvajes.sinLegendarios
     if (guardado?.lista?.length) lista = guardado.lista
     // (escribible es reactivo y aquí aún no está al día)
-    if (JUEGOS_GEN3.includes(partida?.juego)) cargarVinculado()
+    if (ESCRIBIBLES.includes(partida?.juego)) cargarVinculado()
   })
 
   const generar = async () => {
@@ -71,12 +77,14 @@
     if (!r?.datos) return null
     const buffer = r.datos.buffer.slice(r.datos.byteOffset, r.datos.byteOffset + r.datos.byteLength)
     try {
+      const deDS = juegoDeDS(buffer)
+      if (deDS) return { ...r, buffer, libres: deDS === 'pt' ? ds.huecosLibres(buffer) : [], juegoSav: deDS }
       return { ...r, buffer, libres: huecosLibres(buffer), juegoSav: juegoDelSav(buffer) }
     } catch {
       return { ...r, buffer, libres: null, juegoSav: null }
     }
   }
-  const SAV_DE = { fr: 'rfvh', lg: 'rfvh', ruby: 'rz', saph: 'rz', em: 'esmeralda' }
+  const SAV_DE = { fr: 'rfvh', lg: 'rfvh', ruby: 'rz', saph: 'rz', em: 'esmeralda', pt: 'pt' }
 
   const cargarVinculado = async () => {
     const ruta = localStorage.getItem(claveRutaSav(id))
@@ -101,13 +109,21 @@
       // Se vuelve a leer justo antes, por si el juego ha guardado desde que se abrió la ventana
       const fresco = prepararSav(await window.lockedex.leerSav(sav.ruta))
       if (!fresco?.libres) throw new Error(t('No se pudo volver a leer la partida.', 'Could not re-read the save.'))
-      const datos = await paraSavGen3(lista, partida.info.grupo, {
-        rapida: opciones.rapida,
-        // con movimientos aleatorizados, los movimientos huevo de siempre no pegan: solo los de su nivel en esa ROM
-        movimientosHuevo: opciones.movimientosHuevo && !random?.aprendizaje,
-        aprendizajeRandom: random?.aprendizaje || null
-      })
-      const r = meterHuevos(fresco.buffer, datos, { version: VERSION_JUEGO[partida.juego] || 4, desdeCaja })
+      // se mira otra vez el juego: la partida puede haber cambiado desde que se eligió
+      if (fresco.juegoSav !== SAV_DE[partida.juego]) throw new Error(t('Esa partida no es del juego de esta run.', 'That save is not from this run’s game.'))
+      let r
+      if (enDS) {
+        const datos = await paraSavGen4(lista, { rapida: opciones.rapida, movimientosHuevo: opciones.movimientosHuevo })
+        r = ds.meterHuevos(fresco.buffer, datos, await tablasGen4(), { desdeCaja })
+      } else {
+        const datos = await paraSavGen3(lista, partida.info.grupo, {
+          rapida: opciones.rapida,
+          // con movimientos aleatorizados, los movimientos huevo de siempre no pegan: solo los de su nivel en esa ROM
+          movimientosHuevo: opciones.movimientosHuevo && !random?.aprendizaje,
+          aprendizajeRandom: random?.aprendizaje || null
+        })
+        r = meterHuevos(fresco.buffer, datos, { version: VERSION_JUEGO[partida.juego] || 4, desdeCaja })
+      }
       const w = await window.lockedex.escribirSav({ ruta: fresco.ruta, datos: new Uint8Array(r.buffer), fechaLeida: fresco.fecha })
       if (!w?.ok)
         throw new Error(
@@ -163,7 +179,7 @@
           {#each TIPOS.filter((x) => !(gen < 6 && x === 'fairy') && !(gen < 2 && ['dark', 'steel'].includes(x))) as x}<option value={x}>{nombreTipo(x)}</option>{/each}
         </select>
       </label>
-      <label title={t('En los .sav de la 3.ª gen el huevo sale variocolor de verdad al eclosionar', 'In 3rd-gen saves the egg really hatches shiny')}>{t('Variocolor', 'Shiny')}
+      <label title={t('En los .sav de la 3.ª gen y de Platino el huevo sale variocolor de verdad al eclosionar', 'In 3rd-gen and Platinum saves the egg really hatches shiny')}>{t('Variocolor', 'Shiny')}
         <select bind:value={opciones.variocolor}>
           <option value={0}>{t('Como en el juego', 'As in the game')}</option>
           <option value={100}>{t('1 de cada 100', '1 in 100')}</option>
@@ -222,18 +238,18 @@
               <p>{t('No hay un .sav vinculado a esta run.', 'No .sav is linked to this run.')} <button on:click={elegirSav}>{t('Elegir .sav…', 'Choose .sav…')}</button></p>
             {:else if !savValido}
               <p class="lx-gh-error">
-                {sav.libres ? t('Esa partida no es del juego de esta run.', 'That save is not from this run’s game.') : t('No parece una partida de GBA válida.', 'It does not look like a valid GBA save.')}
+                {sav.libres ? t('Esa partida no es del juego de esta run.', 'That save is not from this run’s game.') : t('No parece una partida válida.', 'It does not look like a valid save.')}
                 <button on:click={elegirSav}>{t('Elegir otro…', 'Choose another…')}</button>
               </p>
             {:else}
               <p>
                 <b>{sav.nombre}</b> · {sav.libres.length} {t('huecos libres en el PC', 'free PC slots')} ·
                 {t('desde la caja', 'from box')}
-                <select bind:value={desdeCaja}>{#each Array(14) as _, c}<option value={c}>{c + 1}</option>{/each}</select>
+                <select bind:value={desdeCaja}>{#each Array(numCajas) as _, c}<option value={c}>{c + 1}</option>{/each}</select>
                 ({libresDesde} {t('libres', 'free')})
               </p>
               <label><input type="checkbox" bind:checked={opciones.rapida} /> {t('Eclosión rápida (en los próximos 255 pasos)', 'Quick hatch (within the next 255 steps)')}</label>
-              <label title={t('Si con los de nivel 5 le quedan huecos, se rellenan con movimientos huevo de su especie al azar. No quita ninguno.', 'If it has free move slots at level 5, they are filled with random egg moves of its species. Nothing is removed.')}><input type="checkbox" bind:checked={opciones.movimientosHuevo} /> {t('Con movimientos huevo (al azar, para rellenar hasta 4)', 'With egg moves (random, to fill up to 4)')}</label>
+              <label title={t(`Si con los de nivel ${enDS ? 1 : 5} le quedan huecos, se rellenan con movimientos huevo de su especie al azar. No quita ninguno.`, `If it has free move slots at level ${enDS ? 1 : 5}, they are filled with random egg moves of its species. Nothing is removed.`)}><input type="checkbox" bind:checked={opciones.movimientosHuevo} /> {t('Con movimientos huevo (al azar, para rellenar hasta 4)', 'With egg moves (random, to fill up to 4)')}</label>
               <p class="lx-gh-aviso-sav">
                 ⚠ {t('Cierra el juego en el emulador antes de meterlos: si está abierto y guardas, los huevos se pierden. Antes de escribir se hace una copia de seguridad de tu partida al lado del archivo.', 'Close the game in your emulator first: if it is open and you save, the eggs are lost. A backup of your save is made next to the file before writing.')}
               </p>
@@ -245,7 +261,7 @@
         </div>
       {:else}
         <p class="lx-gh-nota">
-          {t('En este juego no puedo escribir el .sav (solo RojoFuego, VerdeHoja, Rubí, Zafiro y Esmeralda, sin hacks): copia la lista y repártelos a tu manera.', 'I cannot write this game’s save (only FireRed, LeafGreen, Ruby, Sapphire and Emerald, no hacks): copy the list and hand them out your way.')}
+          {t('En este juego no puedo escribir el .sav (solo RojoFuego, VerdeHoja, Rubí, Zafiro, Esmeralda y Platino, sin hacks): copia la lista y repártelos a tu manera.', 'I cannot write this game’s save (only FireRed, LeafGreen, Ruby, Sapphire, Emerald and Platinum, no hacks): copy the list and hand them out your way.')}
         </p>
       {/if}
     {:else}

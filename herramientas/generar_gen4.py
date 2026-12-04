@@ -100,6 +100,18 @@ for linea in open(os.path.join(DIAMANTE, 'arm9/src/map_header.c'), encoding='utf
         mapas_dp.append(secciones[m.group(1)])
 assert len(mapas_dp) == 559, len(mapas_dp)
 
+# Lo mismo en Platino: el número de mapa es la línea de generated/map_headers.txt y su zona, el
+# «locationName» de res/field/maps/<mapa>/header.json (los mapas sin carpeta quedan en la zona 0)
+ids_lugar = [m['id'] for m in json.load(open(os.path.join(PLAT, 'res/text/location_names.json'), encoding='utf-8'))['messages']]
+mapas_pt = []
+for linea in open(os.path.join(PLAT, 'generated/map_headers.txt'), encoding='utf-8'):
+    constante = linea.split()[0] if linea.strip() else ''
+    if constante == 'MAP_HEADER_COUNT' or not constante:
+        break
+    ruta = os.path.join(PLAT, 'res/field/maps', constante.removeprefix('MAP_HEADER_').lower(), 'header.json')
+    nombre = json.load(open(ruta, encoding='utf-8'))['locationName'] if os.path.exists(ruta) else None
+    mapas_pt.append(ids_lugar.index(nombre) if nombre else 0)
+
 # Objetos por su número en la 4.ª gen
 conocidos = json.load(open(os.path.join(os.path.dirname(__file__), '../web/static/lx/objetos.json'), encoding='utf-8'))
 ident = {r['id']: norm(r['identifier']) for r in leer('items')}
@@ -128,7 +140,8 @@ json.dump(
         'caracteres': {str(k): v for k, v in sorted(caracteres.items())},
         'lugares': lugares,
         'lugaresEspeciales': especiales,
-        'mapasDP': mapas_dp
+        'mapasDP': mapas_dp,
+        'mapasPt': mapas_pt
     },
     open(os.path.join(SALIDA, 'gen4.json'), 'w', encoding='utf-8'),
     ensure_ascii=False,
