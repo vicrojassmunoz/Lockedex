@@ -25,20 +25,6 @@ Descarga `Lockedex-Instalador-X.Y.Z.exe` de la última versión en [Releases](..
 
 Windows puede mostrar el aviso «Windows protegió su PC» porque el instalador no está firmado: pulsa **Más información → Ejecutar de todas formas**.
 
-## Cómo se publica una versión
-
-1. Anota los cambios en `NOVEDADES.md`.
-2. Sube el número de versión en `electron/package.json` (por ejemplo, de 1.2.0 a 1.3.0) y súbelo a `main`.
-3. GitHub Actions compila Lockedex en Windows, comprueba que arranca, crea la etiqueta `vX.Y.Z` y publica la versión. Las apps instaladas la descargan solas y avisan con el botón **¡Actualizar!**.
-
-## Estructura
-
-- `web/`: la app (SvelteKit), basada en nuzlocke-redux. Lo propio de Lockedex está en `web/src/lib/lockedex/` y los datos generados en `web/static/lx/`.
-- `electron/`: el programa de escritorio (ventana, guardado en archivo, modo compacto, lectura de .sav y actualizaciones).
-- `herramientas/`: scripts que generan los datos de `web/static/lx/` a partir de PokeAPI y de los proyectos pret, `generar_marca.py`, que crea el logo y las imágenes de marca, `generar_iconos.py`, que dibuja los iconos pixel art de la interfaz, y `generar_sprites_mapa.py`, que saca los sprites de mapa de los entrenadores de los desensamblados de pret.
-- `datos/`: la base de datos propia (juegos, rutas, jefes y parches de ROM hacks). Ver `datos/LEEME.md`.
-- `marca/`: el logo de Lockedex en SVG (`icono.svg` y una versión simplificada para 16–48 px). Si lo cambias, ejecuta `python3 herramientas/generar_marca.py`.
-
 ## Créditos y licencia
 
 - Código original: [Bassel-T/nuzlocke.app](https://github.com/Bassel-T/nuzlocke.app) y [domtronn/nuzlocke.app](https://github.com/domtronn/nuzlocke.app), licencia BSD-3 (ver `LICENSE`).
