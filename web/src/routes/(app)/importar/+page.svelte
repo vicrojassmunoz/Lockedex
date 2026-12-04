@@ -4,7 +4,7 @@
   import { leerPartidaSav } from '$lib/lockedex/sav/leer.js'
   import { cargar, movimientos, naturalezas, habilidades, norm } from '$lib/lockedex/datos.js'
   import { partidaActiva, cargarRutas, resumirPartida } from '$lib/lockedex/partida.js'
-  import { claveSav, claveRutaSav, leerSavGuardado, vincularSav } from '$lib/lockedex/equipo.js'
+  import { claveSav, claveRutaSav, leerSavGuardado, vincularSav, admitirSav } from '$lib/lockedex/equipo.js'
   import { calcularCambiosSav, parcheCambiosSav } from '$lib/lockedex/sincronizar.js'
   import { encolarEscenas } from '$lib/lockedex/escenasPendientes.js'
   import { marcarHuevoUsado } from '$lib/lockedex/egglocke.js'
@@ -40,7 +40,8 @@
     await iniciarTraduccion()
     ;[movs, nats, habs, pkdx] = await Promise.all([movimientos(), naturalezas(), habilidades(), fetchData()])
     if (partida) {
-      resumen = resumirPartida(partida, await cargarRutas(partida.info?.lid))
+      rutas = await cargarRutas(partida.info?.lid)
+      refrescar()
       sav = leerSavGuardado(partida.id)
       rutaSav = localStorage.getItem(claveRutaSav(partida.id)) || ''
       vigilando = !!rutaSav
@@ -73,6 +74,8 @@
     try {
       const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
       const r = await leerPartidaSav(buffer)
+      const admitida = admitirSav(partida, r, true)
+      if (!admitida.ok) throw new Error(admitida.motivo)
       sav = { ...r, nombre, ruta: ruta || '', fecha: fecha || Date.now(), importado: Date.now() }
       if (partida) {
         localStorage.setItem(claveSav(partida.id), JSON.stringify(sav))
@@ -126,25 +129,40 @@
 
   // Qué se puede actualizar en la run con los datos de la partida (lib/lockedex/sincronizar.js)
   const linea = (especie) => info(especie)?.evoline || null
+  // La run puede haber cambiado con esta página abierta (el aviso del emulador, el modo compacto): se relee
+  // antes de calcular y antes de aplicar, para no devolverla a como estaba
+  let rutas = []
+  const refrescar = () => {
+    partida = partidaActiva() || partida
+    resumen = resumirPartida(partida, rutas)
+  }
+  const claveCambio = (c) => `${c.tipo}|${c.lugar}|${JSON.stringify(c.parche)}`
+
   const calcularCambios = () => {
+    refrescar()
     const todos = calcularCambiosSav({ partida, resumen, sav, pkdx })
     // Los nacidos de un huevo no son capturas de la zona donde nacieron: se apuntan en la Caja
     eclosiones = todos.filter((c) => c.tipo === 'eclosion')
-    cambios = todos.filter((c) => c.tipo !== 'eclosion').map((c) => ({ ...c, marcado: true }))
+    // los dudosos salen sin marcar: se aplican solo si los eliges
+    cambios = todos.filter((c) => c.tipo !== 'eclosion').map((c) => ({ ...c, marcado: !c.dudoso }))
   }
 
   const aplicar = () => {
+    const marcados = new Set(cambios.filter((c) => c.marcado).map(claveCambio))
+    refrescar()
+    // de lo marcado, solo lo que sigue teniendo sentido con la run de ahora
+    const elegidos = calcularCambiosSav({ partida, resumen, sav, pkdx }).filter((c) => marcados.has(claveCambio(c)))
     const store = getGameStore(partida.id)
-    const datos = parcheCambiosSav({ partida, resumen, sav, cambios: cambios.filter((c) => c.marcado), linea })
+    const datos = parcheCambiosSav({ partida, resumen, sav, cambios: elegidos, linea })
     store.update(patch(datos))
     // La escena de cada evolución, como cuando llega sola del emulador
     encolarEscenas(
-      cambios
-        .filter((c) => c.marcado && c.tipo === 'actualizar' && c.parche.pokemon && c.parche.pokemon !== c.antes.pokemon)
+      elegidos
+        .filter((c) => c.tipo === 'actualizar' && c.parche.pokemon && c.parche.pokemon !== c.antes.pokemon)
         .map((c) => ({ tipo: 'evolucion', base: c.antes.pokemon, evo: c.parche.pokemon, mote: c.antes.nickname || '' }))
     )
     // Egglocke: los marcados como salidos de un huevo, abiertos también en la lista del generador
-    cambios.filter((c) => c.marcado && c.parche.cambio).forEach((c) => marcarHuevoUsado(partida.id, c.parche.pokemon || c.antes.pokemon))
+    elegidos.filter((c) => c.parche.cambio).forEach((c) => marcarHuevoUsado(partida.id, c.parche.pokemon || c.antes.pokemon))
     aplicado = true
     cambios = []
   }
@@ -272,6 +290,7 @@
                     {#if c.parche.nickname}{es ? 'mote' : 'nickname'} «{c.parche.nickname}» ·{/if}
                     {#if c.parche.nature}{es ? 'naturaleza' : 'nature'} {nombreNat(c.parche.nature)}{/if}
                     {#if c.parche.cambio}· {es ? 'salió de un huevo' : 'hatched from an egg'}{/if}
+                    {#if c.dudoso}<i>· {es ? `dudoso: comprueba que es ${c.s.mote || c.s.especie}` : `unsure: check it really is ${c.s.mote || c.s.especie}`}</i>{/if}
                   {/if}
                 </label>
               </li>
