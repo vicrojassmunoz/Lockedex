@@ -170,6 +170,7 @@
           nivelesJefes: +ajustes.entrenadores.subirNivel ? String(ajustes.entrenadores.subirNivel) : ''
         })
       }
+      if (coincide) soltarSavViejo(previo?.rom?.nombre, w.nombre)
       resultado = { ...w, registro, guardadoEnRun: coincide }
       recordarUltimos()
       previo = coincide ? registro : previo
@@ -227,6 +228,7 @@
         nivelesJefes: +ajustes.entrenadores.subirNivel ? String(ajustes.entrenadores.subirNivel) : ''
       })
     }
+    if (coincide) soltarSavViejo(previo?.rom?.nombre, w.nombre)
     resultado = { ...w, registro, guardadoEnRun: coincide }
     recordarUltimos()
     previo = coincide ? registro : previo
@@ -559,6 +561,20 @@
     ultimos = sinSemilla(ajustes)
     escribirLS(CLAVE_ULTIMOS, ultimos)
   }
+  // Con una ROM nueva, el emulador guarda en otro archivo (DeSmuME y mGBA lo llaman como la ROM): si la run
+  // tenía vinculada la partida de la ROM anterior, se desvincula para que «Vincular .sav» elija la nueva
+  let savDesvinculado = ''
+  const base = (ruta) => String(ruta || '').split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toLowerCase()
+  const soltarSavViejo = (romAnterior, romNueva) => {
+    savDesvinculado = ''
+    try {
+      const clave = `lockedex.savruta.${id}`
+      const ruta = localStorage.getItem(clave)
+      if (!ruta || !romAnterior || base(romAnterior) === base(romNueva) || base(ruta) !== base(romAnterior)) return
+      localStorage.removeItem(clave)
+      savDesvinculado = ruta.split(/[\\/]/).pop()
+    } catch {}
+  }
 
   const aplicarRapido = (r) => {
     const nuevo = copia(ajustes)
@@ -621,6 +637,9 @@
         <p>{t('Iniciales: ocultos por el modo sin spoilers (los verás en el juego).', 'Starters: hidden by spoiler-free mode (you will see them in the game).')} <button class="lx-rnd-mini" on:click={() => (verIniciales = true)}>{t('Ver', 'Show')}</button></p>
       {/if}
       {#each resultado.registro.avisos || [] as aviso}<p class="lx-rnd-aviso">⚠ {aviso}</p>{/each}
+      {#if savDesvinculado}
+        <p class="lx-rnd-aviso">⚠ {t(`La run tenía vinculada ${savDesvinculado}, la partida de la ROM anterior: la he desvinculado. Cuando guardes en el emulador con la ROM nueva, pulsa «Vincular .sav» en la partida y elige su archivo nuevo.`, `The run had ${savDesvinculado} linked, the previous ROM’s save: I unlinked it. Once you save in the emulator with the new ROM, press «Link .sav» in the run and choose its new file.`)}</p>
+      {/if}
       {#if resultado.guardadoEnRun}
         <p>{t('La run ya sabe qué sale en cada zona, cuáles son los iniciales y qué llevan los jefes.', 'The run now knows what appears in each area, the starters and the boss teams.')}{cambiaDatos ? t(' El riesgo, el asistente de combate y la Caja usan los tipos, habilidades y movimientos de la ROM nueva.', ' Risk, the battle assistant and the Box use the types, abilities and moves of the new ROM.') : ''}</p>
       {:else}
