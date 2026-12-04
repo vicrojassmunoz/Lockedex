@@ -4,6 +4,7 @@
 
 import { app, BrowserWindow, Menu, shell, dialog, ipcMain, globalShortcut, session, nativeImage } from 'electron'
 import http from 'node:http'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
@@ -19,6 +20,11 @@ const COPIAS_A_CONSERVAR = 30
 app.setName(NOMBRE)
 
 if (!app.requestSingleInstanceLock()) {
+  // en la prueba de arranque, salir «bien» sin haber arrancado daría por buena una versión sin probar
+  if (process.argv.includes('--prueba-arranque')) {
+    console.log('PRUEBA_ARRANQUE_FALLO: ya hay otra Lockedex abierta')
+    process.exit(3)
+  }
   app.quit()
   process.exit(0)
 }
@@ -131,20 +137,40 @@ const leerEstado = () => {
 
 let colaEscritura = Promise.resolve()
 const escribirEstado = (texto) => {
-  colaEscritura = colaEscritura.then(async () => {
+  const escritura = colaEscritura.then(async () => {
     asegurarCarpetas()
     copiaDiaria()
     const tmp = archivoPartidas() + '.tmp'
     await fsp.writeFile(tmp, texto, 'utf8')
     await fsp.rename(tmp, archivoPartidas())
   })
-  return colaEscritura
+  // la cola sigue aunque una escritura falle (antivirus, OneDrive, disco lleno): si se quedara rechazada, no
+  // se volvería a guardar nada hasta reiniciar. Quien la pidió sí recibe el error
+  colaEscritura = escritura.catch(() => {})
+  return escritura
 }
 
 // ---------------------------------------------------------------------------
 // Servidor local con la app web
 // ---------------------------------------------------------------------------
+// El servidor solo escucha en este equipo, pero cualquier web abierta en el navegador puede hacerle
+// peticiones. Las partidas solo se entregan y se aceptan con la clave de este arranque, que reciben las
+// ventanas de Lockedex por el preload, y si la petición va dirigida a este servidor (Host) y no viene de
+// otra página (Origin). Una cabecera propia obliga además al navegador a pedir permiso antes, y no se da
+const CLAVE_ESTADO = crypto.randomBytes(24).toString('hex')
+const esDeLockedex = (req) => {
+  const propio = String(process.env.ORIGIN || '')
+  if (!propio || req.headers.host !== propio.replace('http://', '')) return false
+  if (req.headers.origin && req.headers.origin !== propio) return false
+  return req.headers['x-lockedex-clave'] === CLAVE_ESTADO
+}
+
 const manejarEstado = (req, res) => {
+  if (!esDeLockedex(req)) {
+    res.writeHead(403)
+    return res.end()
+  }
+
   if (req.method === 'GET') {
     const texto = leerEstado()
     if (!texto) {
@@ -317,7 +343,7 @@ const opcionesWeb = (extra = []) => ({
   sandbox: true,
   spellcheck: false,
   preload: path.join(__dirname, 'preload.cjs'),
-  additionalArguments: [`--lx-version=${app.getVersion()}`, ...extra]
+  additionalArguments: [`--lx-version=${app.getVersion()}`, `--lx-clave=${CLAVE_ESTADO}`, ...extra]
 })
 
 const protegerNavegacion = (v) => {

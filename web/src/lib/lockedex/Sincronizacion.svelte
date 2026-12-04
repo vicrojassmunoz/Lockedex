@@ -87,6 +87,14 @@
     mostrar(es ? `Marcado${caidos.length > 1 ? 's' : ''} como caído${caidos.length > 1 ? 's' : ''}. Descansa${caidos.length > 1 ? 'n' : ''} en el cementerio.` : 'Marked as dead. Resting in the graveyard.')
   }
 
+  // El guardado de las partidas ha fallado (lo lanza app.html, que lo vuelve a intentar cada 15 s)
+  onMount(() => {
+    const falla = () =>
+      mostrar(es ? 'No se han podido guardar tus partidas. Se vuelve a intentar solo; no cierres Lockedex todavía y mira si hay espacio en el disco.' : 'Your runs could not be saved. Retrying automatically; do not close Lockedex yet and check your disk space.', true)
+    window.addEventListener('lx:error-guardado', falla)
+    return () => window.removeEventListener('lx:error-guardado', falla)
+  })
+
   onMount(() => {
     const lx = window.lockedex
     if (!lx?.vigilarSav) return

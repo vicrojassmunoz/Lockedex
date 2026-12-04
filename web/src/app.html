@@ -21,6 +21,8 @@
       // ordenador (Documentos\Lockedex\partidas.json), no en el navegador.
       ;(function () {
         var URL_ESTADO = '/__escritorio/estado'
+        // clave que da el programa a sus ventanas: sin ella no entrega ni acepta las partidas
+        var CLAVE_ARRANQUE = (window.lockedex && window.lockedex.claveEstado) || ''
         var ls = window.localStorage
         var proto = Storage.prototype
         var setItem = proto.setItem
@@ -49,6 +51,7 @@
         try {
           var xhr = new XMLHttpRequest()
           xhr.open('GET', URL_ESTADO, false)
+          xhr.setRequestHeader('X-Lockedex-Clave', CLAVE_ARRANQUE)
           xhr.send(null)
           var revLocal = +ls.getItem(CLAVE_REV) || 0
           if (xhr.status === 200) {
@@ -81,18 +84,19 @@
             '","claves":' + claves + '}'
           return fetch(URL_ESTADO, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Lockedex-Clave': CLAVE_ARRANQUE },
             body: cuerpo
           })
             .then(function (r) {
               if (r.ok) {
                 ultimo = claves
                 window.dispatchEvent(new Event('lx:guardado'))
-              }
+              } else window.dispatchEvent(new Event('lx:error-guardado'))
               return r.ok
             })
             .catch(function (e) {
               console.error('[escritorio] No se pudo guardar', e)
+              window.dispatchEvent(new Event('lx:error-guardado'))
               return false
             })
         }

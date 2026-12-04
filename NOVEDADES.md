@@ -1,3 +1,8 @@
+## Novedades de la 1.46.5
+
+- **Mejoras de seguridad en el guardado de tus partidas.**
+- **Si un guardado falla, ya no se queda atascado.** Antes, un error suelto al escribir el archivo (el antivirus, OneDrive, el disco lleno) podía dejar Lockedex sin guardar hasta reiniciarlo, y sin avisar. Ahora lo vuelve a intentar solo y te lo dice en pantalla. No tienes que hacer nada.
+
 ## Novedades de la 1.46.4
 
 - **Al cambiar de .sav, la app vuelve a actualizarse sola.** Después de usar «Cambiar .sav», Lockedex seguía pendiente de la partida anterior: al guardar en el emulador no pasaba nada hasta pulsar «Recargar .sav». Ahora vigila la nueva desde el momento en que la eliges. También deja de vigilar la de antes si la desvinculas o pasas a una run sin partida. No tienes que hacer nada.
