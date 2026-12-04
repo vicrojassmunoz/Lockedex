@@ -1,3 +1,10 @@
+## Novedades de la 1.46.7
+
+- **Un .sav de otra run ya no la cambia.** Si eliges una partida de otro juego, no se toca nada. Si es de otro entrenador (por ejemplo, la de una ROM nueva), Lockedex te pregunta antes; cuando llega sola desde el emulador, avisa y no aplica nada. Para darla por buena, elígela con «Cambiar .sav» y acepta.
+- **Menos Pokémon cruzados al sincronizar.** Lockedex reconoce primero a los que están claros y recuerda quién es cada uno para las siguientes veces. Cuando solo coincide el mote o la especie, ya no lo cambia solo: te lo dice y lo revisas en Importar, donde sale sin marcar.
+- **«Aplicar a mi run» en Importar** parte de la run tal como está en ese momento, aunque haya cambiado con la página abierta.
+- **El nombre de la especie ya no se apunta como mote** en casos como Nidoran♀ o Deoxys.
+
 ## Novedades de la 1.46.6
 
 - **Evolucionar desde el .sav en un Randomlocke de Diamante o Perla ya pone la habilidad de tu ROM.** Antes escribía en la partida la del juego original. Si ya habías evolucionado alguno así con habilidades aleatorias, se quedó con la original: Lockedex no lo cambia solo.

@@ -8,7 +8,7 @@
   import { marcarHuevoUsado } from './egglocke.js'
   import { leerPartidaSav } from './sav/leer.js'
   import { norm } from './datos.js'
-  import { claveSav, claveRutaSav } from './equipo.js'
+  import { claveSav, claveRutaSav, admitirSav } from './equipo.js'
   import { idioma, traducirNombre } from './idioma.js'
   import { partidaActiva, cargarRutas, resumirPartida } from './partida.js'
   import { calcularCambiosSav, parcheCambiosSav, parcheAutomatico } from './sincronizar.js'
@@ -44,7 +44,8 @@
     }
     const resumen = resumirPartida(partida, rutas)
     const cambios = calcularCambiosSav({ partida, resumen, sav, pkdx })
-    const seguros = cambios.filter((c) => c.tipo === 'actualizar')
+    const seguros = cambios.filter((c) => c.tipo === 'actualizar' && !c.dudoso)
+    const dudosos = cambios.filter((c) => c.tipo === 'actualizar' && c.dudoso).length
     const caidos = cambios.filter((c) => c.tipo === 'caido')
     const nuevos = cambios.filter((c) => c.tipo === 'nuevo')
     const eclosiones = cambios.filter((c) => c.tipo === 'eclosion')
@@ -59,7 +60,7 @@
     // La escena de evolución de cada una (la abre EscenasSav.svelte, dentro de la app, al volver a la ventana)
     const escenas = seguros.filter((c) => c.parche.pokemon && c.parche.pokemon !== c.antes.pokemon).map((c) => ({ base: c.antes.pokemon, evo: c.parche.pokemon, mote: c.antes.nickname || '' }))
     if (escenas.length) encolarEscenas(escenas.map((x) => ({ tipo: 'evolucion', ...x })))
-    return { caidos, nuevos, eclosiones, evoluciones }
+    return { caidos, nuevos, eclosiones, evoluciones, dudosos }
   }
 
   // Capturas nuevas del .sav: se añaden desde el propio aviso, sin ir a Importar
@@ -119,7 +120,7 @@
             if (!archivo) return
             const b = archivo.datos
             const res = await leerPartidaSav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
-            if (localStorage.getItem('nuzlocke') !== id) return
+            if (localStorage.getItem('nuzlocke') !== id || !admitirSav(partidaActiva(), res).ok) return
             // lo nuevo del lector (medallas desde la 1.20.2; huecos, huevos y nombres de caja desde la 1.23.0)
             localStorage.setItem(claveSav(id), JSON.stringify({ ...guardado, ...res }))
           } catch {}
@@ -154,6 +155,9 @@
         }
         const b = archivo.datos
         const res = await leerPartidaSav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
+        // antes de guardarla: una partida ajena no debe sustituir a la de la run
+        const admitida = admitirSav(partidaActiva(), res)
+        if (!admitida.ok) return mostrar(admitida.motivo, true)
         const sav = { ...res, nombre: archivo.nombre, ruta: r, fecha: archivo.fecha, importado: Date.now() }
         localStorage.setItem(claveSav(idActual), JSON.stringify(sav))
         const equipo = res.equipo.length ? res.equipo.map((p) => `${p.mote} ${es ? 'Nv.' : 'Lv.'}${p.nivel}`).join(' · ') : es ? 'todavía sin Pokémon en el equipo' : 'no Pokémon in the party yet'
@@ -165,6 +169,8 @@
         }
         const partes = [(es ? 'Partida del emulador actualizada — ' : 'Emulator save updated — ') + equipo]
         if (hecho.evoluciones?.length) partes.push((es ? 'Evolución: ' : 'Evolved: ') + hecho.evoluciones.join(', '))
+        if (hecho.dudosos)
+          partes.push(es ? `${hecho.dudosos} cambio${hecho.dudosos > 1 ? 's' : ''} sin aplicar porque no está claro de qué Pokémon es: revísalo en Importar` : `${hecho.dudosos} change${hecho.dudosos > 1 ? 's' : ''} not applied because it is unclear which Pokémon it is: check Import`)
         if (hecho.eclosiones?.length && leerReglas(idActual)?.egglocke)
           partes.push(es ? `${hecho.eclosiones.length} sin apuntar de qué huevo ${hecho.eclosiones.length > 1 ? 'salieron' : 'salió'}: elígelo en la Caja` : `${hecho.eclosiones.length} hatched but not logged: pick it in the Box`)
         mostrar(partes.join('. '), false, { caidos: hecho.caidos || [], nuevos: (hecho.nuevos || []).map((c) => ({ ...c, marcado: true })) })

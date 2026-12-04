@@ -6,15 +6,19 @@
 //   eclosion:   Pokémon nacidos de un huevo (nivel al conocerlo 0) que no están en la run: no son capturas
 //               de la zona donde nacieron; en Egglocke son lo que salió de algún huevo (se apuntan en la Caja)
 import { norm } from './datos.js'
-import { emparejar, emparejarRun } from './equipo.js'
+import { emparejar, emparejarRun, emparejarTodos } from './equipo.js'
 import { leerReglas } from './reglas.js'
 import { leerRandom } from './random/registro.js'
 import { mismoLugar, zonaDeLaLista, lugarDeEncuentro, esHuevoRegalo } from './lugares.js'
 
 const VIVOS = [1, 2, 3, 6]
 // El mismo Pokémon del .sav (las listas guardan copias, así que no vale comparar referencias)
-const mismo = (a, b) =>
-  !!a && !!b && a.mote === b.mote && a.especie === b.especie && a.nivel === b.nivel && a.lugarCaptura === b.lugarCaptura
+const mismo = (a, b) => {
+  if (!a || !b) return false
+  // con personalidad y entrenador no hay duda, aunque haya dos iguales
+  if (a.pv !== undefined && b.pv !== undefined) return a.pv === b.pv && a.otid === b.otid
+  return a.mote === b.mote && a.especie === b.especie && a.nivel === b.nivel && a.lugarCaptura === b.lugarCaptura
+}
 
 export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   if (!partida || !sav || !resumen) return []
@@ -26,12 +30,14 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   const lista = []
   const todos = [...(sav.equipo || []).map((p) => ({ ...p, enEquipo: true })), ...(sav.cajas || [])]
 
+  const pares = emparejarTodos(resumen.encuentros, todos, linea, usados)
   for (const e of resumen.encuentros) {
-    const s = emparejar(e, todos, usados, linea)
-    if (!s) continue
-    usados.add(s)
+    if (!pares.has(e)) continue
+    // «dudoso»: reconocido solo por el mote o por la especie; no se aplica sin que lo confirmes
+    const { s, fuerte } = pares.get(e)
+    const dudoso = !fuerte
     const parche = {}
-    if (!e.nickname && s.mote && norm(s.mote) !== norm(s.especie)) parche.nickname = s.mote
+    if (!e.nickname && !sinMote(s)) parche.nickname = s.mote
     // la naturaleza no cambia en el juego: manda la del .sav (en Egglocke, la del que salió del huevo,
     // no la del que capturaste)
     if (s.naturaleza && e.nature !== s.naturaleza) parche.nature = s.naturaleza
@@ -39,9 +45,9 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
     // Egglocke: si en la partida nació de un huevo (nivel al conocerlo 0), en la run también salió de uno
     if (egglocke && +s.nivelCaptura === 0 && !e.cambio && [1, 6].includes(+e.status) && e.lugar !== 'Starter')
       parche.cambio = { de: null, tipo: 'huevo', fecha: Date.now() }
-    if (Object.keys(parche).length) lista.push({ tipo: 'actualizar', lugar: e.lugar, antes: e, s, parche })
+    if (Object.keys(parche).length) lista.push({ tipo: 'actualizar', lugar: e.lugar, antes: e, s, parche, dudoso })
     if (s.enEquipo && s.debilitado && VIVOS.includes(+e.status))
-      lista.push({ tipo: 'caido', lugar: e.lugar, antes: e, s, parche: { status: 5 } })
+      lista.push({ tipo: 'caido', lugar: e.lugar, antes: e, s, parche: { status: 5 }, dudoso })
   }
 
   // El inicial: en muchos juegos su lugar de captura es una ruta o un pueblo (en Esmeralda, la Ruta 101;
@@ -106,6 +112,26 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   return lista
 }
 
+// Apunta en cada entrada la personalidad y el entrenador de su Pokémon, para reconocerlo la próxima vez aunque
+// cambie de especie o de mote. Solo con los cambios que se aplican y con los reconocimientos seguros: recordar
+// uno dudoso dejaría el error fijo
+const recordarQuienEs = ({ datos, partida, sav, cambios, linea }) => {
+  const poner = (lugar, s) => {
+    if (s?.pv === undefined) return
+    const actual = datos[lugar] || (partida.datos || {})[lugar]
+    if (!actual || (actual.pv === s.pv && actual.otid === s.otid)) return
+    datos[lugar] = { ...actual, ...datos[lugar], pv: s.pv, otid: s.otid }
+  }
+  cambios.forEach((c) => c.lugar && poner(c.lugar, c.s))
+  const juntos = { ...(partida.datos || {}), ...datos }
+  const entradas = Object.entries(juntos)
+    .filter(([k, e]) => !k.startsWith('__') && e?.pokemon)
+    .map(([lugar, e]) => ({ ...e, lugar }))
+  const todos = [...(sav.equipo || []), ...(sav.cajas || [])]
+  const elegidos = new Set(cambios.map((c) => c.lugar))
+  for (const [e, { s, fuerte }] of emparejarTodos(entradas, todos, linea)) if (fuerte && !elegidos.has(e.lugar)) poner(e.lugar, s)
+}
+
 // Junta los cambios elegidos en un parche para la run (varios cambios del mismo lugar se suman) y deja
 // el equipo como el del emulador, sin los caídos
 export const parcheCambiosSav = ({ partida, resumen, sav, cambios, linea }) => {
@@ -115,6 +141,7 @@ export const parcheCambiosSav = ({ partida, resumen, sav, cambios, linea }) => {
     datos[c.lugar] = { ...actual, ...c.parche }
   }
   const caidos = new Set(cambios.filter((c) => c.tipo === 'caido').map((c) => c.lugar))
+  recordarQuienEs({ datos, partida, sav, cambios, linea })
   // Quién es cada uno del equipo del emulador en la run: el del cambio si lo hay; si no, el mismo
   // emparejado que usa el resto de Lockedex (cada Pokémon del .sav con una sola entrada de la run)
   const asignados = emparejarRun(sav, { ...(partida.datos || {}), ...datos }, linea)

@@ -32,7 +32,9 @@
   import deferStyles from '$lib/utils/defer-styles'
   import debounce from '$lib/utils/debounce'
 
-  import { vincularSav } from '$lib/lockedex/equipo.js'
+  import { vincularSav, admitirSav } from '$lib/lockedex/equipo.js'
+  import { leerPartidaSav } from '$lib/lockedex/sav/leer.js'
+  import { partidaActiva } from '$lib/lockedex/partida.js'
   import { Expanded as Games } from '$lib/data/games.js'
   import {
     getGameStore,
@@ -57,6 +59,14 @@
     if (!lx?.elegirSav) return goto('/importar')
     const r = await lx.elegirSav()
     if (!r?.ruta || !$activeGame) return
+    // se comprueba que sea de esta run antes de vincularla; si es de otro entrenador, se pregunta
+    try {
+      const b = r.datos
+      const admitida = admitirSav(partidaActiva(), await leerPartidaSav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), true)
+      if (!admitida.ok) return alert(admitida.motivo)
+    } catch (e) {
+      return alert(e.message || String(e))
+    }
     await vincularSav($activeGame, r.ruta)
     refrescoSav++
     recargarSav()

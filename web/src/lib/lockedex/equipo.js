@@ -3,7 +3,8 @@ import { fetchData } from '$utils/fetchers'
 import { norm } from './datos.js'
 import { mismoLugar, lugarDeEncuentro } from './lugares.js'
 import { cargarObjetosJuego } from './objetosJuego.js'
-import { partidaActiva, cargarRutas, resumirPartida } from './partida.js'
+import { partidaActiva, cargarRutas, resumirPartida, SAV_DE_JUEGO } from './partida.js'
+import { t } from './idioma.js'
 
 export const claveSav = (idPartida) => `lockedex.sav.${idPartida}`
 export const claveRutaSav = (idPartida) => `lockedex.savruta.${idPartida}`
@@ -15,6 +16,47 @@ export const vincularSav = async (idPartida, ruta) => {
   if (ruta) localStorage.setItem(claveRutaSav(idPartida), ruta)
   else localStorage.removeItem(claveRutaSav(idPartida))
   await window.lockedex?.vigilarSav?.(ruta || null)
+}
+
+// De quién es la partida del emulador de cada run: { juego, id, nombre } del entrenador
+export const claveDuenoSav = (idPartida) => `lockedex.savdueno.${idPartida}`
+const duenoDe = (sav) => (sav?.entrenador ? { juego: sav.juego, id: sav.entrenador.id, nombre: sav.entrenador.nombre } : null)
+const leerClave = (clave) => {
+  try {
+    return JSON.parse(localStorage.getItem(clave) || 'null')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Comprueba que una partida leída sea de la run antes de guardarla o aplicar nada, para que el .sav de otra run
+ * no cambie especies y equipo. Con preguntar (el usuario la está eligiendo) puede dar por buena la de otro
+ * entrenador, por ejemplo la de una ROM nueva. Devuelve { ok } o { ok: false, motivo (texto para el usuario) }
+ */
+export const admitirSav = (partida, sav, preguntar = false) => {
+  if (!partida?.id) return { ok: true }
+  const esperado = SAV_DE_JUEGO[partida.juego]
+  if (esperado && sav.juego !== esperado)
+    return { ok: false, motivo: t('Esa partida es de otro juego distinto al de esta run: no se ha tocado nada.', 'That save is from a different game than this run: nothing was changed.') }
+  const antes = leerClave(claveDuenoSav(partida.id)) || duenoDe(leerClave(claveSav(partida.id)))
+  const ahora = duenoDe(sav)
+  const conCapturas = Object.entries(partida.datos || {}).some(([k, e]) => !k.startsWith('__') && e?.pokemon)
+  if (antes && ahora && conCapturas && (antes.id !== ahora.id || antes.nombre !== ahora.nombre)) {
+    const quien = `${ahora.nombre} (ID ${ahora.id})`
+    const suyo = `${antes.nombre} (ID ${antes.id})`
+    // si ya se le ha preguntado y ha dicho que no, no se le manda a repetirlo
+    const comoSeguir = preguntar ? '' : t(' Si es la buena, elígela con «Cambiar .sav» en la partida y acéptalo.', ' If it is the right one, pick it with “Change .sav” on the run and accept.')
+    const motivo = t(`Esa partida es de ${quien} y la de esta run era de ${suyo}: no se ha tocado nada.`, `That save belongs to ${quien} but this run used ${suyo}: nothing was changed.`) + comoSeguir
+    if (!preguntar || !window.confirm(t(`Esa partida es de ${quien} y la de esta run era de ${suyo}.
+
+¿Es la partida nueva de esta run (por ejemplo, de una ROM nueva)? Si aceptas, se actualizará con ella.`, `That save belongs to ${quien} but this run used ${suyo}.
+
+Is it the new save of this run (for example, from a new ROM)? If you accept, the run will be updated from it.`)))
+      return { ok: false, motivo }
+  }
+  if (ahora) localStorage.setItem(claveDuenoSav(partida.id), JSON.stringify(ahora))
+  return { ok: true }
 }
 
 export const leerSavGuardado = (idPartida) => {
@@ -43,44 +85,72 @@ const conHabilidadesRandom = (idPartida, sav) => {
 }
 
 // Empareja un Pokémon de la run con uno de la partida del emulador
-export const emparejar = (encuentro, candidatos = [], usados = new Set(), linea = null) => {
-  // Los muertos y fallidos no se emparejan con Pokémon vivos del emulador
-  if ([4, 5, 7].includes(+encuentro.status)) return null
+export const emparejar = (encuentro, candidatos, usados = new Set(), linea = null) => {
+  if (!seEmpareja(encuentro)) return null
   const libres = candidatos.filter((c) => !usados.has(c))
-  const mote = norm(encuentro.nickname)
-  const especie = norm(encuentro.pokemon)
-  // Misma línea evolutiva (si se pasa linea(especie)): para reconocerlo después de evolucionar
-  const familia = linea ? linea(encuentro.pokemon) : null
-  const mismaLinea = (c) => !!familia && linea(c.especie) === familia
-  return (
-    (mote && libres.find((c) => norm(c.mote) === mote && norm(c.especie) === especie)) ||
-    libres.find((c) => mismoLugar(lugarDeEncuentro(c), encuentro.lugar) && norm(c.especie) === especie) ||
-    libres.find((c) => mismoLugar(lugarDeEncuentro(c), encuentro.lugar) && mismaLinea(c)) ||
-    (mote && libres.find((c) => norm(c.mote) === mote)) ||
-    libres.find((c) => norm(c.especie) === especie) ||
-    libres.find((c) => mismaLinea(c)) ||
-    null
-  )
+  const como = comparaciones(linea)
+  for (const [, coincide] of como) {
+    const c = libres.find((x) => coincide(encuentro, x))
+    if (c) return c
+  }
+  return null
 }
 
-// Qué Pokémon del .sav es cada entrada de la run (lugar → Pokémon del .sav). Los que llevan mote van primero
-// para que no se los quede otro de la misma especie
+// los caídos, liberados y fallidos no están en tu equipo del emulador (o ya no cuentan)
+const seEmpareja = (encuentro) => !!encuentro && ![4, 5, 7].includes(+encuentro.status)
+
+// Formas de reconocer en el .sav una entrada de la run, de la más fiable a la menos. [fuerte, comparación]: solo
+// con las fuertes se aplica algo sin preguntar y se recuerda quién es quién
+const comparaciones = (linea) => {
+  const mote = (e, c) => !!norm(e.nickname) && norm(c.mote) === norm(e.nickname)
+  const especie = (e, c) => norm(c.especie) === norm(e.pokemon)
+  // Misma línea evolutiva (si se pasa linea(especie)): para reconocerlo después de evolucionar
+  const familia = (e, c) => {
+    const f = linea ? linea(e.pokemon) : null
+    return !!f && linea(c.especie) === f
+  }
+  const parecido = (e, c) => especie(e, c) || familia(e, c)
+  const sitio = (e, c) => mismoLugar(lugarDeEncuentro(c), e.lugar)
+  return [
+    // el mismo Pokémon que otras veces: su personalidad y su entrenador no cambian nunca
+    [true, (e, c) => e.pv !== undefined && c.pv === e.pv && c.otid === e.otid && parecido(e, c)],
+    [true, (e, c) => mote(e, c) && especie(e, c)],
+    [true, (e, c) => sitio(e, c) && especie(e, c)],
+    [true, (e, c) => sitio(e, c) && familia(e, c)],
+    [true, (e, c) => mote(e, c) && familia(e, c)],
+    // el inicial se apunta en «Starter», pero en la partida figura la ruta o el pueblo donde te lo dieron
+    [true, (e, c) => e.lugar === 'Starter' && +c.nivelCaptura === 5 && parecido(e, c)],
+    [false, mote],
+    [false, especie],
+    [false, familia]
+  ]
+}
+
+// Qué Pokémon del .sav es cada entrada: se reparten primero todos los reconocimientos seguros y después los
+// dudosos, para que una entrada no se quede con el Pokémon que otra reconoce mejor.
+// Devuelve Map(entrada → { s, fuerte }); los asignados quedan en «usados»
+export const emparejarTodos = (entradas, candidatos, linea = null, usados = new Set()) => {
+  const pares = new Map()
+  for (const [fuerte, coincide] of comparaciones(linea))
+    for (const e of entradas) {
+      if (pares.has(e) || !seEmpareja(e)) continue
+      const s = candidatos.find((x) => !usados.has(x) && coincide(e, x))
+      if (!s) continue
+      usados.add(s)
+      pares.set(e, { s, fuerte })
+    }
+  return pares
+}
+
+// Qué Pokémon del .sav es cada entrada de la run (lugar → Pokémon del .sav)
 export const emparejarRun = (sav, datos = {}, linea = null) => {
   const m = new Map()
   if (!sav) return m
   const todos = [...(sav.equipo || []).map((x) => ({ ...x, enEquipo: true })), ...(sav.cajas || [])]
-  const usados = new Set()
   const entradas = Object.entries(datos || {})
     .filter(([k, e]) => !k.startsWith('__') && e?.pokemon)
     .map(([k, e]) => ({ ...e, lugar: k }))
-    .sort((a, b) => (b.nickname ? 1 : 0) - (a.nickname ? 1 : 0))
-  for (const e of entradas) {
-    const x = emparejar(e, todos, usados, linea)
-    if (x) {
-      usados.add(x)
-      m.set(e.lugar, x)
-    }
-  }
+  for (const [e, { s }] of emparejarTodos(entradas, todos, linea)) m.set(e.lugar, s)
   return m
 }
 
