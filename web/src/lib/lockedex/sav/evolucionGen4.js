@@ -1,16 +1,18 @@
-// Evolucionar un Pokémon en una partida de Diamante/Perla, como lo hace el juego (pret/pokeplatinum,
-// src/evolution.c y src/pokemon.c; Pokédex de pret/pokediamond, arm9/src/pokedex.c):
+// Evolucionar un Pokémon en una partida de Diamante, Perla o Platino, como lo hace el juego (pret/pokeplatinum,
+// src/evolution.c y src/pokemon.c; Pokédex de pret/pokediamond, arm9/src/pokedex.c, y de include/pokedex.h
+// de pokeplatinum: la misma estructura en otra posición):
 //  · especie nueva; si evoluciona con un objeto equipado, el objeto se gasta;
 //  · habilidad: la 1.ª o la 2.ª de la nueva especie según el bit bajo de la personalidad (CalcAbility);
 //  · en el equipo, estadísticas recalculadas con los EVs de ahora y los PS actuales suben lo que suben los máximos;
 //  · si no tiene mote (bit 31 de los IVs), el nombre de la nueva especie;
 //  · Pokédex: capturado y visto, y el sexo visto (SetSeenCaughtGender / SetSeenGender).
 // Se cambia el bloque general más reciente (y el del PC si está en una caja) con su CRC, y se vuelve a leer.
-import { DP, ORDENES_DS, crc16, descifrar, datosCartucho, bloquesBuenos, juegoDeDS, leerPartidaGen4 } from './gen4.js'
+import { GENERAL, ORDENES_DS, crc16, descifrar, datosCartucho, bloquesBuenos, juegoDeDS, leerPartidaGen4 } from './gen4.js'
 
 const TAM_CAJA_MON = 136
 const TAM_EQUIPO_MON = 236
-const POKEDEX = 0x12dc // en el bloque general de DP, empieza por 0xBEEFCAFE
+// Posición de la Pokédex en el bloque general; empieza por 0xBEEFCAFE
+const POKEDEX = { dp: 0x12dc, pt: 0x1328 }
 const FIRMA_POKEDEX = 0xbeefcafe
 const CAPTURADO = 0x04
 const VISTO = 0x44
@@ -58,15 +60,16 @@ export const codificarNombreDS = (texto, caracteres) => {
 export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   const copia = new Uint8Array(buffer.slice(0))
   const juego = juegoDeDS(copia.buffer)
-  if (juego !== 'dp') throw new Error('De momento solo se puede en partidas de Diamante y Perla.')
+  const D = GENERAL[juego]
+  if (!D) throw new Error('De momento solo se puede en partidas de Diamante, Perla y Platino.')
   const b = datosCartucho(copia.buffer)
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   const { g, pc, tamGeneral, tamPC } = bloquesBuenos(b, v, juego)
 
   // Buscar el Pokémon: la personalidad está a la vista; el ID del entrenador, cifrado en el bloque A
   const huecos = []
-  const tam = Math.min(6, v.getUint32(g + DP.tamEquipo, true))
-  for (let i = 0; i < tam; i++) huecos.push({ o: g + DP.equipo + i * TAM_EQUIPO_MON, equipo: i })
+  const tam = Math.min(6, v.getUint32(g + D.tamEquipo, true))
+  for (let i = 0; i < tam; i++) huecos.push({ o: g + D.equipo + i * TAM_EQUIPO_MON, equipo: i })
   if (pc) for (let i = 0; i < 18 * 30; i++) huecos.push({ o: pc.o + 4 + i * TAM_CAJA_MON, caja: Math.floor(i / 30), hueco: i % 30 })
   let sitio = null
   let d = null
@@ -94,7 +97,7 @@ export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   const pie = (inicio, tamano) => inicio + tamano - 0x14
   const crcBien = (inicio, tamano) => crc16(b, inicio, pie(inicio, tamano)) === v.getUint16(pie(inicio, tamano) + 0x12, true)
   if (!crcBien(g, tamGeneral) || (sitio.caja !== undefined && !crcBien(pc.o, tamPC))) throw new Error('La partida no cuadra con su comprobación: no se toca nada.')
-  if (v.getUint32(g + POKEDEX, true) !== FIRMA_POKEDEX) throw new Error('No encuentro la Pokédex en la partida: no se toca nada.')
+  if (v.getUint32(g + POKEDEX[juego], true) !== FIRMA_POKEDEX) throw new Error('No encuentro la Pokédex en la partida: no se toca nada.')
 
   // Especie, objeto, habilidad y nombre
   d.setUint16(A, pedido.a, true)
@@ -144,7 +147,7 @@ export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   }
 
   // Pokédex: capturado y visto; el sexo como al capturarlo (sin sexo cuenta como macho)
-  const dex = g + POKEDEX
+  const dex = g + POKEDEX[juego]
   const n = pedido.a - 1
   const byte = n >> 3
   const bit = 1 << (n & 7)
