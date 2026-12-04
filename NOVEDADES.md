@@ -1,3 +1,7 @@
+## Novedades de la 1.46.4
+
+- **Al cambiar de .sav, la app vuelve a actualizarse sola.** Después de usar «Cambiar .sav», Lockedex seguía pendiente de la partida anterior: al guardar en el emulador no pasaba nada hasta pulsar «Recargar .sav». Ahora vigila la nueva desde el momento en que la eliges. También deja de vigilar la de antes si la desvinculas o pasas a una run sin partida. No tienes que hacer nada.
+
 ## Novedades de la 1.46.3
 
 - **«Cambiar .sav» en la partida.** Al lado de «Recargar .sav» hay un botón nuevo para elegir otra partida del emulador sin pasar por Importar. Sirve, por ejemplo, para la de una ROM aleatoria nueva: queda vinculada y se lee al momento.

@@ -4,7 +4,7 @@
   import { leerPartidaSav } from '$lib/lockedex/sav/leer.js'
   import { cargar, movimientos, naturalezas, habilidades, norm } from '$lib/lockedex/datos.js'
   import { partidaActiva, cargarRutas, resumirPartida } from '$lib/lockedex/partida.js'
-  import { claveSav, claveRutaSav, leerSavGuardado } from '$lib/lockedex/equipo.js'
+  import { claveSav, claveRutaSav, leerSavGuardado, vincularSav } from '$lib/lockedex/equipo.js'
   import { calcularCambiosSav, parcheCambiosSav } from '$lib/lockedex/sincronizar.js'
   import { encolarEscenas } from '$lib/lockedex/escenasPendientes.js'
   import { marcarHuevoUsado } from '$lib/lockedex/egglocke.js'
@@ -99,9 +99,8 @@
     localStorage.setItem(CLAVE_ULTIMA, ruta)
     ultima = ''
     if (!partida || error) return
-    localStorage.setItem(claveRutaSav(partida.id), ruta)
     vigilando = true
-    await lx?.vigilarSav?.(ruta)
+    await vincularSav(partida.id, ruta)
   }
   // Volver a leer la vinculada (o la última que usaste) sin abrir el diálogo
   const recargar = async (ruta = rutaSav) => {
@@ -122,13 +121,7 @@
   const alternarVigilancia = async () => {
     if (!partida || !rutaSav) return
     vigilando = !vigilando
-    if (vigilando) {
-      localStorage.setItem(claveRutaSav(partida.id), rutaSav)
-      await lx?.vigilarSav(rutaSav)
-    } else {
-      localStorage.removeItem(claveRutaSav(partida.id))
-      await lx?.vigilarSav(null)
-    }
+    await vincularSav(partida.id, vigilando ? rutaSav : null)
   }
 
   // Qué se puede actualizar en la run con los datos de la partida (lib/lockedex/sincronizar.js)

@@ -13,7 +13,7 @@
   import { esRomDS, analizarDS, aleatorizarDS, entrenadoresOriginalesDS, usarZonasDeLaApp, registroEnTextoDS } from './aleatorizarDS.js'
   import { zonaDeLaLista } from '../lugares.js'
   import { leerPartida, cargarLiga, cargarRutas } from '../partida.js'
-  import { leerSavGuardado } from '../equipo.js'
+  import { leerSavGuardado, vincularSav } from '../equipo.js'
   import Games from '$lib/data/games.json'
   import { leerReglas, guardarReglas } from '../reglas.js'
   import { cargar } from '../datos.js'
@@ -571,7 +571,7 @@
       const clave = `lockedex.savruta.${id}`
       const ruta = localStorage.getItem(clave)
       if (!ruta || !romAnterior || base(romAnterior) === base(romNueva) || base(ruta) !== base(romAnterior)) return
-      localStorage.removeItem(clave)
+      vincularSav(id, null)
       savDesvinculado = ruta.split(/[\\/]/).pop()
     } catch {}
   }

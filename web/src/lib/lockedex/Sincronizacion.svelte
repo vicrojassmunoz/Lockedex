@@ -92,7 +92,8 @@
     if (!lx?.vigilarSav) return
     const id = localStorage.getItem('nuzlocke')
     const ruta = id && localStorage.getItem(claveRutaSav(id))
-    if (ruta) lx.vigilarSav(ruta)
+    // sin partida vinculada también se avisa: el programa podría seguir vigilando la de la run anterior
+    lx.vigilarSav(ruta || null)
 
     // La copia guardada por versiones anteriores no trae lo nuevo del lector (medallas, huecos y huevos):
     // se relee una vez en silencio, sin tocar la run
