@@ -1,3 +1,8 @@
+## Novedades de la 1.46.3
+
+- **«Cambiar .sav» en la partida.** Al lado de «Recargar .sav» hay un botón nuevo para elegir otra partida del emulador sin pasar por Importar. Sirve, por ejemplo, para la de una ROM aleatoria nueva: queda vinculada y se lee al momento.
+- **Randomizer: al crear una ROM nueva se desvincula el .sav de la anterior.** El emulador guarda en otro archivo con el nombre de la ROM, así que el viejo ya no vale. Lockedex te avisa y, cuando guardes en el juego, eliges el nuevo con «Vincular .sav».
+
 ## Novedades de la 1.46.2
 
 - **Un Pokémon de la línea de un inicial ya no se pierde al leer el .sav.** Lockedex reconocía el inicial por su especie (Turtwig, Chimchar, Piplup y sus evoluciones) y por haberlo conocido a nivel 5. Por eso un Piplup salvaje de nivel 5 se tomaba por un segundo inicial y no se apuntaba. Ahora:

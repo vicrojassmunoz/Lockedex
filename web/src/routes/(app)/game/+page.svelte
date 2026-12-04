@@ -19,6 +19,7 @@
   import { zonaDelSav } from '$lib/lockedex/zonas.js'
   import { mismoLugar } from '$lib/lockedex/lugares.js'
   import { browser } from '$app/environment'
+  import { goto } from '$app/navigation'
   import { fade, slide } from 'svelte/transition'
 
   import { Loader } from '$lib/components/core'
@@ -46,8 +47,19 @@
   const { open: abrirVentana } = getContext('simple-modal')
   const abrirFicha = () => abrirVentana(TarjetaEntrenador, { id: $activeGame })
   // Recargar la partida del emulador vinculada (o ir a vincularla). Lo hace Sincronizacion.svelte
-  $: savVinculado = typeof window !== 'undefined' && $activeGame ? localStorage.getItem(`lockedex.savruta.${$activeGame}`) : null
   const recargarSav = () => window.dispatchEvent(new Event('lx:recargar-sav'))
+  // Elegir otra partida del emulador (otra ROM, otra run del mismo juego…): queda vinculada y se lee al momento
+  let refrescoSav = 0
+  $: savVinculado = (refrescoSav, typeof window !== 'undefined' && $activeGame ? localStorage.getItem(`lockedex.savruta.${$activeGame}`) : null)
+  const cambiarSav = async () => {
+    const lx = typeof window !== 'undefined' ? window.lockedex : null
+    if (!lx?.elegirSav) return goto('/importar')
+    const r = await lx.elegirSav()
+    if (!r?.ruta || !$activeGame) return
+    localStorage.setItem(`lockedex.savruta.${$activeGame}`, r.ruta)
+    refrescoSav++
+    recargarSav()
+  }
   const abrirDiario = () => abrirVentana(Diario, { id: $activeGame })
   const abrirHuevos = () => abrirVentana(GeneradorHuevos, { id: $activeGame })
   // Randomizer (3.ª gen): ROM aleatoria con su registro en la run. Al crear una run con «Aleatorizar mi ROM»
@@ -236,6 +248,11 @@
               <button class="lx-continuar lx-accion-run" on:click={recargarSav} title={savVinculado ? t(`Volver a leer ${savVinculado.split(/[\\/]/).pop()}`, `Read ${savVinculado.split(/[\\/]/).pop()} again`) : t('Elige la partida del emulador en Importar', 'Choose your emulator save in Import')} data-lx-original>
                 <IconoLx inline icon={IconoRecargar} class="lx-accion-icono" />{savVinculado ? t('Recargar .sav', 'Reload .sav') : t('Vincular .sav', 'Link .sav')}
               </button>
+              {#if savVinculado}
+                <button class="lx-continuar lx-accion-run" on:click={cambiarSav} title={t('Elegir otra partida del emulador (por ejemplo, la de una ROM aleatoria nueva)', 'Choose another emulator save (for example, the one of a new random ROM)')} data-lx-original>
+                  {t('Cambiar .sav', 'Change .sav')}
+                </button>
+              {/if}
             </div>
 
           </div>
