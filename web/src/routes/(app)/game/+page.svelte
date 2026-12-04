@@ -32,6 +32,7 @@
   import deferStyles from '$lib/utils/defer-styles'
   import debounce from '$lib/utils/debounce'
 
+  import { vincularSav } from '$lib/lockedex/equipo.js'
   import { Expanded as Games } from '$lib/data/games.js'
   import {
     getGameStore,
@@ -56,7 +57,7 @@
     if (!lx?.elegirSav) return goto('/importar')
     const r = await lx.elegirSav()
     if (!r?.ruta || !$activeGame) return
-    localStorage.setItem(`lockedex.savruta.${$activeGame}`, r.ruta)
+    await vincularSav($activeGame, r.ruta)
     refrescoSav++
     recargarSav()
   }

@@ -8,6 +8,15 @@ import { partidaActiva, cargarRutas, resumirPartida } from './partida.js'
 export const claveSav = (idPartida) => `lockedex.sav.${idPartida}`
 export const claveRutaSav = (idPartida) => `lockedex.savruta.${idPartida}`
 
+// Vincula (o desvincula, sin ruta) la partida del emulador a la run y pone al programa a vigilar ese archivo.
+// Todo cambio de vínculo pasa por aquí: el proceso principal sigue vigilando el último que se le dijo, así que
+// guardar solo la clave dejaba la app sin enterarse de lo que se guardaba en la partida nueva
+export const vincularSav = async (idPartida, ruta) => {
+  if (ruta) localStorage.setItem(claveRutaSav(idPartida), ruta)
+  else localStorage.removeItem(claveRutaSav(idPartida))
+  await window.lockedex?.vigilarSav?.(ruta || null)
+}
+
 export const leerSavGuardado = (idPartida) => {
   try {
     return conHabilidadesRandom(idPartida, JSON.parse(localStorage.getItem(claveSav(idPartida)) || 'null'))
