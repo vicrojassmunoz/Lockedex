@@ -1,0 +1,64 @@
+/* Los colores y las formas son los de la app (web/src/lib/lockedex/lockedex.css) */
+@font-face { font-family: VT323; src: url(vt323-latin.woff2) format('woff2'); font-display: swap; }
+
+:root {
+  --rojo: #dc0a2d;
+  --rojo-claro: #ff3355;
+  --rojo-oscuro: #8b0a1e;
+  --tinta: #1b1b1f;
+  --fondo: #f3f4ee;
+  --panel: #fff;
+  --texto: #23232a;
+  --suave: #5c5c66;
+  --lcd: #12303f;
+  --lcd-texto: #8ee8ff;
+  --amarillo: #ffcb05;
+  --pixel: VT323, ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 17px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+img { max-width: 100%; height: auto; }
+a { color: var(--rojo); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--amarillo); outline-offset: 2px; }
+
+.barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 10px max(16px, calc((100% - 1040px) / 2)); background: linear-gradient(var(--rojo-claro), var(--rojo)); border-bottom: 4px solid var(--rojo-oscuro); }
+.barra a, .barra button { color: #fff; text-decoration: none; font-family: var(--pixel); font-size: 21px; }
+.marca { display: flex; align-items: center; gap: 10px; letter-spacing: 3px; }
+.barra .marca { font-size: 30px; }
+.barra nav { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.barra button { background: var(--rojo-oscuro); border: 2px solid var(--tinta); border-radius: 8px; padding: 0 12px; cursor: pointer; }
+
+main { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+section { padding: 36px 0 8px; scroll-margin-top: 8px; }
+h1, h2, h3 { font-family: var(--pixel); font-weight: 400; line-height: 1.1; margin: 0 0 12px; }
+h1 { font-size: clamp(56px, 12vw, 104px); letter-spacing: 6px; color: var(--rojo); text-shadow: 4px 4px 0 var(--tinta); margin: 8px 0 4px; }
+h2 { font-size: 40px; }
+h3 { font-size: 27px; color: var(--rojo); }
+
+.portada { text-align: center; }
+.lema { display: inline-block; margin: 6px 0; padding: 4px 18px; background: var(--lcd); color: var(--lcd-texto); border-radius: 8px; font-family: var(--pixel); font-size: 28px; }
+.boton { display: inline-block; margin-top: 10px; padding: 12px 28px; background: var(--rojo); color: #fff; border: 3px solid var(--tinta); border-radius: 14px; box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.18); font-family: var(--pixel); font-size: 30px; text-decoration: none; }
+.boton:hover { background: var(--rojo-claro); }
+.boton:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.18); }
+.menor { color: var(--suave); font-size: 14px; }
+
+.captura { margin: 24px 0 0; }
+.captura img { display: block; width: 100%; border: 3px solid var(--tinta); border-radius: 14px; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.16); }
+figcaption { margin-top: 10px; color: var(--suave); font-size: 15px; text-align: center; }
+
+.tarjetas { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.tarjetas li, .notas { background: var(--panel); border: 2px solid var(--tinta); border-radius: 14px; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.14); padding: 18px 20px; }
+.tarjetas p { margin: 0; }
+.galeria { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-top: 12px; }
+
+.notas h3 { margin-top: 18px; }
+.notas h3:first-child { margin-top: 0; }
+.notas li { margin-bottom: 8px; }
+ol li { margin-bottom: 10px; }
+
+footer { margin-top: 48px; padding: 24px max(16px, calc((100% - 1040px) / 2)); background: var(--tinta); color: #c9c9d1; font-size: 13px; text-align: center; }
+footer a { color: var(--lcd-texto); }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
