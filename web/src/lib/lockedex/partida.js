@@ -69,8 +69,8 @@ export const nivelMaximo = (jefe) => {
 }
 
 // Medallas de la partida del emulador (.sav importado o vinculado) si es del mismo juego que la run.
-// Solo los juegos originales (3.ª gen y Diamante/Perla): los hacks pueden mover las banderas de sitio.
-export const SAV_DE_JUEGO = { fr: 'rfvh', lg: 'rfvh', em: 'esmeralda', ruby: 'rz', saph: 'rz', d: 'dp', p: 'dp' }
+// Solo los juegos originales (3.ª gen, Diamante, Perla y Platino): los hacks pueden mover las banderas de sitio.
+export const SAV_DE_JUEGO = { fr: 'rfvh', lg: 'rfvh', em: 'esmeralda', ruby: 'rz', saph: 'rz', d: 'dp', p: 'dp', pt: 'pt' }
 const medallasDelSav = (partida) => {
   if (typeof window === 'undefined' || !partida?.id) return null
   const esperado = SAV_DE_JUEGO[partida.juego]

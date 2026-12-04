@@ -1,5 +1,5 @@
-// Generador de Egglocke: reparte huevos con Pokémon al azar del juego de la run y, en la 3.ª gen, los
-// prepara para meterlos en el PC del .sav (ver sav/huevosGen3.js).
+// Generador de Egglocke: reparte huevos con Pokémon al azar del juego de la run y, en la 3.ª gen y en
+// Platino, los prepara para meterlos en el PC del .sav (ver sav/huevosGen3.js y sav/huevosGen4.js).
 // «lockedex.huevos.<id>» = { fecha, lista: [{ alias, nombre, imgId, usado }], sav: { nombre, cajas } }
 import { fetchData } from '$utils/fetchers'
 import { especies, movimientos, aprendizaje, clavePokemon, norm } from './datos.js'
@@ -9,6 +9,8 @@ import { probablesANivel } from './riesgo.js'
 const TOPE = { 1: 151, 2: 251, 3: 386, 4: 493, 5: 649, 6: 721, 7: 809, 8: 905, 9: 1025 }
 // Juegos de la 3.ª gen (sin hacks) en los que se puede escribir el .sav
 export const JUEGOS_GEN3 = ['ruby', 'saph', 'em', 'fr', 'lg']
+// Juegos de la 4.ª gen en los que se puede
+export const JUEGOS_GEN4 = ['pt']
 
 const clave = (id) => `lockedex.huevos.${id}`
 export const leerHuevosRun = (id) => {
@@ -125,6 +127,32 @@ export const paraSavGen3 = async (lista, grupo, { rapida = false, movimientosHue
       movimientos: movimientosH.slice(0, 4),
       ciclos: rapida ? 0 : ciclosJson.ciclos[i] ?? 20,
       dosHabilidades: !!(e.h?.[1] && e.h[1] !== e.h[0]),
+      variocolor: !!h.variocolor
+    }
+  })
+}
+
+/**
+ * Datos para crear cada huevo en un .sav de la 4.ª gen: número nacional, experiencia de nivel 1, movimientos
+ * de nivel 1, ciclos de eclosión (0 = eclosión rápida), habilidades, proporción de sexo y si es variocolor.
+ * Todo de lx/gen4.json y lx/huevos-gen4.json (pret/pokeplatinum).
+ */
+export const paraSavGen4 = async (lista, { rapida = false, movimientosHuevo = false } = {}) => {
+  const [tablas, datos] = await Promise.all(['/lx/gen4.json', '/lx/huevos-gen4.json'].map((u) => fetch(u).then((r) => r.json())))
+  const ppPorId = datos.pp
+  return lista.map((h) => {
+    const n = h.imgId
+    const e = tablas.especies[n]
+    if (!e) throw new Error(`${h.nombre} no existe en los juegos de la 4.ª generación.`)
+    let movimientosH = datos.nivel1[n].map((id) => ({ id, pp: ppPorId[id] }))
+    if (movimientosHuevo) movimientosH = conMovimientosHuevo(movimientosH, datos.huevo[n], ppPorId)
+    return {
+      numero: n,
+      experiencia: tablas.experiencia[e.c]?.[1] ?? 0,
+      movimientos: movimientosH,
+      ciclos: rapida ? 0 : datos.ciclos[n],
+      habilidades: e.h,
+      proporcionSexo: datos.genero[n],
       variocolor: !!h.variocolor
     }
   })
