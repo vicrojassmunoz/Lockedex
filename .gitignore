@@ -7,3 +7,7 @@ electron/dist/
 sprites-src/
 *.log
 .DS_Store
+
+# Contexto de trabajo, agentes y pruebas: viven en un repositorio privado aparte
+.claude/
+CLAUDE.md
