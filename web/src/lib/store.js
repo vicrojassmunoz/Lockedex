@@ -1,3 +1,4 @@
+import { t } from '$lib/lockedex/idioma.js'
 /* eslint no-undef: 0 */
 import { browser } from '$app/environment'
 import { writable } from 'svelte/store'
@@ -51,10 +52,18 @@ export const support = createWritable(IDS.support)
 export const activeGame = createWritable(IDS.active)
 export const savedGames = createWritable(IDS.saves)
 
-export const deleteGame = (id) => {
-  if (!window.confirm('This will delete all data, are you sure?')) return
+// Todo lo que una run guarda lleva su id en la clave: «nuzlocke.<id>» y las de Lockedex (.sav, reglas, ROM
+// aleatoria, diario…). Al borrarla se van todas; antes quedaban y engordaban el archivo de partidas
+export const clavesDeRun = (id) =>
+  id ? Object.keys(localStorage).filter((k) => k === IDS.game(id) || (k.startsWith('lockedex.') && k.endsWith(`.${id}`))) : []
 
+export const deleteGame = (id) => {
+  if (!window.confirm(t('Se borrará la run con todos sus datos. ¿Seguro?', 'This will delete the run and all its data. Are you sure?'))) return
+
+  // si era la run activa, el programa deja de vigilar su partida
+  if (id && localStorage.getItem(IDS.active) === id) window.lockedex?.vigilarSav?.(null)
   localStorage.removeItem(IDS.game(id))
+  clavesDeRun(id).forEach((k) => localStorage.removeItem(k))
   savedGames.update((g) => {
     if (!id)
       return g

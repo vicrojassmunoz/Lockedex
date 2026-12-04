@@ -90,7 +90,7 @@ export const evolucionarEnElSav = async (partidaId, s, opcion) => {
   const archivo = await lx.leerSav(ruta)
   if (!archivo?.datos) throw new Error('No se pudo leer la partida.')
   const buffer = archivo.datos.buffer.slice(archivo.datos.byteOffset, archivo.datos.byteOffset + archivo.datos.byteLength)
-  const r = juegoDeDS(buffer) ? await evolucionDS(buffer, s, opcion) : await evolucionGBA(buffer, s, opcion)
+  const r = juegoDeDS(buffer) ? await evolucionDS(buffer, s, opcion, partidaId) : await evolucionGBA(buffer, s, opcion)
 
   const w = await lx.escribirSav({ ruta, datos: new Uint8Array(r.buffer), fechaLeida: archivo.fecha })
   if (!w?.ok)
@@ -104,8 +104,26 @@ export const evolucionarEnElSav = async (partidaId, s, opcion) => {
   return { nombreCopia: w.nombreCopia, mote: r.mote, estadisticas: r.estadisticas, objetoGastado: r.objetoGastado, juego: r.juego, nuevoMote: r.ahora?.mote }
 }
 
+// En la 4.ª gen la habilidad se escribe en la partida: en una ROM aleatoria de Lockedex tiene que ser la de la
+// especie en esa ROM. El registro la guarda por nombre («speed-boost») y aquí se vuelve a su número
+export const habilidadesDS = async (partidaId, alias, originales) => {
+  const registro = leerRandom(partidaId)
+  const propias = registro?.especies?.[alias]?.habilidades
+  const cambiadas = (registro?.ajustes?.habilidades?.modo || 'mantener') !== 'mantener'
+  // con las habilidades aleatorizadas no vale volver a las del juego: sin la de la ROM, no se escribe
+  if (!propias?.length) {
+    if (cambiadas) throw new Error('El registro de tu ROM no tiene la habilidad de esa especie: no se toca nada.')
+    return originales
+  }
+  const numero = {}
+  for (const h of Object.values((await cargar('habilidades.json')) || {})) if (h.id <= 123) numero[String(h.en).toLowerCase().replace(/[^a-z0-9]+/g, '-')] = h.id
+  const lista = propias.map((n) => numero[n])
+  if (lista.some((n) => !n)) throw new Error('No reconozco la habilidad que tiene esa especie en tu ROM: no se toca nada.')
+  return [lista[0], lista[1] || 0]
+}
+
 // Diamante/Perla: números nacionales, habilidades y bases de la 4.ª gen (gen4.json, de pret)
-const evolucionDS = async (buffer, s, opcion) => {
+const evolucionDS = async (buffer, s, opcion, partidaId) => {
   const [t, especies] = await Promise.all([tablasGen4(), cargar('especies.json')])
   const num = (alias) => t.especies.findIndex((e) => e?.p === alias)
   const de = num(opcion.de)
@@ -122,7 +140,7 @@ const evolucionDS = async (buffer, s, opcion) => {
       a,
       objeto,
       nombreA: codificarNombreDS(especies?.[opcion.a]?.en || opcion.a, t.caracteres),
-      habilidadesA: t.especies[a].h,
+      habilidadesA: await habilidadesDS(partidaId, opcion.a, t.especies[a].h),
       baseDe: t.especies[de].b,
       baseA: t.especies[a].b
     },
