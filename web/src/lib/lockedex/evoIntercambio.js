@@ -1,6 +1,6 @@
 // Regla «Evoluciones por intercambio desde el .sav»: quién puede evolucionar sin intercambiarlo y la
 // evolución en sí (Lockedex cambia la especie en el .sav vinculado, con el juego cerrado). GBA (3.ª gen) y
-// Diamante/Perla.
+// Diamante, Perla y Platino.
 // Las evoluciones son las del juego (lx/evoluciones-gen3.json y -gen4.json, de pret); en la 3.ª, con los
 // cambios del randomizer de Lockedex encima: si la ROM ya las cambió (Kadabra al Nv. 37…), ya no son por intercambio.
 import { cargar } from './datos.js'
@@ -122,7 +122,7 @@ export const habilidadesDS = async (partidaId, alias, originales) => {
   return [lista[0], lista[1] || 0]
 }
 
-// Diamante/Perla: números nacionales, habilidades y bases de la 4.ª gen (gen4.json, de pret)
+// 4.ª gen: números nacionales, habilidades y bases de la 4.ª gen (gen4.json, de pret)
 const evolucionDS = async (buffer, s, opcion, partidaId) => {
   const [t, especies] = await Promise.all([tablasGen4(), cargar('especies.json')])
   const num = (alias) => t.especies.findIndex((e) => e?.p === alias)

@@ -9,7 +9,6 @@
   import { leerReglas } from './reglas.js'
   import { cargarObjetosJuego } from './objetosJuego.js'
   import { nivelDeRegla, evolucionesPorIntercambio, opcionesDe, evolucionarEnElSav } from './evoIntercambio.js'
-  import { leerSavGuardado } from './equipo.js'
 
   export let s = null
   export let gen = 3
@@ -43,8 +42,6 @@
     return o ? (es ? o.es : o.en) : `#${id}`
   }
   const escritorio = typeof window !== 'undefined' && !!window.lockedex?.escribirSav
-  // En Platino todavía no se escribe la evolución (sav/evolucionGen4.js solo conoce Diamante y Perla)
-  const platino = gen === 4 && !!partidaId && leerSavGuardado(partidaId)?.juego === 'pt'
 
   // Al cambiar de Pokémon, se cierra lo que estuviera abierto
   let clave = null
@@ -86,11 +83,6 @@
     {/if}
     {#if hecho.objetoGastado}<small>{t(`Se ha gastado ${objeto(hecho.objeto)}.`, `${objeto(hecho.objeto)} was used up.`)}</small>{/if}
     {#if hecho.nombreCopia}<small class="lx-ei-copia">{t('Copia de seguridad: ', 'Backup: ')}{hecho.nombreCopia}</small>{/if}
-  </div>
-{:else if opciones.length && platino}
-  <div class="lx-ei">
-    <span class="lx-ei-etq">{t('Evolución por intercambio', 'Trade evolution')}</span>
-    <small>{t(`${opciones.map((o) => nombre(o.a)).join(' o ')}: en Platino todavía no puedo evolucionarlo desde el .sav.`, `${opciones.map((o) => nombre(o.a)).join(' or ')}: I cannot evolve it from the .sav in Platinum yet.`)}</small>
   </div>
 {:else if opciones.length && apagada}
   <div class="lx-ei">

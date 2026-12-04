@@ -1,3 +1,7 @@
+## Novedades de la 1.48.0
+
+- **Platino: evolucionar desde el .sav los que evolucionan por intercambio**, como en Diamante y Perla. Activa la regla «Evoluciones por intercambio desde el .sav», abre la ficha del Pokémon en Caja → «PC del juego», guarda y cierra el juego en el emulador y pulsa «Evolucionar en el .sav». Se hace una copia de seguridad antes.
+
 ## Novedades de la 1.47.0
 
 - **Platino: Lockedex ya lee tu partida.** Equipo, cajas, medallas y dónde estás. Se vincula como las demás (en DeSmuME, el .dsv de la carpeta Battery) y la run se actualiza al guardar.
