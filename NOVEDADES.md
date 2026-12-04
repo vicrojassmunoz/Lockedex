@@ -1,3 +1,8 @@
+## Novedades de la 1.46.6
+
+- **Evolucionar desde el .sav en un Randomlocke de Diamante o Perla ya pone la habilidad de tu ROM.** Antes escribía en la partida la del juego original. Si ya habías evolucionado alguno así con habilidades aleatorias, se quedó con la original: Lockedex no lo cambia solo.
+- **Borrar una run borra todos sus datos.** Antes se quedaban guardados el .sav leído, las reglas, el diario o el registro de la ROM, y el archivo de partidas engordaba. Los restos de runs que borraste antes de esta versión siguen ahí.
+
 ## Novedades de la 1.46.5
 
 - **Mejoras de seguridad en el guardado de tus partidas.**
