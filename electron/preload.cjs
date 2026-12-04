@@ -4,6 +4,8 @@ const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('lockedex', {
   version: process.argv.find((a) => a.startsWith('--lx-version='))?.split('=')[1] || '',
   compacto: process.argv.includes('--lx-compacto'),
+  // clave de este arranque para leer y guardar las partidas (la usa el guardado de app.html)
+  claveEstado: process.argv.find((a) => a.startsWith('--lx-clave='))?.split('=')[1] || '',
 
   // Acciones del menú: copia, restaurar, carpeta, acerca, compacto, ...
   accion: (nombre, datos) => ipcRenderer.invoke('lx:accion', nombre, datos),
