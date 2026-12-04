@@ -47,9 +47,12 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   // El inicial: en muchos juegos su lugar de captura es una ruta o un pueblo (en Esmeralda, la Ruta 101;
   // en RojoFuego, Pueblo Paleta), no la zona «Starter» de la lista. Se reconoce por ser de la línea de
   // uno de los iniciales del juego y haberlo conocido a nivel 5
-  // (en una ROM aleatoria de Lockedex, también los iniciales de la ROM)
+  // En una ROM aleatoria de Lockedex, solo los iniciales de la ROM (el registro dice cuáles son): un Piplup
+  // salvaje de una cueva ya no es «el inicial». Y solo hay uno: si ya está apuntado, otro de su línea conocido a
+  // nivel 5 es una captura normal de su zona
   const zonaInicial = (resumen.lugares || []).find((l) => l.name === 'Starter')
-  const lineasIniciales = new Set([...(zonaInicial?.encounters || []), ...(leerRandom(partida.id)?.iniciales || [])].map((x) => linea(x)).filter(Boolean))
+  const delRandom = leerRandom(partida.id)?.iniciales || []
+  const lineasIniciales = new Set((delRandom.length ? delRandom : zonaInicial?.encounters || []).map((x) => linea(x)).filter(Boolean))
   const esInicial = (s) => !!zonaInicial && lineasIniciales.has(linea(s.especie)) && +s.nivelCaptura === 5
   let inicialVisto = !!(partida.datos || {}).Starter?.pokemon
 
@@ -82,8 +85,7 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
     }
     // con el nombre de la zona en la lista de la run («Vermillion City», «One Island»…)
     let lugar = zonaDeLaLista(lugarDeEncuentro(s), nombresZonas)
-    if (esInicial(s)) {
-      if (inicialVisto) continue
+    if (!inicialVisto && esInicial(s)) {
       inicialVisto = true
       lugar = 'Starter'
     }
