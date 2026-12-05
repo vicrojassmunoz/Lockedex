@@ -79,6 +79,16 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
     if (c) usados.add(c)
   }
 
+  // El inicial que ya no está en la casilla «Starter» (cambiado por lo que salió de un huevo o llegó por
+  // Intercambio Prodigioso): sigue en la partida y no es una captura de la ruta donde te lo dieron. Se aparta
+  // sin emparejarlo con la casilla, que ahora es de otro Pokémon
+  const casilla = (partida.datos || {}).Starter
+  const original = casilla?.cambio?.de ? linea(casilla.cambio.de) : null
+  if (casilla?.pokemon && (original || !lineasIniciales.has(linea(casilla.pokemon)))) {
+    const s = todos.find((x) => !usados.has(x) && +x.nivelCaptura === 5 && (original ? linea(x.especie) === original : esInicial(x)))
+    if (s) usados.add(s)
+  }
+
   // Capturas que no están en la run, por lugar de captura
   const nombresZonas = (resumen.lugares || []).map((l) => l.name).filter(Boolean)
   const libres = new Set()

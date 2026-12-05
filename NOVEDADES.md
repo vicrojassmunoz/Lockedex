@@ -1,3 +1,7 @@
+## Novedades de la 1.48.1
+
+- **Egglocke y Wonderlocke: tu inicial original ya no sale como captura de la ruta.** Si cambiaste el inicial por lo que salió de un huevo (o llegó por Intercambio Prodigioso), al leer la partida Lockedex proponía apuntar el original en la ruta donde te lo dieron. Si ya lo añadiste, bórralo a mano de esa ruta.
+
 ## Novedades de la 1.48.0
 
 - **Platino: evolucionar desde el .sav los que evolucionan por intercambio**, como en Diamante y Perla. Activa la regla «Evoluciones por intercambio desde el .sav», abre la ficha del Pokémon en Caja → «PC del juego», guarda y cierra el juego en el emulador y pulsa «Evolucionar en el .sav». Se hace una copia de seguridad antes.
