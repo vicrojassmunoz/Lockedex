@@ -58,6 +58,9 @@
   }
   $: opciones = s && lista.length ? opcionesDe(s, lista, nivelMin || 0) : []
   $: apagada = nivelMin === null
+  // Feebas no es de intercambio: solo cambia el título y la explicación
+  $: soloBelleza = opciones.length > 0 && opciones.every((o) => o.belleza)
+  $: titulo = soloBelleza ? t('Evolución desde el .sav', 'Evolution from the .sav') : t('Evolución por intercambio', 'Trade evolution')
 
   const evolucionar = async (o) => {
     error = ''
@@ -86,18 +89,18 @@
   </div>
 {:else if opciones.length && apagada}
   <div class="lx-ei">
-    <span class="lx-ei-etq">{t('Evolución por intercambio', 'Trade evolution')}</span>
+    <span class="lx-ei-etq">{titulo}</span>
     <small>
       {t(
-        `${opciones.map((o) => nombre(o.a)).join(' o ')}: para evolucionarlo desde aquí sin intercambiarlo, activa la regla «Evoluciones por intercambio desde el .sav».`,
-        `${opciones.map((o) => nombre(o.a)).join(' or ')}: to evolve it from here without trading, turn on the «Trade evolutions from the .sav» rule.`
+        `${opciones.map((o) => nombre(o.a)).join(' o ')}: para evolucionarlo desde aquí ${soloBelleza ? 'sin subirle la belleza' : 'sin intercambiarlo'}, activa la regla «Evoluciones por intercambio desde el .sav».`,
+        `${opciones.map((o) => nombre(o.a)).join(' or ')}: to evolve it from here without ${soloBelleza ? 'raising its beauty' : 'trading'}, turn on the «Trade evolutions from the .sav» rule.`
       )}
     </small>
     {#if modal}<button class="lx-ei-boton lx-ei-reglas" on:click={abrirReglas}>{t('Abrir las reglas', 'Open the rules')}</button>{/if}
   </div>
 {:else if opciones.length}
   <div class="lx-ei">
-    <span class="lx-ei-etq">{t('Evolución por intercambio', 'Trade evolution')}</span>
+    <span class="lx-ei-etq">{titulo}</span>
     {#each opciones as o (o.a)}
       <div class="lx-ei-fila">
         <b>{nombre(o.a)}</b>
@@ -108,6 +111,8 @@
           {:else}
             <small>{t('(en la aplicación de escritorio)', '(in the desktop app)')}</small>
           {/if}
+        {:else if o.objeto && o.nivel}
+          <small>{t(`desde el Nv. ${o.nivel} llevando equipado ${objeto(o.objeto)}`, `from Lv. ${o.nivel} holding ${objeto(o.objeto)}`)}{o.faltaNivel ? t(` (le faltan ${o.faltaNivel} niveles)`, ` (${o.faltaNivel} levels to go)`) : ''}</small>
         {:else if o.objeto}
           <small>{t(`tiene que llevar equipado ${objeto(o.objeto)}`, `must hold ${objeto(o.objeto)}`)}</small>
         {:else}

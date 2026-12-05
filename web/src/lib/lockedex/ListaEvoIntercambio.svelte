@@ -30,7 +30,8 @@
   $: grupos = (() => {
     const m = new Map()
     for (const x of lista || []) {
-      const k = x.objeto || ''
+      // las que piden además un nivel fijo (Feebas), en su propia línea
+      const k = x.nivel ? `${x.objeto}|${x.nivel}` : x.objeto || ''
       if (!m.has(k)) m.set(k, [])
       m.get(k).push(x)
     }
@@ -46,7 +47,7 @@
     {#if lista.length}
       <ul>
         {#each grupos as [k, xs]}
-          <li><small>{condicion(k, nivel)}</small>{xs.map((x) => `${nombre(x.de)} → ${nombre(x.a)}`).join(', ')}</li>
+          <li><small>{xs[0].nivel ? t(`Desde el Nv. ${xs[0].nivel} llevando ${objeto(xs[0].objeto)}`, `From Lv. ${xs[0].nivel} holding ${objeto(xs[0].objeto)}`) : condicion(xs[0].objeto || '', nivel)}</small>{xs.map((x) => `${nombre(x.de)} → ${nombre(x.a)}`).join(', ')}</li>
         {/each}
       </ul>
     {:else}

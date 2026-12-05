@@ -1,3 +1,7 @@
+## Novedades de la 1.49.0
+
+- **Feebas: evolucionar a Milotic desde el .sav**, sin subirle la belleza. Con la regla «Evoluciones por intercambio desde el .sav» activada, nivel 20 o más y una **Piedra Agua** equipada (se gasta). En el juego, guarda y ciérralo; después, en Caja → «PC del juego», abre a Feebas y pulsa «Evolucionar en el .sav». Se hace copia de seguridad. Vale en GBA, Diamante, Perla y Platino.
+
 ## Novedades de la 1.48.1
 
 - **Egglocke y Wonderlocke: tu inicial original ya no sale como captura de la ruta.** Si cambiaste el inicial por lo que salió de un huevo (o llegó por Intercambio Prodigioso), al leer la partida Lockedex proponía apuntar el original en la ruta donde te lo dieron. Si ya lo añadiste, bórralo a mano de esa ruta.
