@@ -1,3 +1,7 @@
+## Novedades de la 1.49.3
+
+- **Se deshace lo de la Torre Perdida de la 1.49.2.** El juego guarda lo que capturas en la torre como «Ruta 209», así que cuenta como la ruta: Lockedex ya no te propone apuntarlo aparte. Si llegaste a añadir alguno en la torre y no te vale, bórralo a mano de esa zona.
+
 ## Novedades de la 1.49.2
 
 - **Torre Perdida (Diamante, Perla y Platino): ya se reconocen sus capturas.** El juego las guarda como «Ruta 209». Si la Ruta 209 ya la tienes gastada, Lockedex te propone añadirlas en la Torre Perdida; actualiza y guarda en el juego (o pulsa «Recargar .sav»). Si capturas en la torre antes que en la ruta y ese Pokémon sale en los dos sitios, te lo propondrá en la Ruta 209: en ese caso, apúntalo a mano en la torre.

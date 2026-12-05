@@ -9,7 +9,7 @@ import { norm } from './datos.js'
 import { emparejar, emparejarRun, emparejarTodos } from './equipo.js'
 import { leerReglas } from './reglas.js'
 import { leerRandom } from './random/registro.js'
-import { mismoLugar, zonaDeLaLista, lugarDeEncuentro, esHuevoRegalo, INTERIORES, dentroDe } from './lugares.js'
+import { mismoLugar, zonaDeLaLista, lugarDeEncuentro, esHuevoRegalo } from './lugares.js'
 
 const VIVOS = [1, 2, 3, 6]
 // El mismo Pokémon del .sav (las listas guardan copias, así que no vale comparar referencias)
@@ -72,9 +72,7 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
     const c = todos.find(
       (x) =>
         !usados.has(x) &&
-        ((e.pv !== undefined && x.pv === e.pv && x.otid === e.otid && deLinea(x)) ||
-          (dentroDe(e.lugar, lugarDeEncuentro(x)) && deLinea(x)) ||
-          (e.nickname && norm(x.mote) === norm(e.nickname) && deLinea(x)) ||
+        ((e.nickname && norm(x.mote) === norm(e.nickname) && deLinea(x)) ||
           (mismoLugar(lugarDeEncuentro(x), e.lugar) && deLinea(x)) ||
           (e.lugar === 'Starter' && +x.nivelCaptura === 5 && deLinea(x)))
     )
@@ -89,18 +87,6 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   if (casilla?.pokemon && (original || !lineasIniciales.has(linea(casilla.pokemon)))) {
     const s = todos.find((x) => !usados.has(x) && +x.nivelCaptura === 5 && (original ? linea(x.especie) === original : esInicial(x)))
     if (s) usados.add(s)
-  }
-
-  // Lo capturado que se cambió por lo de un huevo (o por Intercambio Prodigioso) sigue en la partida: es de su
-  // zona y no vale como captura de otra
-  for (const e of resumen.encuentros) {
-    const de = e.cambio?.de ? linea(e.cambio.de) : null
-    if (!de || e.lugar === 'Starter') continue
-    const suyo = (x) => !usados.has(x) && +x.nivelCaptura !== 0 && linea(x.especie) === de
-    const x =
-      todos.find((x) => suyo(x) && e.cambio.pv !== undefined && x.pv === e.cambio.pv && x.otid === e.cambio.otid) ||
-      todos.find((x) => suyo(x) && mismoLugar(lugarDeEncuentro(x), e.lugar))
-    if (x) usados.add(x)
   }
 
   // Capturas que no están en la run, por lugar de captura
@@ -119,16 +105,9 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
       inicialVisto = true
       lugar = 'Starter'
     }
-    const ocupada = (z) => libres.has(z) || !!(partida.datos || {})[z]?.pokemon || resumen.encuentros.some((e) => norm(e.lugar) === norm(z))
-    // Si la zona ya está gastada, puede ser de una de dentro que la partida guarda con el mismo nombre (Torre
-    // Perdida): si está libre y ahí sale su línea (en una ROM aleatoria, cualquiera), se propone en ella
-    const dentro = nombresZonas.find((z) => dentroDe(z, lugarDeEncuentro(s)))
-    const saleDentro = () => !!leerRandom(partida.id) || (resumen.lugares.find((l) => l.name === dentro)?.encounters || []).some((x) => linea(x) && linea(x) === linea(s.especie))
-    const fuera = dentro ? INTERIORES[dentro] : null
-    if (dentro && lugar !== 'Starter' && saleDentro() && (ocupada(lugar) || (fuera && !(resumen.lugares.find((l) => l.name === fuera)?.encounters || []).some((x) => linea(x) && linea(x) === linea(s.especie)) && !leerRandom(partida.id))))
-      lugar = dentro
-    if (ocupada(lugar)) continue
-    if (lugar !== dentro && resumen.encuentros.some((e) => mismoLugar(lugarDeEncuentro(s), e.lugar))) continue
+    if (resumen.encuentros.find((e) => norm(e.lugar) === norm(lugar) || mismoLugar(lugarDeEncuentro(s), e.lugar))) continue
+    if ((partida.datos || {})[lugar]?.pokemon) continue
+    if (libres.has(lugar)) continue
     libres.add(lugar)
     if (info(s.especie))
       lista.push({
