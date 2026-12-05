@@ -6,11 +6,17 @@ const cache = {}
 
 export const norm = (s = '') => ('' + s).toLowerCase().replace(/[^a-z0-9]/g, '')
 
+// Si un archivo no carga se devuelve vacío, para no romper la pantalla que lo pide, pero no se guarda: la
+// siguiente vez se vuelve a intentar (el Randomizer no crea una ROM con datos vacíos, aleatorizar.js)
 export const cargar = (nombre) => {
   if (!cache[nombre]) {
+    const fallo = () => {
+      delete cache[nombre]
+      return {}
+    }
     cache[nombre] = fetch(`/lx/${nombre}`)
-      .then((r) => (r.ok ? r.json() : {}))
-      .catch(() => ({}))
+      .then((r) => (r.ok ? r.json() : fallo()))
+      .catch(fallo)
   }
   return cache[nombre]
 }

@@ -3,11 +3,12 @@
   // abrir y, al elegir uno, su ficha del .sav y si está en la run. Los que en la run están muertos no salen
   // (mucha gente los deja en la última caja), salvo que se marque «Ver los caídos»
   import { onMount } from 'svelte'
-  import { PIcon } from '$c/core'
   import { activeGame } from '$lib/store'
   import { createImgUrl, UNOWN } from '$utils/rewrites'
   import FichaSav from './FichaSav.svelte'
-  import { leerSavGuardado, emparejar as emparejarSav } from './equipo.js'
+  import IconoPk from './IconoPk.svelte'
+  import { leerSavGuardado, emparejar as emparejarSav, inicialDelSav, esElInicial } from './equipo.js'
+  import { leerRandom } from './random/registro.js'
   import { leerPartida, alCambiarDatos, partidaActiva } from './partida.js'
   import { norm } from './datos.js'
   import { mismoLugar, lugarDeEncuentro } from './lugares.js'
@@ -67,6 +68,9 @@
     return m
   }
   $: enRun = (pkdx, calcular(sav, datos))
+  // El inicial que elegiste en esta partida, si el juego lo dice y no hay duda de cuál es
+  $: inicial = (pkdx, inicialDelSav(sav, linea, leerRandom($activeGame)?.iniciales))
+  const tituloInicial = t('Tu inicial: el que elegiste en esta partida', 'Your starter: the one you picked in this save')
 
   // Huecos de la caja: cada uno en su sitio (las copias de antes de la 1.23.0 no traían el hueco: seguidos)
   $: nCajas = sav?.nombresCajas?.length || 14 // 14 en GBA, 18 en DS
@@ -96,7 +100,8 @@
     if (!todos.includes(elegido)) elegido = (elegido.pv !== undefined && todos.find((x) => x.pv === elegido.pv && x.otid === elegido.otid)) || null
   }
   $: infoRun = elegido && !elegido.huevo ? enRun.get(elegido) : null
-  const sprite = (x) => {
+  // el sprite grande de la ficha (reactivo: la Pokédex llega después)
+  $: sprite = (x) => {
     const p = pk(x.especie)
     return p ? createImgUrl(p, { shiny: x.variocolor, ext: 'png' }) : UNOWN
   }
@@ -127,7 +132,9 @@
           <span class="lx-cj-etq">{t('EQUIPO', 'PARTY')}</span>
           {#each sav.equipo as x}
             <button class="lx-cj-hueco" class:lx-sel={elegido === x} class:lx-cj-caido={muertoEn(x)} on:click={() => (elegido = x)} title={`${x.mote} · ${nombreEsp(x.especie)} ${t('Nv.', 'Lv.')} ${x.nivel}`}>
-              <PIcon name={x.especie} />
+              <IconoPk name={x.especie} shiny={x.variocolor} />
+              {#if x.variocolor}<span class="lx-cj-brillo" title={t('Variocolor', 'Shiny')}>✦</span>{/if}
+              {#if esElInicial(inicial, x)}<span class="lx-cj-inicial" title={tituloInicial}>{t('INI', '1ST')}</span>{/if}
             </button>
           {/each}
         </div>
@@ -142,8 +149,10 @@
           {#each huecos as x, i (i)}
             {#if x && (x.huevo || verCaidos || !muertoEn(x))}
               <button class="lx-cj-hueco" class:lx-sel={elegido === x} class:lx-cj-caido={muertoEn(x)} on:click={() => (elegido = x)} title={x.huevo ? t('Huevo sin abrir', 'Unhatched egg') : `${x.mote} · ${nombreEsp(x.especie)} ${t('Nv.', 'Lv.')} ${x.nivel}`}>
-                {#if x.huevo}<img class="lx-cj-huevo" src="/lx/iconos/huevo.png" alt="" />{:else}<PIcon name={x.especie} />{/if}
+                {#if x.huevo}<img class="lx-cj-huevo" src="/lx/iconos/huevo.png" alt="" />{:else}<IconoPk name={x.especie} shiny={x.variocolor} />{/if}
+                {#if x.variocolor && !x.huevo}<span class="lx-cj-brillo" title={t('Variocolor', 'Shiny')}>✦</span>{/if}
                 {#if !x.huevo && !enRun.get(x)}<span class="lx-cj-nuevo" title={t('No está apuntado en la run', 'Not logged in your run')}>•</span>{/if}
+                {#if !x.huevo && esElInicial(inicial, x)}<span class="lx-cj-inicial" title={tituloInicial}>{t('INI', '1ST')}</span>{/if}
               </button>
             {:else}
               <span class="lx-cj-hueco lx-cj-vacio" />
@@ -162,6 +171,7 @@
       {:else if elegido}
         <img class="lx-cj-det-img" src={sprite(elegido)} alt="" />
         <h3>{elegido.mote}</h3>
+        {#if esElInicial(inicial, elegido)}<span class="lx-cj-inicial lx-cj-inicial-ficha" title={tituloInicial}>{t('Inicial', 'Starter')}</span>{/if}
         <p class="lx-cj-esp">{nombreEsp(elegido.especie)}{elegido.variocolor ? ' ✦' : ''}{elegido.naturaleza ? ` · ${traducirNombre(elegido.naturaleza.charAt(0).toUpperCase() + elegido.naturaleza.slice(1))}` : ''}</p>
         <p class="lx-cj-run">
           {#if infoRun}
@@ -288,6 +298,15 @@
     height: 32px;
     image-rendering: pixelated;
   }
+  .lx-cj-brillo {
+    position: absolute;
+    left: 4px;
+    top: 1px;
+    font-size: 13px;
+    line-height: 1.2;
+    color: #f59e0b;
+    text-shadow: 0 1px 0 #fff;
+  }
   .lx-cj-nuevo {
     position: absolute;
     top: 0;
@@ -296,6 +315,31 @@
     font-size: 18px;
     line-height: 1;
   }
+  /* abajo y centrada: las esquinas de arriba son del variocolor y de «no apuntado» */
+  .lx-cj-inicial {
+    position: absolute;
+    left: 50%;
+    bottom: -1px;
+    transform: translateX(-50%);
+    padding: 0 4px;
+    border: 1px solid var(--lx-tinta);
+    border-radius: 999px;
+    background: var(--lx-amarillo, #ffcb05);
+    color: #1b1b1f;
+    font-family: 'VT323', monospace;
+    font-size: 13px;
+    line-height: 12px;
+    letter-spacing: 0.5px;
+  }
+  .lx-cj-inicial-ficha {
+    position: static;
+    display: inline-block;
+    margin: 4px 0 2px;
+    padding: 1px 8px;
+    transform: none;
+    font-size: 17px;
+    line-height: 16px;
+  }
   .lx-cj-ver {
     display: inline-flex;
     gap: 6px;
@@ -303,6 +347,10 @@
     margin-top: 8px;
     font-size: 0.9em;
     opacity: 0.85;
+  }
+  /* el panel de Lockedex no trae margen interior */
+  .lx-cj-det {
+    padding: 14px 16px 16px;
   }
   .lx-cj-det h3 {
     font-family: 'VT323', monospace;

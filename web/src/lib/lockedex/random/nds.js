@@ -9,6 +9,8 @@
 //  · FAT: inicio y fin de cada archivo por número. Los overlays son archivos (los primeros números).
 //  · NARC: «NARC» + BTAF (inicio/fin de cada archivo) + BTNF (nombres; en Pokémon, ninguno) + GMIF (los datos).
 
+import { t } from '../idioma.js'
+
 const u16 = (b, o) => b[o] | (b[o + 1] << 8)
 const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0
 const pon16 = (b, o, x) => {
@@ -39,7 +41,7 @@ export const crc16ds = (b, desde, hasta) => {
  */
 export const leerNDS = (datos) => {
   const rom = datos instanceof Uint8Array ? datos : new Uint8Array(datos)
-  if (rom.length < 0x200) throw new Error('No parece una ROM de DS.')
+  if (rom.length < 0x200) throw new Error(t('No parece una ROM de DS.', 'This does not look like a DS ROM.'))
   const cab = {
     titulo: texto(rom, 0, 12),
     codigo: texto(rom, 0x0c, 4),
@@ -51,8 +53,8 @@ export const leerNDS = (datos) => {
     tamOvl9: u32(rom, 0x54),
     usado: u32(rom, 0x80)
   }
-  if (crc16ds(rom, 0, 0x15e) !== u16(rom, 0x15e)) throw new Error('La cabecera de la ROM no cuadra con su comprobación.')
-  if (cab.fat + cab.tamFat > rom.length || cab.fnt + cab.tamFnt > rom.length) throw new Error('La ROM está incompleta.')
+  if (crc16ds(rom, 0, 0x15e) !== u16(rom, 0x15e)) throw new Error(t('La cabecera de la ROM no cuadra con su comprobación.', 'The ROM header does not match its checksum.'))
+  if (cab.fat + cab.tamFat > rom.length || cab.fnt + cab.tamFnt > rom.length) throw new Error(t('La ROM está incompleta.', 'The ROM is incomplete.'))
 
   const nArchivos = cab.tamFat / 8
   const archivos = Array.from({ length: nArchivos }, (_, id) => ({ id, ruta: null, inicio: u32(rom, cab.fat + id * 8), fin: u32(rom, cab.fat + id * 8 + 4) }))
@@ -114,7 +116,7 @@ export const escribirNDS = (nds, cambios) => {
   const colocados = []
   for (const [id, datos] of cambios) {
     const a = archivos[id]
-    if (!a) throw new Error(`No existe el archivo ${id} en la ROM.`)
+    if (!a) throw new Error(t(`No existe el archivo ${id} en la ROM.`, `File ${id} does not exist in the ROM.`))
     if (datos.length <= hueco(a)) colocados.push({ id, inicio: a.inicio, datos, viejoFin: a.fin })
     else {
       const inicio = alinear(final)
@@ -140,7 +142,7 @@ export const escribirNDS = (nds, cambios) => {
 
 /** Lee un NARC: [Uint8Array de cada archivo] (copias), con lo necesario para volver a montarlo */
 export const leerNARC = (b) => {
-  if (texto(b, 0, 4) !== 'NARC') throw new Error('No es un paquete NARC.')
+  if (texto(b, 0, 4) !== 'NARC') throw new Error(t('No es un paquete NARC.', 'Not a NARC archive.'))
   let o = u16(b, 0x0c)
   const bloques = {}
   for (let i = 0; i < u16(b, 0x0e); i++) {
@@ -151,7 +153,7 @@ export const leerNARC = (b) => {
   }
   const fat = bloques.BTAF
   const img = bloques.GMIF
-  if (!fat || !img) throw new Error('El paquete NARC está incompleto.')
+  if (!fat || !img) throw new Error(t('El paquete NARC está incompleto.', 'The NARC archive is incomplete.'))
   const n = u16(b, fat.o + 8)
   const base = img.o + 8
   const archivos = []

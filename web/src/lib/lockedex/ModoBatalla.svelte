@@ -8,6 +8,7 @@
   import { completarConAprendizaje } from './riesgo.js'
   import { datosRunActiva, opcionesCalc, jefeConDatosRun, equipoConDatosRun } from './random/datosRun.js'
   import { nombreParaCalc, opcionesMovCalc } from './poderOculto.js'
+  import { tipoVista } from './genVista.js'
   import { COLOR_TIPO } from './colores.js'
   import { efectoNaturaleza } from './naturalezas.js'
   import { idioma, traducirNombre } from './idioma.js'
@@ -339,7 +340,7 @@
       <ul class="lx-bt-movs">
         {#each duelo.mios as d}
           <li class:lx-mejor={d === duelo.mejorMio}>
-            <span class="lx-bt-nom"><i style="background:{COLOR_TIPO[d.tipo]}" />{nombreMov(d.mov)}</span>
+            <span class="lx-bt-nom"><i style="background:{COLOR_TIPO[tipoVista(d.mov, d.tipo)] || '#69a190'}" />{nombreMov(d.mov)}</span>
             <span class="lx-bt-pct">{d.estado ? '' : `${pct(d.min)}–${pct(d.max)}%`}</span>
             <em class:lx-ko={d.golpesMin === 1}>{textoKO(d)}</em>
           </li>
@@ -351,7 +352,7 @@
       <ul class="lx-bt-movs">
         {#each duelo.suyos as d}
           <li class:lx-peligro={d === duelo.peorSuyo}>
-            <span class="lx-bt-nom"><i style="background:{COLOR_TIPO[d.tipo]}" />{nombreMov(d.mov)}</span>
+            <span class="lx-bt-nom"><i style="background:{COLOR_TIPO[tipoVista(d.mov, d.tipo)] || '#69a190'}" />{nombreMov(d.mov)}</span>
             <span class="lx-bt-pct">{d.estado ? '' : `${pct(d.min)}–${pct(d.max)}%`}</span>
             <em class:lx-ko={d.golpesMin === 1}>{textoKO(d)}</em>
           </li>

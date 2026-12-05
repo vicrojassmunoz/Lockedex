@@ -494,19 +494,29 @@
   .lx-mini {
     font-family: Inter, system-ui, sans-serif;
     color: #1b1b1f;
-    padding: 0 8px 10px;
+    /* arriba, el sitio de la cabecera fija */
+    padding: 42px 8px 10px;
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
   header {
+    /* fija arriba: los botones de ventana no deben quedar encima del contenido al bajar. Fija y no
+       «sticky», que Windows no le sigue la zona de arrastre */
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    padding-left: 8px;
+    background: #dc0a2d;
     height: 34px;
     display: flex;
     align-items: center;
     gap: 8px;
     color: #fff;
     -webkit-app-region: drag;
-    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    padding-right: var(--lx-botones-ventana, 0px);
   }
   header b {
     font-family: 'VT323', monospace;

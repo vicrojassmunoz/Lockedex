@@ -3,7 +3,7 @@
   // generación) e IVs. Se usa en la ficha de la Caja PC y en la pestaña «PC del juego»
   import { onMount } from 'svelte'
   import { movimientos as cargarMovs, habilidades as cargarHabs, norm } from './datos.js'
-  import { claseVista } from './genVista.js'
+  import { claseVista, tipoVista } from './genVista.js'
   import { COLOR_TIPO } from './colores.js'
   import { t, traducirNombre, idioma } from './idioma.js'
   import { leerRandom } from './random/registro.js'
@@ -90,9 +90,10 @@
     {#if lista.length}
       <ul class="lx-fs-movs">
         {#each lista as m}
-          {@const clase = claseVista(m.clase, m.tipo, gen)}
+          {@const tipo = tipoVista(m.en, m.tipo, gen)}
+          {@const clase = claseVista(m.clase, tipo, gen)}
           <li>
-            <span class="lx-fs-tipo" style="--c:{colorTipo(m.tipo)}">{traducirNombre((m.tipo || '').charAt(0).toUpperCase() + (m.tipo || '').slice(1))}</span>
+            <span class="lx-fs-tipo" style="--c:{colorTipo(tipo)}">{traducirNombre((tipo || '').charAt(0).toUpperCase() + (tipo || '').slice(1))}</span>
             {#if m.poderOculto}
               <!-- el tipo ya sale en la etiqueta: el nombre, sin él (si no, no cabe) -->
               <span class="lx-fs-mov cursor-help" data-lx-mov="Hidden Power" data-lx-pot={m.potencia} title={t(`Tipo y potencia según sus IVs`, `Type and power from its IVs`)}>{t('Poder Oculto', 'Hidden Power')}</span>

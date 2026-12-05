@@ -12,6 +12,8 @@
 //    con el generador del juego (x = x·0x41C64E6D + 0x6073, se usa x >> 16) desde la suma. Lo del equipo
 //    (nivel, PS, estadísticas) va cifrado desde la personalidad. Estructuras de include/struct_defs/pokemon.h.
 
+import { t } from '../idioma.js'
+
 const TAM_MITAD = 0x40000
 const FIRMA = 0x20060623
 const PIE = 0x14
@@ -33,7 +35,14 @@ export const DP = {
   tamEquipo: 0x94,
   equipo: 0x98,
   // Dónde guardaste: el primero de los Location de FieldOverworldState (mapa, warp, x, z, cara)
-  ubicacion: 0x1238
+  ubicacion: 0x1238,
+  // El inicial elegido: variable 0x4030, con el número de la especie (en una ROM aleatoria, la nueva). Las
+  // variables empiezan en 0xD9C (tras el equipo y la mochila, redondeados como SaveArray_sizeof) y van de 2 en 2
+  // desde 0x4000 (pret/pokediamond: unk_0205F314.s, Save_VarsFlags_GetStarter; save.c; constants/vars.h).
+  // Comprobado con una partida de Diamante (Turtwig) y una de Perla aleatoria (Gible)
+  varInicial: 0xd9c + (0x4030 - 0x4000) * 2,
+  // Lugar de captura con el que queda el inicial: Lago Veraz (comprobado en esas dos partidas)
+  lugarInicial: 76
 }
 // Bloque general de Platino: los datos del entrenador y el equipo van 4 bytes más adelante
 // (comprobado con una partida real: nombre, ID, idioma, juego, equipo y ubicación).
@@ -47,7 +56,13 @@ export const PT = {
   tamEquipo: 0x9c,
   equipo: 0xa0,
   // Location.mapHeaderID, el primero de FieldOverworldState (comprobado: Pueblo Arena y su Centro Pokémon)
-  ubicacion: 0x1280
+  ubicacion: 0x1280,
+  // VAR_PLAYER_STARTER (0x4030): la especie que devuelve la escena del maletín (pret/pokeplatinum:
+  // scrcmd.c, ScrCmd_SaveChosenStarter; system_vars.c). Las variables empiezan en 0xDAC (tras el equipo y la
+  // mochila, redondeados como SaveTableEntry_BodySize; savedata/save_table.c). Comprobado con partidas reales
+  varInicial: 0xdac + (0x4030 - 0x4000) * 2,
+  // Lugar de captura del inicial: Ruta 201 (comprobado en una partida real)
+  lugarInicial: 16
 }
 export const GENERAL = { dp: DP, pt: PT }
 // Bit de la medalla de cada gimnasio, por su orden en la historia (la app cuenta así a los líderes). El .sav
@@ -164,18 +179,18 @@ export const bloque = (b, v, o, tam) => {
  * Devuelve { g (inicio del general), pc ({ o, cuenta, global } o undefined), tamGeneral, tamPC }
  */
 export const bloquesBuenos = (b, v, juego = 'dp') => {
-  const t = JUEGOS_DS[juego]
+  const tams = JUEGOS_DS[juego]
   const orden = (x, y) => y.global - x.global || y.cuenta - x.cuenta
-  const generales = [0, TAM_MITAD].map((m) => bloque(b, v, m, t.general)).filter(Boolean).sort(orden)
-  const pcs = [0, TAM_MITAD].map((m) => bloque(b, v, m + t.general, t.pc)).filter(Boolean).sort(orden)
-  if (!generales.length) throw new Error('La partida está dañada: ninguna copia de los datos del entrenador cuadra con su comprobación.')
+  const generales = [0, TAM_MITAD].map((m) => bloque(b, v, m, tams.general)).filter(Boolean).sort(orden)
+  const pcs = [0, TAM_MITAD].map((m) => bloque(b, v, m + tams.general, tams.pc)).filter(Boolean).sort(orden)
+  if (!generales.length) throw new Error(t('La partida está dañada: ninguna copia de los datos del entrenador cuadra con su comprobación.', 'The save is damaged: no copy of the trainer data passes its check.'))
   let [g, gAnterior] = generales
   let [pc, pcAnterior] = pcs
   if (pc && g.global !== pc.global) {
     if (gAnterior) g = gAnterior
     else if (pcAnterior && pcAnterior.global === g.global) pc = pcAnterior
   }
-  return { g: g.o, pc, tamGeneral: t.general, tamPC: t.pc }
+  return { g: g.o, pc, tamGeneral: tams.general, tamPC: tams.pc }
 }
 
 /** Juego de una partida de DS ('dp', 'pt', 'hgss') o null si no lo parece */
@@ -269,11 +284,11 @@ const leerPokemon = (v, o, completo, tablas) => {
  */
 export const leerPartidaGen4 = (buffer, tablas) => {
   const b = datosCartucho(buffer)
-  if (!b) throw new Error('El archivo es demasiado pequeño para ser una partida de DS.')
+  if (!b) throw new Error(t('El archivo es demasiado pequeño para ser una partida de DS.', 'The file is too small to be a DS save.'))
   const juego = juegoDeDS(buffer)
-  if (!juego) throw new Error('No parece una partida de Pokémon de DS.')
+  if (!juego) throw new Error(t('No parece una partida de Pokémon de DS.', 'This does not look like a DS Pokémon save.'))
   const D = GENERAL[juego]
-  if (!D) throw new Error('Las partidas de HeartGold y SoulSilver todavía no se pueden leer (de momento, Diamante, Perla y Platino).')
+  if (!D) throw new Error(t('Las partidas de HeartGold y SoulSilver todavía no se pueden leer (de momento, Diamante, Perla y Platino).', 'HeartGold and SoulSilver saves cannot be read yet (only Diamond, Pearl and Platinum for now).'))
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   const { g, pc } = bloquesBuenos(b, v, juego)
 
@@ -314,5 +329,11 @@ export const leerPartidaGen4 = (buffer, tablas) => {
     for (let c = 0; c < CAJAS; c++) nombresCajas.push(texto(v, o + c * 40, 20, tablas.caracteres) || `CAJA ${c + 1}`)
   }
 
-  return { gen: 4, juego, entrenador, ubicacion, medallas, campeon: false, equipo, cajas, huevos, nombresCajas }
+  // El inicial que elegiste (null si aún no hay ninguno). otid: ID e ID secreto del jugador, juntos como en
+  // cada Pokémon suyo. Cuál es en concreto lo decide inicialDelSav (equipo.js)
+  const numeroInicial = v.getUint16(g + D.varInicial, true)
+  const especieInicial = numeroInicial ? tablas.especies[numeroInicial]?.p : null
+  const inicial = especieInicial ? { especie: especieInicial, lugar: D.lugarInicial, otid: v.getUint32(g + D.id, true) } : null
+
+  return { gen: 4, juego, entrenador, ubicacion, medallas, campeon: false, equipo, cajas, huevos, nombresCajas, inicial }
 }

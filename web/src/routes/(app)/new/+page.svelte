@@ -102,17 +102,24 @@
     if (!selectedGame?.supported)
       return alert(`Sorry, ${selectedGame?.title} is currently not supported`)
 
-    fetch(`/api/route/generate/${selectedGame?.pid}.json`)
-      .then((res) => res.text())
+    // En los juegos con dificultades (Negro 2, Blanco 2, Blaze Black 2…) la lista de rutas lleva también
+    // su sufijo: sin él la petición daba 404 y la run se creaba con datos vacíos
+    const sufijo = selectedGame?.difficulty ? difficultyOptions?.[difficulty]?.id || '' : ''
+    fetch(`/api/route/generate/${selectedGame.pid}${sufijo}.json`)
       .then((res) => {
-        let createid = selected
-        if (selectedGame?.difficulty)
-          createid += difficultyOptions?.[difficulty]?.id || ''
-
-        savedGames.update(createGame(gameName, createid, res))
+        if (!res.ok) throw new Error(`${res.status}`)
+        return res.text()
+      })
+      .then((res) => {
+        JSON.parse(res) // si no viene entero, mejor no crear la run
+        savedGames.update(createGame(gameName, selected + sufijo, res))
         aplicarReglas()
         marcarRandomizer()
         window.location = '/game'
+      })
+      .catch((e) => {
+        console.warn('[nueva partida] encuentros al azar', e?.message || e)
+        alert(es ? 'No se han podido sortear los encuentros de este juego. No se ha creado la partida: prueba con «Crear partida».' : 'Could not roll random encounters for this game. No run was created: try “Create game”.')
       })
   }
 

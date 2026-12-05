@@ -24,6 +24,7 @@ import {
   esMO,
   especieValida
 } from './constantes.js'
+import { t } from '../idioma.js'
 
 export const BASE_ROM = 0x08000000
 export const u16 = (b, o) => b[o] | (b[o + 1] << 8)
@@ -702,8 +703,8 @@ const buscarEspacioLibre = (b) => {
 
 export const analizarRom = (b) => {
   const juego = detectarJuego(b)
-  if (!juego) return { juego: null, problemas: ['No parece una ROM de Game Boy Advance.'] }
-  if (!juego.compatible) return { juego, problemas: [`«${juego.titulo}» (${juego.codigo}) no es Rubí, Zafiro, Esmeralda, RojoFuego ni VerdeHoja.`] }
+  if (!juego) return { juego: null, problemas: [t('No parece una ROM de Game Boy Advance.', 'This does not look like a Game Boy Advance ROM.')] }
+  if (!juego.compatible) return { juego, problemas: [t(`«${juego.titulo}» (${juego.codigo}) no es Rubí, Zafiro, Esmeralda, RojoFuego ni VerdeHoja.`, `“${juego.titulo}” (${juego.codigo}) is not Ruby, Sapphire, Emerald, FireRed or LeafGreen.`)] }
   const r = {
     juego,
     base: buscarBase(b),
@@ -730,12 +731,12 @@ export const analizarRom = (b) => {
     libre: buscarEspacioLibre(b),
     problemas: []
   }
-  if (r.base === null) r.problemas.push('No encuentro las estadísticas de las especies.')
-  if (r.evoluciones === null) r.problemas.push('No encuentro las evoluciones.')
-  if (r.aprendizaje === null) r.problemas.push('No encuentro los movimientos por nivel.')
-  if (!r.salvajes) r.problemas.push('No encuentro los Pokémon salvajes.')
-  if (!r.entrenadores) r.problemas.push('No encuentro los entrenadores.')
-  if (!r.iniciales) r.problemas.push('No encuentro los iniciales.')
+  if (r.base === null) r.problemas.push(t('No encuentro las estadísticas de las especies.', 'Species base stats not found.'))
+  if (r.evoluciones === null) r.problemas.push(t('No encuentro las evoluciones.', 'Evolutions not found.'))
+  if (r.aprendizaje === null) r.problemas.push(t('No encuentro los movimientos por nivel.', 'Level-up moves not found.'))
+  if (!r.salvajes) r.problemas.push(t('No encuentro los Pokémon salvajes.', 'Wild Pokémon not found.'))
+  if (!r.entrenadores) r.problemas.push(t('No encuentro los entrenadores.', 'Trainers not found.'))
+  if (!r.iniciales) r.problemas.push(t('No encuentro los iniciales.', 'Starters not found.'))
   return r
 }
 

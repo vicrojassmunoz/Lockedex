@@ -584,7 +584,7 @@
 <style>
   .lx-eq {
     width: min(1000px, calc(100vw - 32px));
-    max-height: calc(100vh - 64px);
+    max-height: calc(100vh - 64px - var(--lx-barra));
     overflow-y: auto;
     background: #f8f8f0;
     color: #303840;

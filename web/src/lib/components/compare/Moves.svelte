@@ -1,5 +1,5 @@
 <script>
-  import { claseVista } from '$lib/lockedex/genVista.js'
+  import { claseVista, tipoVista } from '$lib/lockedex/genVista.js'
   export let calc,
     pokemon = []
   const [team, opp] = pokemon
@@ -61,8 +61,8 @@
       </div>
 
       <p class="my-1 inline-flex origin-left scale-90 transform">
-        <TypeBadge type={claseVista(move.damage_class, move.type)} />
-        <TypeBadge type={move.type} className="ml-1" />
+        <TypeBadge type={claseVista(move.damage_class, tipoVista(move.name, move.type))} />
+        <TypeBadge type={tipoVista(move.name, move.type)} className="ml-1" />
       </p>
 
       {#if move.range}

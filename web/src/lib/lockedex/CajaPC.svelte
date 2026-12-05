@@ -7,6 +7,7 @@
   import { PIcon, Icon } from '$c/core'
   import { Ball, Deceased, External, Shiny } from '$icons'
   import TypeLogo from '$lib/components/type-logo.svelte'
+  import IconoPk from './IconoPk.svelte'
   import { drag } from '$utils/drag'
   import { locid } from '$utils/pokemon'
   import { createImgUrl, UNOWN } from '$utils/rewrites'
@@ -23,7 +24,8 @@
   import FichaSav from './FichaSav.svelte'
   import { origenDe } from './origen.js'
   import { efectoNaturaleza, resumenNaturaleza } from './naturalezas.js'
-  import { leerSavGuardado, emparejarRun } from './equipo.js'
+  import { leerSavGuardado, emparejarRun, inicialDelSav, lugarDelInicial } from './equipo.js'
+  import { leerRandom } from './random/registro.js'
   import { cargarHabilidadesEspecie, habilidadesDe } from './tiposHabilidad.js'
   import { habilidades as cargarHabs } from './datos.js'
   import { fetchData } from '$utils/fetchers'
@@ -142,6 +144,13 @@
   const calcularEmparejados = (sv, _lista) => emparejarRun(sv, leerPartida($activeGame)?.datos || {}, lineaDe)
   $: emparejados = calcularEmparejados(sav, lista)
   $: savElegido = elegido ? emparejados.get(elegido.location) || null : null
+  // Qué entrada de la run es el inicial que elegiste, según la partida del emulador (null si no se sabe)
+  const calcularInicial = (sv, _lista) =>
+    lugarDelInicial(sv, leerPartida($activeGame)?.datos || {}, lineaDe, inicialDelSav(sv, lineaDe, leerRandom($activeGame)?.iniciales))
+  $: lugarInicial = calcularInicial(sav, lista)
+  const tituloInicial = t('Tu inicial: el que elegiste en esta partida', 'Your starter: the one you picked in this save')
+  // Variocolor: apuntado así en la run (estado 6) o porque lo es en la partida del emulador
+  $: variocolores = new Set(lista.filter((p) => +p.status === 6 || emparejados.get(p.location)?.variocolor).map(locid))
   // Naturaleza para marcar en las estadísticas la que sube y la que baja: la del .sav manda
   $: natElegido = savElegido?.naturaleza || elegido?.nature || ''
   // Sin .sav: las habilidades que puede tener su especie en ese juego
@@ -195,14 +204,15 @@
           >
             <PIcon class="data-drag-img invisible absolute -left-20 -top-20 -z-20" name={p.pokemon} />
             {#if sel}<span class="lx-mano" aria-hidden="true">▼</span>{/if}
-            <span class="lx-hueco-encaje" use:encajarIcono={{ nombre: p.pokemon, max: 64, escala: 2 }}><PIcon class="lx-hueco-icono lx-encajar" name={p.pokemon} /></span>
+            <span class="lx-hueco-encaje" use:encajarIcono={{ nombre: p.pokemon, max: 64, escala: 2 }}><IconoPk class="lx-hueco-icono lx-encajar" name={p.pokemon} shiny={variocolores.has(locid(p))} /></span>
             {#if wedlocke && parejaDe(parejas, p.location)}
               <span class="lx-hueco-pareja" title={t('Pareja de ', 'Partner of ') + nombreDe(parejaDe(parejas, p.location))}>♥</span>
             {/if}
             {#if (equipo || []).includes(locid(p))}
               <span class="lx-hueco-equipo-marca" title={t('En el equipo', 'In your team')}><Icon inline icon={Ball} /></span>
             {/if}
-            {#if p.status === 6}<span class="lx-hueco-shiny" title={t('Variocolor', 'Shiny')}>✦</span>{/if}
+            {#if variocolores.has(locid(p))}<span class="lx-hueco-shiny" title={t('Variocolor', 'Shiny')}>✦</span>{/if}
+            {#if lugarInicial === p.location}<span class="lx-hueco-inicial" title={tituloInicial}>{t('INI', '1ST')}</span>{/if}
             {#if cambio && pendienteDeCambio(p, { egglocke: cambio === 'huevo', wonderlocke: cambio === 'prodigioso' })}
               <span class="lx-hueco-huevo lx-pendiente" title={cambio === 'huevo' ? t('Huevo sin abrir: apunta qué salió', 'Unhatched egg: log what hatched') : t('Sin intercambiar', 'Not traded yet')}
                 >{#if cambio === 'huevo'}<img src="/lx/iconos/huevo.png" alt="" width="32" height="32" /><b>?</b>{:else}⇄{/if}</span
@@ -231,19 +241,19 @@
               <svelte:component this={Particles} amount={25} icons={['ice-stone', 'dawn-stone', 'fire-stone']} on:end={() => despachar('finEvo')} />
             </span>
           {/if}
-          {#key `${elegido.id}@${elegido.location}`}
+          {#key `${elegido.id}@${elegido.location}@${variocolores.has(locid(elegido))}`}
             <!-- Sprite animado de Negro/Blanco; sin internet, el fijo de siempre -->
             <img
               use:recorte
               class="lx-det-img"
-              src={urlAnimada(datos, elegido.status === 6) || createImgUrl(datos, { shiny: elegido.status === 6, ext: 'png' })}
-              data-fase={urlAnimada(datos, elegido.status === 6) ? 'animado' : 'fijo'}
+              src={urlAnimada(datos, variocolores.has(locid(elegido))) || createImgUrl(datos, { shiny: variocolores.has(locid(elegido)), ext: 'png' })}
+              data-fase={urlAnimada(datos, variocolores.has(locid(elegido))) ? 'animado' : 'fijo'}
               alt={datos.name}
               on:load={ajustarGif(124)}
-              on:error={alFallarSprite(createImgUrl(datos, { shiny: elegido.status === 6, ext: 'png' }), UNOWN)}
+              on:error={alFallarSprite(createImgUrl(datos, { shiny: variocolores.has(locid(elegido)), ext: 'png' }), UNOWN)}
             />
           {/key}
-          {#if elegido.status === 6}<Icon inline icon={Shiny} class="lx-det-brillo fill-current" />{/if}
+          {#if variocolores.has(locid(elegido))}<Icon inline icon={Shiny} class="lx-det-brillo fill-current" />{/if}
         </div>
         <div class="lx-det-nombres">
           {#if elegido.nickname}
@@ -252,6 +262,7 @@
           {:else}
             <h3>{traducirNombre(datos.name)}</h3>
           {/if}
+          {#if lugarInicial === elegido.location}<span class="lx-hueco-inicial lx-det-inicial" title={tituloInicial}>{t('Inicial', 'Starter')}</span>{/if}
           <!-- con tipos aleatorizados, los del juego original no valen -->
           {#if !sinCalculos(leerReglas($activeGame), $activeGame)}
             <div class="lx-det-tipos">
@@ -712,6 +723,31 @@
     font-size: 13px;
     color: #f59e0b;
     text-shadow: 0 1px 0 #fff;
+  }
+  /* abajo y centrada: las cuatro esquinas pueden estar ocupadas (variocolor, huevo, pareja y equipo) */
+  .lx-hueco-inicial {
+    position: absolute;
+    left: 50%;
+    bottom: -1px;
+    transform: translateX(-50%);
+    padding: 0 4px;
+    border: 1px solid var(--lx-tinta);
+    border-radius: 999px;
+    background: var(--lx-amarillo, #ffcb05);
+    color: #1b1b1f;
+    font-family: 'VT323', monospace;
+    font-size: 13px;
+    line-height: 12px;
+    letter-spacing: 0.5px;
+  }
+  .lx-det-inicial {
+    position: static;
+    display: inline-block;
+    margin-top: 4px;
+    padding: 1px 8px;
+    transform: none;
+    font-size: 17px;
+    line-height: 16px;
   }
   .lx-caja-vacia {
     padding: 14px;

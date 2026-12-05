@@ -1,5 +1,5 @@
 <script>
-  import { claseVista } from './genVista.js'
+  import { claseVista, tipoVista } from './genVista.js'
   // Tarjeta que aparece al pasar el ratón por un movimiento, habilidad u objeto.
   // Cualquier elemento con data-lx-mov / data-lx-hab / data-lx-obj la activa.
   import { onMount } from 'svelte'
@@ -53,13 +53,14 @@
       const d = m[norm(el.dataset.lxMov)]
       if (!d) return (visible = false)
       const potencia = +el.dataset.lxPot || d.potencia
+      const tipoMov = tipoVista(d.en, d.tipo)
       info = {
         tipo: 'mov',
         nombre: es ? d.es : d.en,
         sub: es && d.es !== d.en ? d.en : '',
-        tipoPkmn: d.tipo,
-        tipoNombre: es ? t[d.tipo] || d.tipo : d.tipo,
-        clase: claseVista(d.clase, d.tipo),
+        tipoPkmn: tipoMov,
+        tipoNombre: es ? t[tipoMov] || tipoMov : tipoMov,
+        clase: claseVista(d.clase, tipoMov),
         potencia,
         precision: d.precision,
         pp: d.pp,

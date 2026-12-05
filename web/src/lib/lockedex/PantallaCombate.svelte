@@ -553,7 +553,7 @@
     color: var(--lx-texto);
   }
   .lx-pc-cuerpo {
-    max-height: calc(100vh - 420px);
+    max-height: calc(100vh - 420px - var(--lx-barra));
     min-height: 220px;
     overflow-y: auto;
     padding: 12px;

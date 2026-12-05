@@ -77,13 +77,19 @@ export const modoHuevosRegalo = () => {
   }
 }
 
-/** ¿Es un huevo de regalo que cuenta como encuentro (según la regla)? */
-export const esHuevoRegalo = (s, modo = modoHuevosRegalo()) => !!s?.lugarHuevoRegalo && +s.nivelCaptura === 0 && modo !== 'no'
+/** ¿Es un huevo de regalo que cuenta como encuentro (según la regla)? La regla solo se lee (y se lee cada vez,
+ *  para que un cambio se note) con los Pokémon que salieron de uno, no en cada comparación de lugares */
+export const esHuevoRegalo = (s, modo) => !!s?.lugarHuevoRegalo && +s.nivelCaptura === 0 && (modo ?? modoHuevosRegalo()) !== 'no'
 
 /** Dónde cuenta el encuentro de un Pokémon del .sav: donde se capturó o, si salió de un huevo de regalo
  *  (Riolu de Riley…), donde diga la regla «Huevos de regalo» (por defecto, la zona donde te lo dieron) */
-export const lugarDeEncuentro = (s, modo = modoHuevosRegalo()) =>
-  (esHuevoRegalo(s, modo) && modo !== 'eclosion' ? s.lugarHuevoRegalo : s?.lugarCaptura) || null
+export const lugarDeEncuentro = (s, modo) => {
+  if (s?.lugarHuevoRegalo && +s.nivelCaptura === 0) {
+    const m = modo ?? modoHuevosRegalo()
+    if (m !== 'no' && m !== 'eclosion') return s.lugarHuevoRegalo
+  }
+  return s?.lugarCaptura || null
+}
 
 export const mismoLugar = (lugarSav, lugarRun) => !!lugarRun && nombresDeLugar(lugarSav).some((x) => norm(x) === norm(lugarRun))
 
@@ -94,21 +100,40 @@ export const zonaDeLaLista = (lugar, nombres = []) => {
   return lugar
 }
 
+// Nombres que son el mismo sitio escrito de otra forma. Los demás de ALIAS son partes de una zona más grande
+// (Camino Ascuas y Monte Ascuas dentro de Isla Prima…): ahí pudo haber dos capturas distintas
+const RENOMBRES = ['Vermilion City', 'Vermillion City', 'Fuchsia City', 'Fuschia City', 'Old Chateau', 'Ruin Maniac Cave', 'Maniac Tunnel', 'Route 219', 'Magma Hideout', 'Aqua Hideout']
+
+const vivo = (e) => !e.status || [1, 2, 3, 6].includes(+e.status)
+const distintos = (a, b) => !!norm(a) && !!norm(b) && norm(a) !== norm(b)
+
 /** Arregla las entradas que se apuntaron con el nombre del .sav en vez del de la lista («Vermilion City»
- *  junto a «Vermillion City»): si la de la lista está vacía, la entrada pasa a ella; si tiene el mismo
- *  Pokémon (o uno de su línea), sobra. Devuelve el parche para la run, o null */
+ *  junto a «Vermillion City»): si la de la lista está vacía, la entrada pasa a ella; si las dos son sin duda el
+ *  mismo Pokémon, se juntan. Ante la duda se dejan las dos: no se pierde ningún encuentro. Es el mismo si
+ *  coinciden personalidad y entrenador; sin ellos, solo entre dos formas de escribir un sitio, con la misma
+ *  especie o línea y sin que mote, naturaleza o estado digan otra cosa. Devuelve el parche para la run, o null */
 export const parcheLugaresDelSav = (datos = {}, nombres = [], linea = () => null) => {
   const enLista = new Set(nombres.map(norm))
   const parche = {}
   let equipo = [...(datos.__team || [])]
-  const mismoPokemon = (a, b) => norm(a.pokemon) === norm(b.pokemon) || (!!linea(a.pokemon) && linea(a.pokemon) === linea(b.pokemon))
+  const mismoPokemon = (a, b, renombre) => {
+    if (distintos(a.nickname, b.nickname) || vivo(a) !== vivo(b) || (!vivo(a) && +a.status !== +b.status)) return false
+    if (a.pv !== undefined && b.pv !== undefined) return a.pv === b.pv && a.otid === b.otid
+    const especie = norm(a.pokemon) === norm(b.pokemon) || (!!linea(a.pokemon) && linea(a.pokemon) === linea(b.pokemon))
+    return renombre && especie && !distintos(a.nature, b.nature)
+  }
   for (const [k, e] of Object.entries(datos)) {
     if (k.startsWith('__') || !e?.pokemon || enLista.has(norm(k)) || !ALIAS[k]) continue
     const zona = zonaDeLaLista(k, nombres)
-    if (zona === k) continue
-    const ya = parche[zona] || datos[zona]
-    if (!ya?.pokemon) parche[zona] = { ...e, location: zona }
-    else if (!mismoPokemon(ya, e)) continue
+    // si la zona acaba de recibir otra entrada, esta es de otro sitio de ella: se queda donde está
+    if (zona === k || parche[zona]) continue
+    const ya = datos[zona]
+    if (!ya?.pokemon && !ya?.status && !ya?.nickname) parche[zona] = { ...e, location: zona }
+    else if (ya.pokemon && mismoPokemon(ya, e, RENOMBRES.includes(k))) {
+      // lo que solo tenía la entrada que sobra (mote, naturaleza, personalidad…) pasa a la que queda
+      const suyo = Object.fromEntries(Object.entries(ya).filter(([, v]) => v !== '' && v !== null && v !== undefined))
+      parche[zona] = { ...e, ...suyo, location: zona }
+    } else continue
     parche[k] = undefined // JSON.stringify la quita
     equipo = equipo.map((l) => (l === k ? zona : l))
   }

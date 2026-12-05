@@ -30,6 +30,7 @@
     ['nuzlocke.theme', 'Tema claro u oscuro', 'Light or dark theme'],
     ['lockedex.reglas.<id>', 'Reglas de cada partida', 'Rules of each run'],
     ['lockedex.sav.<id>', 'Última partida .sav importada', 'Last imported .sav'],
+    ['lockedex.savdueno.<id>', 'De quién es el .sav de cada partida (juego, número y nombre de entrenador)', 'Who each run’s .sav belongs to (game, trainer ID and name)'],
     ['lockedex.perfil', 'Tu perfil (nombre y avatar)', 'Your profile (name and avatar)'],
     ['lockedex.analista.*', 'Equipos guardados en el Analista', 'Teams saved in the Analyst']
   ]

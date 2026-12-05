@@ -29,6 +29,8 @@
 // datos = { especies (gen3.json: índice interno → { p: alias }), legendarios: Set de alias,
 //           movimientos: { id → { tipo, potencia } }, caracteres (tabla de texto de gen3.json) }
 import { crearAzar } from './azar.js'
+// «t» con otro nombre: aquí «t» ya es un tipo o un texto en muchos sitios
+import { t as tx } from '../idioma.js'
 import {
   TIPOS,
   TIPOS_VALIDOS,
@@ -157,6 +159,72 @@ export const otraQueNoSea = (especie, lista, usadas, azar) => {
   return azar.elegir(libres.length ? libres : otras)
 }
 
+// El triángulo clásico sortea cada hueco por su tipo, así que una especie de dos de ellos (Lotad, de Planta y Agua)
+// puede salir dos veces. Solo se vuelve a sortear la repetida, con su propio azar
+export const sinInicialRepetido = (elegidas, porTipo, semilla) => {
+  const azar = crearAzar(`${semilla}|iniciales`)
+  const out = [...elegidas]
+  for (let k = 1; k < out.length; k++) {
+    if (!out.slice(0, k).includes(out[k])) continue
+    // si en su tipo no hay otra, se cambia la primera de las dos
+    for (const j of [k, out.indexOf(out[k])]) {
+      const libres = porTipo[j].filter((x) => !out.includes(x))
+      if (!libres.length) continue
+      out[j] = azar.elegir(libres)
+      break
+    }
+  }
+  return out
+}
+
+// Al rival se le pone su inicial después de sortear el equipo, así que un compañero (o el Pokémon de más) puede
+// quedar con la misma especie o el mismo objeto que él. Solo se cambia a ese compañero, con un azar propio.
+//   equipo: [{ esp, objeto }] ya corregido (se cambia en su sitio) · rivales: los huecos del inicial · puestas y
+//   objetosPuestos: lo que ha escrito la corrección · sorteado(k): si ese hueco salió de un sorteo (los que se
+//   mantienen no se tocan) · candidatas(k): las especies que valen en ese hueco, ya evolucionadas si toca
+// Devuelve los huecos cambiados
+export const sinRepetirAlRival = ({ azar, equipo, rivales, puestas, objetosPuestos, sorteado, candidatas, objetosDe, objetoDeTipo, tiposDe }) => {
+  const cambiados = new Set()
+  const deLosDemas = (k) => new Set(equipo.map((m, j) => (j === k ? 0 : m.objeto)).filter(Boolean))
+  equipo.forEach((m, k) => {
+    if (rivales.has(k) || !sorteado(k) || !puestas.has(m.esp)) return
+    const enEquipo = new Set(equipo.map((x) => x.esp))
+    const libres = candidatas(k).filter((x) => !enEquipo.has(x))
+    if (!libres.length) return
+    const viejo = m.esp
+    m.esp = azar.elegir(libres)
+    cambiados.add(k)
+    // si llevaba el objeto de su tipo, el del tipo nuevo
+    if (m.objeto && tiposDe(viejo).some((x) => objetoDeTipo(x) === m.objeto)) {
+      const nuevo = objetoDeTipo(tiposDe(m.esp)[0])
+      if (nuevo && !deLosDemas(k).has(nuevo)) m.objeto = nuevo
+    }
+  })
+  equipo.forEach((m, k) => {
+    if (rivales.has(k) || !m.objeto || !objetosPuestos.has(m.objeto)) return
+    const usados = deLosDemas(k)
+    const libres = objetosDe(m.esp).filter((o) => !usados.has(o))
+    if (!libres.length) return
+    m.objeto = azar.elegir(libres)
+    cambiados.add(k)
+  })
+  return cambiados
+}
+
+// Los JSON de static/lx que no cargan llegan vacíos (datos.js): sin esta comprobación saldría otra ROM, sin quitar
+// legendarios o sin cambiar movimientos, y nadie se enteraría. partes: { archivo[:parte]: lo que se ha leído de él }
+export const exigirDatos = (partes) => {
+  const hay = (v) => (v instanceof Set ? v.size : v ? Object.keys(v).length : 0) > 0
+  const faltan = [...new Set(Object.entries(partes).filter(([, v]) => !hay(v)).map(([k]) => k.split(':')[0]))]
+  if (faltan.length)
+    throw new Error(
+      tx(
+        `No se han podido cargar datos de Lockedex (${faltan.join(', ')}), así que no se ha hecho nada. Vuelve a intentarlo.`,
+        `Some Lockedex data could not be loaded (${faltan.join(', ')}), so nothing was done. Try again.`
+      )
+    )
+}
+
 // Ajustes completos: los que faltan (de versiones anteriores del registro), con su valor por defecto
 export const completarAjustes = (entrada = {}) => {
   const out = { ...AJUSTES_POR_DEFECTO, ...entrada }
@@ -169,8 +237,9 @@ export const completarAjustes = (entrada = {}) => {
 
 export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   const ajustes = completarAjustes(ajustesEntrada)
-  for (const [k, n] of [['base', 'las estadísticas'], ['evoluciones', 'las evoluciones'], ['aprendizaje', 'los movimientos por nivel']])
-    if (analisis[k] === null || analisis[k] === undefined) throw new Error(`No se puede aleatorizar: no encuentro ${n} en la ROM.`)
+  exigirDatos({ 'gen3.json': datos?.especies, 'gen3.json:caracteres': datos?.caracteres, 'especies.json': datos?.legendarios, 'movimientos.json': datos?.movimientos })
+  for (const [k, es, en] of [['base', 'las estadísticas', 'the base stats'], ['evoluciones', 'las evoluciones', 'the evolutions'], ['aprendizaje', 'los movimientos por nivel', 'the level-up moves']])
+    if (analisis[k] === null || analisis[k] === undefined) throw new Error(tx(`No se puede aleatorizar: no encuentro ${es} en la ROM.`, `Cannot randomize: ${en} could not be found in the ROM.`))
   const b = new Uint8Array(rom) // copia: la original no se toca
   const azar = crearAzar(ajustes.semilla)
   const familia = analisis.juego.familia
@@ -419,8 +488,15 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       // Planta, Fuego y Agua en el sitio de las de siempre
       const orden = familia === 'frlg' ? ['grass', 'fire', 'water'] : ['grass', 'fire', 'water']
       const porTipo = orden.map((t) => candidatas.filter((i) => tiene(i, t)))
-      if (porTipo.every((l) => l.length)) elegidas = porTipo.map((l) => azar.elegir(l))
-      else avisos.push('No hay iniciales de Planta, Fuego y Agua con esas opciones: van al azar.')
+      if (porTipo.every((l) => l.length)) {
+        elegidas = porTipo.map((l) => azar.elegir(l))
+        const limpias = sinInicialRepetido(elegidas, porTipo, ajustes.semilla)
+        // los entrenadores se sortean con lo que salió (mismas tiradas) y al final se corrige a quien lleve el cambiado
+        if (limpias.some((x, k) => x !== elegidas[k])) {
+          inicialesTirada = elegidas
+          elegidas = limpias
+        }
+      } else avisos.push(tx('No hay iniciales de Planta, Fuego y Agua con esas opciones: van al azar.', 'There are no Grass, Fire and Water starters with those options: they are random.'))
     } else if (ajustes.iniciales.triangulo === 'cualquiera') {
       // A le gana a B, B a C y C a A (por alguno de sus tipos)
       const gana = (x, y) => tiposDe(x).some((a) => tiposDe(y).some((c) => pegaFuerte(a, c)))
@@ -428,7 +504,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         const [x, y, z] = [azar.elegir(candidatas), azar.elegir(candidatas), azar.elegir(candidatas)]
         if (new Set([x, y, z]).size === 3 && gana(x, y) && gana(y, z) && gana(z, x) && !gana(y, x) && !gana(z, y) && !gana(x, z)) elegidas = [x, y, z]
       }
-      if (!elegidas) avisos.push('No encontré un triángulo de tipos con esas opciones: van al azar.')
+      if (!elegidas) avisos.push(tx('No encontré un triángulo de tipos con esas opciones: van al azar.', 'No type triangle found with those options: starters are random.'))
       else if (ajustes.iniciales.rivalFuerte) {
         inicialesTirada = elegidas
         elegidas = ordenDelRival(elegidas)
@@ -437,6 +513,13 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     if (!elegidas) elegidas = azar.barajar(candidatas).slice(0, 3)
     iniciales = elegidas
     const ini = analisis.iniciales
+    if (!ini) {
+      // Sin ellos en la ROM, se quedan los de siempre, como en DS. El sorteo ya está hecho (así lo demás sale igual
+      // con la misma semilla): la corrección del final le devuelve al rival su línea
+      avisos.push(tx('No encuentro los iniciales en la ROM: se quedan los de siempre.', 'Starters not found in the ROM: they stay the original ones.'))
+      inicialesTirada ||= iniciales
+      iniciales = [...inicialesOriginales]
+    }
     if (ini?.tipo === 'tabla') for (const o of ini.offsets) iniciales.forEach((e, k) => pon16(b, o + k * 2, e))
     else if (ini?.tipo === 'guion')
       for (const c of ini.casos) {
@@ -600,7 +683,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       }
       datosEq.forEach((d, k) => escribirMiembro(destino + k * TAM_MIEMBRO[flags], flags, d))
     }
-    if (sinEspacio) avisos.push(`No hay espacio libre en la ROM para los Pokémon extra de ${sinEspacio} entrenadores: llevan los de siempre.`)
+    if (sinEspacio) avisos.push(tx(`No hay espacio libre en la ROM para los Pokémon extra de ${sinEspacio} entrenadores: llevan los de siempre.`, `Not enough free space in the ROM for the extra Pokémon of ${sinEspacio} trainers: they keep their usual teams.`))
 
     // 6b. El tipo de cada entrenador (con los tipos originales de las especies, no los aleatorizados)
     // el tipo que más se repite (a igualdad, el que más va de primer tipo), si lo lleva más de la mitad
@@ -742,9 +825,18 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         }
       })
       // el rival se queda el inicial que gana al tuyo (el gemelo ya lo copia hecho)
-      if (inicialesTirada && !gemelo && rivalInicial && esImportante(e))
+      if (inicialesTirada && !gemelo && rivalInicial && esImportante(e)) {
+        const rivales = new Set()
+        const puestas = new Set()
+        const objetosPuestos = new Set()
+        const escribirMovs = (m) => {
+          if (m.oMovs === null) return
+          m.movs = movimientosA(m.esp, m.nivel)
+          m.movs.forEach((id, j) => pon16(b, m.oMovs + j * 2, id))
+        }
         e.miembros.forEach((m, k) => {
           const kIni = k < tamOriginal[e.i] ? raicesIni.indexOf(raiz(antes[k])) : -1
+          if (kIni >= 0) rivales.add(k)
           if (kIni < 0 || iniciales[kIni] === tirada[kIni]) return
           const viejo = m.esp
           m.esp = especieDelRival({ semilla: ajustes.semilla, inicial: iniciales[kIni], pasos: etapa(antes[k]) - etapa(inicialesOriginales[kIni]), evolucionar: !!evolucionados && m.nivel >= evolucionados, tema, hijos, tiposDe: (i) => base[i].tipos })
@@ -753,12 +845,41 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
           if (conObjetos(e) && e.flags & 2 && base[viejo].tipos.some((x) => OBJETO_DE_TIPO[nombreTipo(x)] === m.objeto)) {
             m.objeto = OBJETO_DE_TIPO[nombreTipo(base[m.esp].tipos[0])] || m.objeto
             pon16(b, m.o + 6, m.objeto)
+            objetosPuestos.add(m.objeto)
           }
-          if (m.oMovs !== null) {
-            m.movs = movimientosA(m.esp, m.nivel)
-            m.movs.forEach((id, j) => pon16(b, m.oMovs + j * 2, id))
-          }
+          puestas.add(m.esp)
+          escribirMovs(m)
         })
+        // que ningún compañero repita lo que se le acaba de poner (con los mismos filtros que en el sorteo)
+        if (puestas.size)
+          sinRepetirAlRival({
+            azar: crearAzar(`${ajustes.semilla}|companero|${e.i}`),
+            equipo: e.miembros,
+            rivales,
+            puestas,
+            objetosPuestos,
+            sorteado: (k) => modo !== 'mantener' || k >= tamOriginal[e.i],
+            candidatas: (k) => {
+              let lista = destino
+              if (tema !== null) {
+                const delTipo = destino.filter((x) => base[x].tipos.includes(tema))
+                if (delTipo.length) lista = delTipo
+              }
+              if (mismaEtapa) lista = deSuEtapa(antes[k], lista)
+              if (modo === 'fuerza' || (modo === 'mantener' && k >= tamOriginal[e.i])) lista = parecidas(antes[k], lista)
+              if (!evolucionados || e.miembros[k].nivel < evolucionados) return lista
+              return lista.map((x) => especieDelRival({ semilla: ajustes.semilla, inicial: x, pasos: 0, evolucionar: true, tema, hijos, tiposDe: (i) => base[i].tipos }))
+            },
+            objetosDe: (esp) => (cfg.objetosClase === 'bayas' ? OBJETOS_BAYAS : OBJETOS_COMBATE.filter((o) => o !== CINTA_ELECCION || base[esp].stats[1] >= base[esp].stats[4])),
+            objetoDeTipo: (x) => OBJETO_DE_TIPO[nombreTipo(x)],
+            tiposDe: (i) => base[i].tipos
+          }).forEach((k) => {
+            const m = e.miembros[k]
+            pon16(b, m.o + 4, m.esp)
+            if (conObjetos(e) && e.flags & 2) pon16(b, m.o + 6, m.objeto)
+            escribirMovs(m)
+          })
+      }
       if (firma && !gemelo) gemelos.set(firma, e.miembros.map((m) => ({ esp: m.esp, nivel: m.nivel, objeto: m.objeto, movs: m.movs ? [...m.movs] : null })))
       registroEntrenadores.push({
         i: e.i,
@@ -857,7 +978,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     if (analisis.objetos && analisis.descripcionesMov !== null && analisis.descripcionesMov !== undefined) {
       for (let k = 0; k < NUM_MT; k++)
         pon32(b, analisis.objetos.tabla + (OBJ.MT01 + k) * TAM_OBJETO + 0x14, u32(b, analisis.descripcionesMov + (mtMovs[k] - 1) * 4))
-    } else avisos.push('Las MT enseñan sus movimientos nuevos, pero su descripción en la mochila es la de antes.')
+    } else avisos.push(tx('Las MT enseñan sus movimientos nuevos, pero su descripción en la mochila es la de antes.', 'TMs teach their new moves, but their bag description is the old one.'))
   }
   const tut = analisis.tutores
   const tutMovs = tut ? leer16s(tut.movimientos[0], tut.n) : []
@@ -997,7 +1118,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   // «setvar VAR_0x8005, n» de un tutor cambiado
   const dialogos = []
   const conNombresMov = Number.isInteger(analisis.nombresMov)
-  if ((mtCambiadas || tutCambiados) && !conNombresMov) avisos.push('No encuentro los nombres de los movimientos: los tutores y quien regala MT nombran en sus diálogos el movimiento de antes.')
+  if ((mtCambiadas || tutCambiados) && !conNombresMov) avisos.push(tx('No encuentro los nombres de los movimientos: los tutores y quien regala MT nombran en sus diálogos el movimiento de antes.', 'Move names not found: tutors and TM givers still mention the old move in their dialogue.'))
   if ((mtCambiadas || tutCambiados) && conNombresMov) {
     const { mirar, escribir } = cambiosDeTexto(nombreDeTabla(analisis.nombresMov, 13))
     if (mtCambiadas && analisis.regalos)
@@ -1012,7 +1133,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       }
     const { hechos, sinSitio } = escribir()
     dialogos.push(...hechos)
-    if (sinSitio) avisos.push(`No hay espacio libre para ${sinSitio} diálogos de MT o tutores con el nombre del movimiento nuevo (más largo): nombran el de antes.`)
+    if (sinSitio) avisos.push(tx(`No hay espacio libre para ${sinSitio} diálogos de MT o tutores con el nombre del movimiento nuevo (más largo): nombran el de antes.`, `No free space for ${sinSitio} TM or tutor dialogues with the new (longer) move name: they mention the old one.`))
   }
 
 
@@ -1125,7 +1246,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       const { mirar, escribir } = cambiosDeTexto(nombreDeTabla(analisis.nombresEspecies, 11))
       for (const x of analisis.estaticos) mirar(x.o - 400, x.o + 400, x.especie, cambio.get(x.especie))
       const { sinSitio } = escribir()
-      if (sinSitio) avisos.push(`No hay espacio libre para ${sinSitio} diálogos de regalos con el nombre del Pokémon nuevo (más largo): nombran el de antes.`)
+      if (sinSitio) avisos.push(tx(`No hay espacio libre para ${sinSitio} diálogos de regalos con el nombre del Pokémon nuevo (más largo): nombran el de antes.`, `No free space for ${sinSitio} gift dialogues with the new (longer) Pokémon name: they mention the old one.`))
     }
   }
 
@@ -1137,7 +1258,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     if (analisis.evoNacional) {
       for (const x of analisis.evoNacional) b[x.o] = 0xe0
       evoNacional = true
-    } else avisos.push('No encuentro dónde el juego impide evolucionar sin la Pokédex Nacional: hasta tenerla, los Pokémon que evolucionan a uno de después de Mew no podrán.')
+    } else avisos.push(tx('No encuentro dónde el juego impide evolucionar sin la Pokédex Nacional: hasta tenerla, los Pokémon que evolucionan a uno de después de Mew no podrán.', 'Cannot find where the game blocks evolving without the National Dex: until you get it, Pokémon that evolve into one after Mew will not be able to.'))
   }
 
   // --- Objetos que llevan los Pokémon, con su propio azar (apagado, no cambia nada de lo demás) ---
@@ -1164,7 +1285,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         else pon16(b, x.o, 0x2200 | objeto)
       }
       equipados.inicial = objeto
-    } else avisos.push('No encuentro dónde el juego te da el inicial: irá sin objeto.')
+    } else avisos.push(tx('No encuentro dónde el juego te da el inicial: irá sin objeto.', 'Cannot find where the game gives you the starter: it will hold no item.'))
   }
   if (ajustes.iniciales.objetoRegalos) {
     const azarR = crearAzar(`${ajustes.semilla}|regalo-equipado`)
@@ -1363,6 +1484,46 @@ export const esLaRomDelRegistro = (b, analisis, registro, datos) => {
   return mirados >= 50 && iguales / mirados >= 0.95
 }
 
+// ¿Se parecen los tipos y la primera habilidad de cada especie de la ROM a los del registro?
+const especiesDelRegistro = (b, tabla, registro, datos) => {
+  const base = leerBase(b, tabla)
+  let iguales = 0
+  let miradas = 0
+  for (let i = 1; i < NUM_ESPECIES; i++) {
+    const e = registro?.especies?.[datos.especies?.[i]?.p]
+    if (!e) continue
+    miradas++
+    const tipos = [...new Set(base[i].tipos.map((t) => TIPOS[t] || 'normal'))].join('/')
+    if (tipos === e.tipos.join('/') && HABILIDADES[base[i].habilidades[0]] === e.habilidades[0]) iguales++
+  }
+  return miradas > 50 && iguales / miradas >= 0.9
+}
+
+// Prueba de que la ROM no es la original: algo que el registro cambió y que está en ella. Los salvajes solos no
+// bastan, porque en una ROM aleatoria sin salvajes cambiados la original los tiene idénticos. Sin ninguna prueba
+// no se toca nada, aunque pudiera ser la buena
+const seDistingueDeLaOriginal = (b, analisis, registro, datos) => {
+  const cambio = (k) => !!registro.ajustes?.[k]?.modo && registro.ajustes[k].modo !== 'mantener'
+  const alias = (i) => datos.especies?.[i]?.p || `#${i}`
+  if (cambio('salvajes')) return true // ya comprobados por esLaRomDelRegistro
+  if ((cambio('tipos') || cambio('habilidades')) && analisis.base && especiesDelRegistro(b, analisis.base, registro, datos)) return true
+  if (registro.evoluciones?.length && analisis.evoluciones) {
+    const porAlias = new Map(leerEvoluciones(b, analisis.evoluciones).map((lista, i) => [alias(i), lista]))
+    if (registro.evoluciones.every((r) => porAlias.get(r.de)?.some((x) => alias(x.destino) === r.a && x.metodo === r.ahora[0] && x.param === r.ahora[1]))) return true
+  }
+  if (cambio('entrenadores') && analisis.entrenadores) {
+    let iguales = 0
+    let mirados = 0
+    for (const e of leerEntrenadores(b, analisis.entrenadores.tabla, analisis.entrenadores.n))
+      registro.entrenadores?.[e.i]?.equipo.forEach((m, k) => {
+        mirados++
+        if (e.miembros?.[k] && alias(e.miembros[k].esp) === m.especie) iguales++
+      })
+    if (mirados >= 100 && iguales / mirados >= 0.95) return true
+  }
+  return false
+}
+
 // «Arreglar mi ROM»: lo que les falta a las ROM aleatorias de versiones anteriores, en la propia ROM (el .sav
 // sigue valiendo). Antes comprueba que es la de este registro.
 //   habilidades: (antes de la 1.33.1) el segundo hueco de las especies con una sola habilidad quedaba a 0
@@ -1373,9 +1534,13 @@ export const necesitaArreglo = (registro) => ({
   evoNacional: ['fr', 'lg'].includes(registro?.juego?.clave) && !registro?.evoNacional
 })
 export const arreglarRom = (rom, analisis, registro, datos) => {
+  exigirDatos({ 'gen3.json': datos?.especies })
   const b = new Uint8Array(rom)
   const falta = necesitaArreglo(registro)
-  const out = { rom: b, coincide: esLaRomDelRegistro(b, analisis, registro, datos), habilidades: 0, evoNacional: 0, sinEvoNacional: false }
+  const suya = esLaRomDelRegistro(b, analisis, registro, datos)
+  const distinta = suya && seDistingueDeLaOriginal(b, analisis, registro, datos)
+  // indistinguible: cuadra con el registro, pero nada demuestra que no sea la original
+  const out = { rom: b, coincide: distinta, indistinguible: suya && !distinta, habilidades: 0, evoNacional: 0, sinEvoNacional: false }
   if (!out.coincide) return out
   if (falta.habilidades && analisis.base)
     for (let i = 1; i < NUM_ESPECIES; i++) {
@@ -1399,21 +1564,11 @@ export const arreglarRom = (rom, analisis, registro, datos) => {
 export const arreglarHabilidades = (rom, analisis, registro, datos) => {
   const b = new Uint8Array(rom)
   if (!analisis?.base) return { rom: b, coincide: false, arregladas: 0 }
-  const base = leerBase(b, analisis.base)
-  let iguales = 0
-  let miradas = 0
-  for (let i = 1; i < NUM_ESPECIES; i++) {
-    const e = registro?.especies?.[datos.especies?.[i]?.p]
-    if (!e) continue
-    miradas++
-    const tipos = [...new Set(base[i].tipos.map((t) => TIPOS[t] || 'normal'))].join('/')
-    if (tipos === e.tipos.join('/') && HABILIDADES[base[i].habilidades[0]] === e.habilidades[0]) iguales++
-  }
-  const coincide = miradas > 50 && iguales / miradas >= 0.9
+  const coincide = especiesDelRegistro(b, analisis.base, registro, datos)
   let arregladas = 0
   if (coincide)
     for (let i = 1; i < NUM_ESPECIES; i++) {
-      const o = base[i].o
+      const o = analisis.base + i * TAM_BASE
       if (b[o + 22] && !b[o + 23]) {
         b[o + 23] = b[o + 22]
         arregladas++

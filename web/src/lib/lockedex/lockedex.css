@@ -170,6 +170,13 @@ html.dark .lx-marco::before {
     inset 0 0 0 2px rgba(0, 0, 0, 0.5);
 }
 
+/* Las ventanas emergentes empiezan debajo de la barra: así ningún botón de cerrar de un panel queda
+   debajo de los botones de ventana, ni al abrirlo ni al bajar por él */
+html.lx-escritorio .modal-positioning {
+  box-sizing: border-box;
+  border-top: var(--lx-barra) solid transparent;
+}
+
 /* Barras de scroll a juego */
 html.lx-escritorio ::-webkit-scrollbar {
   width: 12px;

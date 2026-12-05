@@ -12,6 +12,7 @@
   import { getGameStore, patch } from '$lib/store'
   import { fetchData } from '$utils/fetchers'
   import { COLOR_TIPO } from '$lib/lockedex/colores.js'
+  import { tipoVista } from '$lib/lockedex/genVista.js'
 
   const es = idioma() === 'es'
   const lx = typeof window !== 'undefined' ? window.lockedex : null
@@ -241,7 +242,7 @@
             <div class="lx-movs">
               {#each p.movimientos as id}
                 {@const m = nombreMov(id)}
-                <span data-lx-mov={m.en} style="--c:{COLOR_TIPO[m.tipo]}">{m.nombre}</span>
+                <span data-lx-mov={m.en} style="--c:{COLOR_TIPO[tipoVista(m.en, m.tipo)] || '#69a190'}">{m.nombre}</span>
               {/each}
             </div>
             <div class="lx-ivs">

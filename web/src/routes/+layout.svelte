@@ -4,6 +4,7 @@
   import { onMount } from 'svelte'
   import Barra from '$lib/lockedex/Barra.svelte'
   import InfoFlotante from '$lib/lockedex/InfoFlotante.svelte'
+  import BotonesVentana from '$lib/lockedex/BotonesVentana.svelte'
   import Sincronizacion from '$lib/lockedex/Sincronizacion.svelte'
   import { iniciarTraduccion } from '$lib/lockedex/idioma.js'
   import { escucharAcciones } from '$lib/lockedex/acciones.js'
@@ -123,6 +124,9 @@
 
 
 <Footer />
+
+<!-- al final a propósito: su «no arrastrar» tiene que ir después de las zonas de arrastre de la página -->
+<BotonesVentana />
 
 <style global lang="postcss">
   :global(:root) {
