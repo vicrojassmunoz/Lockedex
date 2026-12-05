@@ -1,6 +1,5 @@
 <script>
-  // Randomizer de Lockedex para las ROM de la 3.ª gen y de Diamante, Perla y Platino (aleatorizarDS.js; en Platino,
-  // por ahora sin regalos ni Pokémon fijos): eliges tu ROM, ves qué ha encontrado, eliges qué
+  // Randomizer de Lockedex para las ROM de la 3.ª gen y de Diamante, Perla y Platino (aleatorizarDS.js): eliges tu ROM, ves qué ha encontrado, eliges qué
   // cambiar y crea una ROM nueva al lado de la tuya (la original no se toca), con su registro. Los ajustes
   // y el registro se quedan en la run: las rutas, los iniciales y los jefes los usan.
   import { onMount, getContext } from 'svelte'
@@ -76,26 +75,19 @@
     estado = 'listo'
   }
 
-  // DS: lo que aún no aleatoriza va al motor como «mantener»; en Platino, además, los regalos y fijos. Los ajustes de la ventana no se tocan (al elegir después otra ROM siguen como estaban), pero
+  // DS: lo que aún no aleatoriza va al motor como «mantener». Los ajustes de la ventana no se tocan (al elegir después otra ROM siguen como estaban), pero
   // lo guardado en la run dice lo que de verdad cambió (y «Usar su semilla» dará la misma ROM cuando se puedan
   // cambiar)
-  const soloDS = (aj, familia = analisis?.juego?.familia) => ({
+  const soloDS = (aj) => ({
     ...aj,
     tutores: { ...aj.tutores, modo: 'mantener' },
     objetosSuelo: { ...aj.objetosSuelo, pc: false },
-    ...(familia === 'pt' ? { estaticos: { ...aj.estaticos, modo: 'mantener' } } : {}),
     entrenadores: { ...aj.entrenadores }
   })
   $: esDS = analisis?.formato === 'nds'
   $: esPt = analisis?.juego?.familia === 'pt'
   // El juego del que habla la ventana: el de la ROM elegida o, sin ROM, el de la run
   $: titulo = esPt || (!analisis && juegoRun === 'pt') ? t('Platino', 'Platinum') : esDS || (!analisis && ['d', 'p'].includes(juegoRun)) ? t('Diamante y Perla', 'Diamond and Pearl') : t('3.ª gen', 'Gen 3')
-  const TODAVIA_PT = ['estaticos']
-  // Lo que unos ajustes encienden y en Platino no cambia todavía, dicho en una frase ('' si no hay nada)
-  const avisoPt = (aj) => {
-    if (!aj?.estaticos?.modo || aj.estaticos.modo === 'mantener') return ''
-    return t('En Platino todavía no cambian los regalos ni los Pokémon fijos.', 'Gift and static Pokémon are not changed on Platinum yet.')
-  }
 
   $: juegoRun = partida?.juego
   $: coincide = !!(analisis?.juego?.clave && juegoRun && analisis.juego.clave === juegoRun)
@@ -385,7 +377,7 @@
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''
   }
   // en DS, el menú resume lo que de verdad va a cambiar
-  $: a = esDS ? soloDS(ajustes, analisis.juego.familia) : ajustes
+  $: a = esDS ? soloDS(ajustes) : ajustes
   $: secciones = analisis
     ? [
         {
@@ -512,12 +504,11 @@
   let rapido = ''
   let rapidoTexto = ''
   let temporizadorRapido
-  const avisar = (id, texto, puestos = null) => {
-    const aviso = esPt ? avisoPt(puestos) : ''
+  const avisar = (id, texto) => {
     rapido = id
-    rapidoTexto = aviso ? `${texto} ${aviso}` : texto
+    rapidoTexto = texto
     clearTimeout(temporizadorRapido)
-    temporizadorRapido = setTimeout(() => (rapido = rapidoTexto = ''), aviso ? 7000 : 2500)
+    temporizadorRapido = setTimeout(() => (rapido = rapidoTexto = ''), 2500)
   }
 
   // Ajustes guardados: los que guarda el usuario con un nombre y los de su última ROM (en este ordenador)
@@ -561,7 +552,7 @@
   }
   const aplicarMio = (m) => {
     ponerAjustes(m.ajustes)
-    avisar(m.id, t(`Puestos tus ajustes «${m.nombre}».`, `Your «${m.nombre}» settings applied.`), m.ajustes)
+    avisar(m.id, t(`Puestos tus ajustes «${m.nombre}».`, `Your «${m.nombre}» settings applied.`))
   }
   const borrarMio = (m) => {
     mios = mios.filter((x) => x.id !== m.id)
@@ -569,7 +560,7 @@
   }
   const aplicarUltimos = () => {
     ponerAjustes(ultimos)
-    avisar('ultimos', t('Puestos los ajustes de tu última ROM.', 'Your last ROM settings applied.'), ultimos)
+    avisar('ultimos', t('Puestos los ajustes de tu última ROM.', 'Your last ROM settings applied.'))
   }
   const recordarUltimos = () => {
     ultimos = sinSemilla(ajustes)
@@ -594,7 +585,7 @@
     const nuevo = copia(ajustes)
     for (const [k, v] of Object.entries(r.aplicar)) nuevo[k] = { ...nuevo[k], ...v }
     ajustes = nuevo
-    avisar(r.id, t(`Puesto «${r.nombre}»: retócalo a tu gusto.`, `«${r.nombre}» applied: tweak it as you like.`), r.aplicar)
+    avisar(r.id, t(`Puesto «${r.nombre}»: retócalo a tu gusto.`, `«${r.nombre}» applied: tweak it as you like.`))
   }
   $: encontrados = analisis ? listaEncontrado.filter(([, , , f]) => f(analisis)).length : 0
 </script>
@@ -676,7 +667,7 @@
       </svg>
       <div class="lx-rnd-inicio-texto">
         <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
-        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante y Perla (todo menos la Poción del PC y Dialga y Palkia) y Platino (todo menos los Pokémon de regalo y fijos y la Poción del PC). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond and Pearl (everything except the PC Potion and Dialga and Palkia) and Platinum (everything except gift and static Pokémon and the PC Potion). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante y Perla (todo menos la Poción del PC y Dialga y Palkia) y Platino (todo menos la Poción del PC y los Pokémon que vagan). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond and Pearl (everything except the PC Potion and Dialga and Palkia) and Platinum (everything except the PC Potion and roaming Pokémon). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
           <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba o .nds)…', 'Choose ROM (.gba or .nds)…')}</button>
           {#if rom}<small>{rom.nombre}</small>{/if}
@@ -714,7 +705,7 @@
         <summary>{t(`Encontrado: ${encontrados} de ${listaEncontrado.length}`, `Found: ${encontrados} of ${listaEncontrado.length}`)}</summary>
         <ul>
           {#each listaEncontrado as [k, e, n, f]}
-            <li class:lx-rnd-falta={!f(analisis)}>{marca(f(analisis))} {t(e, n)}{detalle(f(analisis)) ? ` (${detalle(f(analisis))})` : esPt && TODAVIA_PT.includes(k) && !f(analisis) ? ` (${t('aún no', 'not yet')})` : ''}</li>
+            <li class:lx-rnd-falta={!f(analisis)}>{marca(f(analisis))} {t(e, n)}{detalle(f(analisis)) ? ` (${detalle(f(analisis))})` : ''}</li>
           {/each}
         </ul>
       </details>
@@ -730,7 +721,7 @@
     <div class="lx-rnd-rapidos">
       <span>{t('Empezar desde', 'Start from')}</span>
       {#each RAPIDOS as r}
-        <button class:lx-on={rapido === r.id} title={esPt && avisoPt(r.aplicar) ? `${r.ayuda} ${avisoPt(r.aplicar)}` : r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
+        <button class:lx-on={rapido === r.id} title={r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
       {/each}
       {#if ultimos}<button class="lx-rnd-mio" class:lx-on={rapido === 'ultimos'} title={t('Los que usaste para tu última ROM', 'The ones you used for your last ROM')} on:click={aplicarUltimos}>{t('Mi última ROM', 'My last ROM')}</button>{/if}
       {#each mios as m (m.id)}
@@ -784,7 +775,12 @@
           {#if analisis.estaticos}
             <Opcion
               etiqueta={t('Regalos y fijos', 'Gifts and statics')}
-              ayuda={analisis.juego?.familia === 'dp'
+              ayuda={esPt
+                ? t(
+                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM) y los fósiles: Eevee, Porygon, los huevos de Togepi y Riolu, Drifloon, Rotom, Spiritomb, Giratina, los legendarios… Cada especie pasa a ser siempre la misma. Los que vagan (Mesprit, Cresselia y las aves), aún no.`,
+                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM) and fossils: Eevee, Porygon, the Togepi and Riolu eggs, Drifloon, Rotom, Spiritomb, Giratina, legendaries… Each species always becomes the same one. Roamers (Mesprit, Cresselia and the birds), not yet.`
+                  )
+                : analisis.juego?.familia === 'dp'
                 ? t(
                     `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM): el Starly del primer combate, Eevee, los huevos de Happiny y Riolu, Drifloon, Rotom, Spiritomb, los fósiles, los legendarios… Cada especie pasa a ser siempre la misma. Dialga y Palkia y los que vagan, aún no.`,
                     `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM): the first-battle Starly, Eevee, the Happiny and Riolu eggs, Drifloon, Rotom, Spiritomb, fossils, legendaries… Each species always becomes the same one. Dialga and Palkia and roamers, not yet.`
@@ -810,8 +806,9 @@
               bind:value={ajustes.estaticos.legendarios}
               disabled={ajustes.estaticos.modo === 'mantener'}
               ayuda={t('Mewtwo, Zapdos o Rayquaza pasan a ser otro legendario; si no, un Pokémon normal.', 'Mewtwo, Zapdos or Rayquaza become another legendary; otherwise, a regular Pokémon.')} />
-          {:else if esPt}
-            <p class="lx-rnd-nota">{t('Cambiar de especie los regalos y Pokémon fijos (Eevee, los huevos, Giratina, los fósiles…): todavía no en Platino. Los árboles de miel, los diarios del Gran Pantano y del Jardín Trofeo y los Feebas, tampoco.', 'Gift and static Pokémon (Eevee, the eggs, Giratina, fossils…): not on Platinum yet. Neither are Honey Trees, the Great Marsh and Trophy Garden dailies, or Feebas.')}</p>
+          {/if}
+          {#if esPt}
+            <p class="lx-rnd-nota">{t('En Platino no cambian todavía los árboles de miel, los diarios del Gran Pantano y del Jardín Trofeo ni los Feebas.', 'On Platinum, Honey Trees, the Great Marsh and Trophy Garden dailies and Feebas are not changed yet.')}</p>
           {/if}
         {:else if seccion === 'iniciales'}
           <h3>{t('Iniciales', 'Starters')}</h3>
