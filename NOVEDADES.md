@@ -1,3 +1,8 @@
+## Novedades de la 1.51.0
+
+- **Randomizer de Platino: ya cambian los Pokémon de regalo, los fijos y los fósiles.** Eevee, Porygon, los huevos de Togepi y Riolu, Drifloon, Rotom, Spiritomb, Giratina, los legendarios y los siete fósiles. Los diálogos dicen el nombre nuevo, y la run lo propone en su zona. Los que vagan (Mesprit, Cresselia y las aves) siguen como siempre. El grito que suena antes del combate y el muñeco que se ve en el mapa son los del de antes. Los que en el juego original necesitan un evento (Arceus, Darkrai, Shaymin y los Regi) lo siguen necesitando.
+- **Si ya tienes tu ROM de Platino hecha:** abre el Randomizer, pulsa «Usar su semilla», pon «Regalos y fijos» (en Salvajes) en «Al azar» y crea la ROM. Con los demás ajustes igual, todo lo otro sale como antes y tu partida sigue valiendo. Lo que ya hayas recibido o capturado no cambia.
+
 ## Novedades de la 1.50.1
 
 - **Randomizer: ningún Pokémon salvaje se queda como era.** Antes, de vez en cuando, el sorteo le daba a una especie ella misma (un Kricketot que seguía siendo Kricketot). Vale en todos los juegos. Si rehaces tu ROM con «Usar su semilla», solo cambian esos casos; todo lo demás sale igual.

@@ -13,6 +13,9 @@ Salida: random-pt.json con
   · suelo: número del guion de las Poké Balls del suelo (scripts_visible_items).
   · ocultos: cuántas entradas tiene la tabla de objetos ocultos (include/data/field/hidden_items.h).
   · tiendas: cuántas listas especiales hay (include/data/mart_items.h, PokeMartSpecialties).
+  · estaticos: los regalos, huevos y Pokémon fijos de los guiones (GivePokemon, GiveEgg, StartWildBattle,
+    StartLegendaryBattle, StartGiratinaOriginBattle y StartFatefulEncounter con la especie escrita): guion, orden,
+    especie, nivel, tipo, zona y banco de textos de su mapa (para los diálogos que la nombran).
 También comprueba los guiones comunes de dar objetos, el guion del inicial, las clases de entrenador que aleatorizarDS.js y constantes.js dan por buenas.
 """
 import glob
@@ -91,6 +94,34 @@ comunes = [x.split()[1] for x in lineas('res/field/scripts/common.s') if x.strip
 assert comunes.index('CommonScript_AddItemQuantity') == 0x7FC - 2000 and comunes.index('CommonScript_AddItemQuantityNoLineFeed') == 0x7E0 - 2000
 assert any('GivePokemon VAR_0x8000, 5, ITEM_NONE, VAR_RESULT' in x for x in lineas('res/field/maps/route_201/scripts.s'))
 
+# Regalos y Pokémon fijos. El número de cada orden es su puesto en include/data/scripts/scrcmd.h
+# (por la función, la segunda columna: una de las órdenes tiene mal escrito el nombre de la primera)
+ordenes = [m.group(1) for m in (re.match(r'ScriptCommand\(\w+,\s+ScrCmd_(\w+)\)', x) for x in lineas('include/data/scripts/scrcmd.h')) if m]
+FIJOS = {'GivePokemon': 'regalo', 'GiveEgg': 'huevo', 'StartWildBattle': 'fijo', 'StartLegendaryBattle': 'fijo',
+         'StartGiratinaOriginBattle': 'fijo', 'StartFatefulEncounter': 'fijo'}
+numero = {n: ordenes.index(n) for n in FIJOS}
+assert numero['GivePokemon'] == 0x96 and numero['GiveEgg'] == 0x97 and numero['StartWildBattle'] == 0x124 and numero['StartLegendaryBattle'] == 0x2BD, numero
+assert numero['StartFatefulEncounter'] == 0x318 and numero['StartGiratinaOriginBattle'] == 0x319, numero
+especies = lineas('generated/species.txt')
+bancos = lineas('generated/text_banks.txt')
+assert bancos.index('TEXT_BANK_SPECIES_NAME') == 412 and bancos.index('TEXT_BANK_NPC_TRAINER_NAMES') == 618
+estaticos = []
+orden_fijo = re.compile(r'^\s*(' + '|'.join(FIJOS) + r')\s+(SPECIES_\w+),\s*(\w+)')
+for ruta in sorted(glob.glob(os.path.join(PLAT, 'res/field/maps/*/scripts.s'))):
+    mapa = os.path.basename(os.path.dirname(ruta))
+    with open(ruta, encoding='utf-8') as f:
+        for linea in f.read().splitlines():
+            m = orden_fijo.match(linea)
+            if not m:
+                continue
+            nombre, especie, segundo = m.groups()
+            cabecera = cargar(f'res/field/maps/{mapa}/header.json')
+            estaticos.append({'guion': guiones.index('scripts_' + mapa), 'op': numero[nombre], 'especie': especies.index(especie),
+                              'nivel': 1 if nombre == 'GiveEgg' else int(segundo), 'tipo': FIJOS[nombre],
+                              'zona': lugares[cabecera['locationName']], 'texto': bancos.index(cabecera['textBank'])})
+estaticos.sort(key=lambda x: (x['guion'], x['op'], x['especie']))
+assert len(estaticos) == 21, len(estaticos)
+
 # Clases de entrenador (el número es la línea, desde 0)
 clases = [x for x in lineas('generated/trainer_classes.txt') if x]
 for nombre, n in {'LEADER_ROARK': 62, 'RIVAL': 63, 'LEADER_BYRON': 64, 'ELITE_FOUR_AARON': 65, 'ELITE_FOUR_BERTHA': 66,
@@ -103,5 +134,5 @@ for nombre, n in {'LEADER_ROARK': 62, 'RIVAL': 63, 'LEADER_BYRON': 64, 'ELITE_FO
 
 ruta = os.path.join(SALIDA, 'random-pt.json')
 with open(ruta, 'w', encoding='utf-8', newline='\n') as f:
-    json.dump({'zonas': zonas, 'comparaInicial': {str(k): v for k, v in sorted(compara.items())}, 'suelo': suelo, 'ocultos': ocultos, 'tiendas': tiendas}, f, ensure_ascii=False, separators=(',', ':'))
+    json.dump({'zonas': zonas, 'comparaInicial': {str(k): v for k, v in sorted(compara.items())}, 'suelo': suelo, 'ocultos': ocultos, 'tiendas': tiendas, 'estaticos': estaticos}, f, ensure_ascii=False, separators=(',', ':'))
 print('random-pt.json:', os.path.getsize(ruta), 'bytes;', sum(1 for z in zonas if z), 'tablas con zona;', len(compara), 'guiones')

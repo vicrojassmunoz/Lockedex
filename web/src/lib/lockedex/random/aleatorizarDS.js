@@ -23,10 +23,10 @@
 // Platino (pret/pokeplatinum) va aparte (FAMILIAS.pt): otros archivos (pl_personal, pl_enc_data, pl_msg y
 // scr_seq.narc; la ROM trae además los de Diamante y Perla, que el juego no usa), cada Pokémon de trpoke acaba con
 // el sello de su Poké Ball (2 bytes más), y la zona de cada tabla de salvajes, los guiones que miran tu inicial y
-// lo que hace falta para reconocer los objetos y las tiendas salen de random-pt.json
+// lo que hace falta para reconocer los objetos, las tiendas y los regalos y Pokémon fijos salen de random-pt.json
 // (herramientas/generar_random_pt.py). De Platino se cambia lo que está en los NARC, los iniciales (overlay 78, con
-// el mismo código que el maletín de Perla) y las tablas del ARM9 (MT, objetos ocultos y tiendas; tampoco va
-// comprimido); regalos y Pokémon fijos y fósiles, todavía no.
+// el mismo código que el maletín de Perla) y las tablas del ARM9 (MT, objetos ocultos, tiendas y fósiles; tampoco
+// va comprimido). Los que vagan (Mesprit, Cresselia, las aves) salen del código: todavía no.
 import { crearAzar } from './azar.js'
 import { ordenDelRival, especieDelRival, otraQueNoSea } from './aleatorizar.js'
 import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
@@ -231,6 +231,22 @@ function comparacionesPt(narc, esperado) {
   }
   return out
 }
+// En Platino la lista viene de pret (random-pt.json): cada uno solo si en su guion sale justo las veces que dice
+function estaticosPt(narc, esperado = []) {
+  const out = []
+  const vistos = new Set()
+  for (const e of esperado) {
+    const clave = `${e.guion}/${e.op}/${e.especie}/${e.nivel}`
+    if (vistos.has(clave)) continue
+    vistos.add(clave)
+    const b = narc.archivos[e.guion]
+    if (!b) continue
+    const suyos = []
+    for (let o = 0; o + 6 <= b.length; o++) if (h16(b, o) === e.op && h16(b, o + 2) === e.especie && (e.op === 0x97 ? h16(b, o + 4) < 0x8000 : h16(b, o + 4) === e.nivel)) suyos.push(o)
+    if (suyos.length === esperado.filter((x) => `${x.guion}/${x.op}/${x.especie}/${x.nivel}` === clave).length) out.push(...suyos.map((o) => ({ ...e, o })))
+  }
+  return out
+}
 function buscarEstaticos(narc) {
   const out = []
   narc.archivos.forEach((b, guion) => {
@@ -383,7 +399,7 @@ export const analizarDS = (datosRom, datos = {}) => {
   }
   const idGuiones = nds.archivos.find((x) => x.ruta === F.guiones)?.id
   const narcGuiones = idGuiones !== undefined ? leerNARC(nds.leer(idGuiones)) : null
-  const estaticos = esDP && narcGuiones ? buscarEstaticos(narcGuiones).map((x) => ({ ...x, texto: textoDeGuion[x.guion] ?? null })) : []
+  const estaticos = !narcGuiones ? [] : esDP ? buscarEstaticos(narcGuiones).map((x) => ({ ...x, texto: textoDeGuion[x.guion] ?? null })) : estaticosPt(narcGuiones, datos.pt?.estaticos)
   const comparaInicial = narcGuiones ? (esDP ? buscarComparaciones(narcGuiones) : comparacionesPt(narcGuiones, datos.pt?.comparaInicial)) : []
   const dados = narcGuiones ? buscarDados(narcGuiones) : []
   const regalos = []
@@ -398,8 +414,9 @@ export const analizarDS = (datosRom, datos = {}) => {
           if (ok && !NO_TOCAR_DS(u16(b, o + 4))) regalos.push({ guion, o: o + 4, ...(NO_ES_OBJETO_DS.includes(comun) ? { ajeno: true } : {}) })
         }
     })
+  // la tabla de fósiles es la misma en Platino (pret/pokeplatinum, src/scrcmd_fossil.c)
   let fosiles = null
-  if (esDP) {
+  if (esDP || datos.pt) {
     const a9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
     for (let o = 0; o + 28 <= a9.length && !fosiles; o += 2) if (FOSILES_DS.every((x, k) => u16(a9, o + k * 2) === x)) fosiles = { o }
   }
@@ -1012,6 +1029,8 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const usadas = new Set()
     const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i))
     const legendarios = todas.filter(legendario)
+    // En Platino van con su propio azar: activarlos al rehacer una ROM con su semilla no cambia nada más
+    const azarFijos = an.juego.familia === 'pt' ? crearAzar(`${ajustes.semilla}|estaticos`) : azar
     for (const x of an.estaticos) {
       if (!cambio.has(x.especie)) {
         const esLeg = legendario(x.especie) && ajustes.estaticos.legendarios
@@ -1022,14 +1041,16 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         }
         if (ajustes.estaticos.modo === 'fuerza') lista = parecidas(x.especie, lista, usadas)
         const libres = lista.filter((i) => !usadas.has(i) && i !== x.especie)
-        const n = azar.elegir(libres.length ? libres : lista)
+        const n = azarFijos.elegir(libres.length ? libres : lista)
         usadas.add(n)
         cambio.set(x.especie, n)
       }
       const n = cambio.get(x.especie)
       pon16(guiones.archivos[x.guion], x.o + 2, n)
-      if (!registroEstaticos.some((r) => r.antes === alias(x.especie)))
-        registroEstaticos.push({ antes: alias(x.especie), ahora: alias(n), tipo: x.tipo, nivel: x.nivel, zona: zonaEnLaApp(x.zona, datos.zonasApp) })
+      // una entrada por sitio: a Giratina se la encuentra en el Mundo Distorsión y en la Cueva Retorno
+      const zona = zonaEnLaApp(x.zona, datos.zonasApp)
+      if (!registroEstaticos.some((r) => r.antes === alias(x.especie) && r.zona === zona))
+        registroEstaticos.push({ antes: alias(x.especie), ahora: alias(n), tipo: x.tipo, nivel: x.nivel, zona })
     }
     cambiados.set(an.guiones, escribirNARC(guiones))
     // los fósiles (tabla del ARM9), con su propio azar
@@ -1056,7 +1077,8 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     // los diálogos del mapa que nombran al de antes («¡Cuida bien de EEVEE!»)
     if (an.textos !== null && an.textos !== undefined) {
       const msg = cambiados.has(an.textos) ? leerNARC(cambiados.get(an.textos)) : leerNARC(nds.leer(an.textos))
-      const nombres = msg.archivos[362] && leerTextos(msg.archivos[362]).textos
+      const banco = F.bancos?.nombres ?? 362
+      const nombres = msg.archivos[banco] && leerTextos(msg.archivos[banco]).textos
       if (nombres?.length >= NUM_ESPECIES) {
         let tocados = 0
         for (const w of new Set(an.estaticos.map((x) => x.texto).filter((w) => w !== null && msg.archivos[w]))) {
