@@ -148,6 +148,15 @@ export const especieDelRival = ({ semilla, inicial, pasos, evolucionar, tema, hi
   return hojas[0] ?? f
 }
 
+// Ningún salvaje se queda como era: si el sorteo le da a una especie ella misma, se le busca otra de `lista` que
+// no tenga nadie (`usadas`). Va con su propio azar y solo toca esos casos: el resto sale igual con la misma semilla
+export const otraQueNoSea = (especie, lista, usadas, azar) => {
+  const otras = lista.filter((i) => i !== especie)
+  if (!otras.length) return especie
+  const libres = otras.filter((i) => !usadas?.has(i))
+  return azar.elegir(libres.length ? libres : otras)
+}
+
 // Ajustes completos: los que faltan (de versiones anteriores del registro), con su valor por defecto
 export const completarAjustes = (entrada = {}) => {
   const out = { ...AJUSTES_POR_DEFECTO, ...entrada }
@@ -442,6 +451,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   if (sal) {
     const { modo, sinLegendarios, subirNivel, mismaEtapa } = ajustes.salvajes
     const destino = pool(sinLegendarios)
+    const azarMismo = crearAzar(`${ajustes.semilla}|mismo`)
     let global = null
     if (modo === 'unoAuno' || modo === 'fuerza') {
       global = new Map()
@@ -469,6 +479,15 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         usadas.add(n)
         global.set(o, n)
       }
+      // al final, con todo repartido: así la nueva no es la de ningún otro
+      for (const [o, n] of global) {
+        if (n !== o) continue
+        let lista = (mismaEtapa ? deSuEtapa(o, destino) : destino).filter((i) => i !== o)
+        if (modo === 'fuerza') lista = parecidas(o, lista, usadas)
+        const otra = otraQueNoSea(o, lista, usadas, azarMismo)
+        usadas.add(otra)
+        global.set(o, otra)
+      }
     }
     const mult = 1 + (Math.max(0, +subirNivel || 0) / 100)
     for (const c of sal.cabeceras) {
@@ -483,7 +502,11 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
           const orig = b[o + 2] | (b[o + 3] << 8)
           let n = orig
           if (modo === 'zona') {
-            if (!local.has(orig)) local.set(orig, azar.elegir(mismaEtapa ? deSuEtapa(orig, destino) : destino))
+            if (!local.has(orig)) {
+              const lista = mismaEtapa ? deSuEtapa(orig, destino) : destino
+              const sorteada = azar.elegir(lista)
+              local.set(orig, sorteada === orig ? otraQueNoSea(orig, lista, null, azarMismo) : sorteada)
+            }
             n = local.get(orig)
           } else if (global) n = global.get(orig) ?? orig
           pon16(b, o + 2, n)
