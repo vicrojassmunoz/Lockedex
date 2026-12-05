@@ -1,3 +1,7 @@
+## Novedades de la 1.49.2
+
+- **Torre Perdida (Diamante, Perla y Platino): ya se reconocen sus capturas.** El juego las guarda como «Ruta 209». Si la Ruta 209 ya la tienes gastada, Lockedex te propone añadirlas en la Torre Perdida; actualiza y guarda en el juego (o pulsa «Recargar .sav»). Si capturas en la torre antes que en la ruta y ese Pokémon sale en los dos sitios, te lo propondrá en la Ruta 209: en ese caso, apúntalo a mano en la torre.
+
 ## Novedades de la 1.49.1
 
 - **Egglocke: los motes de lo que sale de los huevos ya llegan a la «Caja PC».** Como nacen en un sitio distinto del que tienes apuntado, Lockedex no estaba seguro de que fueran ellos y no copiaba el mote; ahora también se apuntan solas sus evoluciones. Actualiza y guarda en el juego (o pulsa «Recargar .sav»). Si tienes dos nacidos de la misma especie o línea no puede distinguirlos solo: confírmalos en Importar. Los motes que ya hubieras puesto en Lockedex no se tocan.
