@@ -113,7 +113,7 @@
       if (fresco.juegoSav !== SAV_DE[partida.juego]) throw new Error(t('Esa partida no es del juego de esta run.', 'That save is not from this run’s game.'))
       let r
       if (enDS) {
-        const datos = await paraSavGen4(lista, { rapida: opciones.rapida, movimientosHuevo: opciones.movimientosHuevo })
+        const datos = await paraSavGen4(lista, { rapida: opciones.rapida, movimientosHuevo: opciones.movimientosHuevo, random })
         r = ds.meterHuevos(fresco.buffer, datos, await tablasGen4(), { desdeCaja })
       } else {
         const datos = await paraSavGen3(lista, partida.info.grupo, {

@@ -132,7 +132,7 @@ export const encuentrosDeRegistro = async (r) => {
   return out
 }
 
-// DS (aleatorizarDS.js): cada tabla trae sus zonas por nombre. Hierba (con la de día y la de noche en los huecos
+// DS (aleatorizarDS.js; Diamante, Perla y Platino): cada tabla trae sus zonas por nombre. Hierba (con la de día y la de noche en los huecos
 // 3 y 4, 10 % cada una), surf y las tres cañas (5 huecos cada una); el enjambre, el Pokéradar y la ranura de GBA
 // no salen (hacen falta la tele, el Pokéradar o un cartucho de GBA)
 const PROB_DS = { tierra: PROB.tierra, agua: [60, 30, 5, 4, 1], vieja: [60, 30, 5, 4, 1], buena: [40, 40, 15, 4, 1], super: [40, 40, 15, 4, 1] }
@@ -185,9 +185,9 @@ export const equiposDelRandom = (r, inicial = 'fire', nombreMov = (id) => id) =>
   if (!jefes) return {}
   const out = {}
   for (const [valor, i] of Object.entries(jefes)) {
-    const e = r.entrenadores?.[i]
-    if (!e?.equipo?.length) continue
-    out[valor] = e.equipo.map((m) => ({
+    const equipo = [].concat(i).flatMap((k) => r.entrenadores?.[k]?.equipo || [])
+    if (!equipo.length) continue
+    out[valor] = equipo.map((m) => ({
       especie: m.especie,
       nivel: m.nivel,
       ...(Number.isFinite(m.iv) ? { iv: m.iv } : {}),
@@ -208,7 +208,10 @@ export const tiposDelRandom = (r, inicial = 'fire') => {
   const jefes = r?.jefes?.[inicial] || r?.jefes?.fire || null
   if (!jefes) return {}
   const out = {}
-  for (const [valor, i] of Object.entries(jefes)) if (r.entrenadores?.[i]?.tipo) out[valor] = r.entrenadores[i].tipo
+  for (const [valor, i] of Object.entries(jefes)) {
+    const tipo = r.entrenadores?.[[].concat(i)[0]]?.tipo
+    if (tipo) out[valor] = tipo
+  }
   return out
 }
 
@@ -236,7 +239,14 @@ export const emparejarJefes = (liga, entrenadoresOriginales, opciones = []) => {
   }
   const out = {}
   const usados = new Set()
-  for (const [valor, jefe] of Object.entries(liga || {})) {
+  // En la Columna Lanza de Platino, Mars y Jupiter (Venus y Ceres en español) luchan juntos y Lockedex los apunta como un solo jefe («mnj»):
+  // son dos entrenadores de la ROM, cada uno con la mitad del equipo
+  const lista = Object.entries(liga || {}).flatMap(([valor, jefe]) => {
+    if (familia !== 'pt' || valor !== 'mnj' || !jefe?.pokemon?.length) return [[valor, jefe]]
+    const mitad = Math.ceil(jefe.pokemon.length / 2)
+    return [[valor, { ...jefe, pokemon: jefe.pokemon.slice(0, mitad) }], [valor, { ...jefe, pokemon: jefe.pokemon.slice(mitad) }]]
+  })
+  for (const [valor, jefe] of lista) {
     const suyo = (jefe?.pokemon || []).map((p) => [norm(p.name), parseInt(p.level, 10) || 0])
     if (!suyo.length) continue
     let mejor = null
@@ -261,7 +271,8 @@ export const emparejarJefes = (liga, entrenadoresOriginales, opciones = []) => {
       if (!mejor || nota > mejor.nota) mejor = { i, nota }
     })
     if (mejor && mejor.nota >= 0.6) {
-      out[valor] = mejor.i
+      // un jefe de dos entrenadores: [i, j]
+      out[valor] = out[valor] === undefined ? mejor.i : [].concat(out[valor], mejor.i)
       usados.add(mejor.i)
     }
   }

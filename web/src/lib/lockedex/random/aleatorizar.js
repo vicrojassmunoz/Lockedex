@@ -4,9 +4,11 @@
 //
 // ajustes = {
 //   semilla,
-//   salvajes:     { modo: 'mantener' | 'unoAuno' | 'zona' | 'fuerza', mismaEtapa, sinLegendarios, subirNivel (%) },
+//   salvajes:     { modo: 'mantener' | 'unoAuno' | 'zona' | 'fuerza', mismaEtapa, sinLegendarios, subirNivel (%),
+//                   objeto (todos los salvajes con un objeto de combate, el mismo por especie) },
 //   iniciales:    { modo: 'mantener' | 'azar' | 'tresEtapas', triangulo: 'no' | 'clasico' | 'cualquiera', sinLegendarios,
-//                   rivalFuerte (con 'cualquiera': el rival lleva el que gana al tuyo) },
+//                   rivalFuerte (con 'cualquiera': el rival lleva el que gana al tuyo),
+//                   objeto (tu inicial lleva un objeto de combate), objetoRegalos (y los Pokémon de regalo) },
 //   entrenadores: { modo: 'mantener' | 'azar' | 'fuerza', mismaEtapa, rivalInicial, sinLegendarios, subirNivel (%),
 //                   tema: 'no' | 'clase' | 'azar' (un tipo por entrenador), jefes: 'original' | 'azar' | 'no' (tipo de
 //                   líderes, Alto Mando y campeón), evolucionados (nivel desde el que van totalmente evolucionados; 0 = no),
@@ -37,6 +39,7 @@ import {
   INICIALES,
   CLASES,
   MAX_MOVIMIENTO,
+  TAM_BASE,
   TAM_MIEMBRO,
   TAM_ENTRENADOR,
   TAM_EVOLUCIONES,
@@ -60,7 +63,7 @@ import {
   OBJETOS_BAYAS,
   OBJETOS_COMBATE,
   CINTA_ELECCION,
-  especieValida
+  especieValida, OBJETOS_PARA_LLEVAR, BALLS_DE_REGALO
 } from './constantes.js'
 import { leerBase, leerEvoluciones, leerAprendizaje, leerEntrenadores, leerEntrenador, pon16, pon32, u16, u32, BASE_ROM, TAM_OBJETO, buscarTodas } from './rom.js'
 
@@ -89,8 +92,8 @@ const pegaFuerte = (a, b) => (FUERTE[a] || []).includes(b)
 const TOTAL = (e) => e.stats.reduce((s, x) => s + x, 0)
 
 export const AJUSTES_POR_DEFECTO = {
-  salvajes: { modo: 'unoAuno', mismaEtapa: true, sinLegendarios: true, subirNivel: 0 },
-  iniciales: { modo: 'tresEtapas', triangulo: 'clasico', sinLegendarios: true, rivalFuerte: true },
+  salvajes: { modo: 'unoAuno', mismaEtapa: true, sinLegendarios: true, subirNivel: 0, objeto: false },
+  iniciales: { modo: 'tresEtapas', triangulo: 'clasico', sinLegendarios: true, rivalFuerte: true, objeto: false, objetoRegalos: false },
   entrenadores: {
     modo: 'azar',
     mismaEtapa: true,
@@ -1017,6 +1020,30 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       const { mt, ...sinMT } = PESOS_SUELO
       nuevos = elegibles.map((x) => (esMT(x.objeto) ? mts.pop() ?? azar.elegir(GRUPOS_OBJETOS.mt) : objetoAlAzar(sinMT)))
     }
+    // Lo que dan los personajes conserva su clase: una MT, otra MT; una ball, otra ball distinta; la Master Ball se
+    // queda. Se corrige después del sorteo, con su propio azar: el suelo, los ocultos y las tiendas salen igual
+    {
+      const azarC = crearAzar(`${ajustes.semilla}|regalos-clase`)
+      const esBall = (i) => BALLS_DE_REGALO.includes(i)
+      const conClase = (x) => x.tipo === 'regalo' && (esMT(x.objeto) || esBall(x.objeto) || x.objeto === OBJ.MASTER_BALL)
+      const dadas = new Set()
+      elegibles.forEach((x, k) => {
+        if (!conClase(x)) return
+        const misma = x.objeto === OBJ.MASTER_BALL ? (i) => i === OBJ.MASTER_BALL : esMT(x.objeto) ? esMT : esBall
+        // al mezclar, quien tenía una de su clase se queda con lo que le había tocado a este (nada se pierde)
+        if (cfgSuelo.modo === 'mezclar' && !misma(nuevos[k])) {
+          const j = elegibles.findIndex((y, q) => !conClase(y) && misma(nuevos[q]))
+          if (j >= 0) nuevos[j] = nuevos[k]
+        }
+        if (x.objeto === OBJ.MASTER_BALL) nuevos[k] = x.objeto
+        else if (esBall(x.objeto)) nuevos[k] = azarC.elegir(BALLS_DE_REGALO.filter((i) => i !== x.objeto))
+        else if (cfgSuelo.modo === 'mezclar' || !esMT(nuevos[k]) || nuevos[k] === x.objeto) {
+          const libres = GRUPOS_OBJETOS.mt.filter((i) => i !== x.objeto && !dadas.has(i))
+          nuevos[k] = azarC.elegir(libres)
+        }
+        if (esMT(nuevos[k])) dadas.add(nuevos[k])
+      })
+    }
     elegibles.forEach((x, k) => {
       pon16(b, x.o, nuevos[k])
       if (x.check !== undefined) pon16(b, x.check, nuevos[k])
@@ -1090,11 +1117,50 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     } else avisos.push('No encuentro dónde el juego impide evolucionar sin la Pokédex Nacional: hasta tenerla, los Pokémon que evolucionan a uno de después de Mew no podrán.')
   }
 
+  // --- Objetos que llevan los Pokémon, con su propio azar (apagado, no cambia nada de lo demás) ---
+  const equipados = {}
+  // Salvajes: el mismo objeto en los dos huecos de las estadísticas base (bytes 12–15) = lo llevan siempre
+  // (pret/pokeemerald, SetWildMonHeldItem)
+  if (ajustes.salvajes.objeto) {
+    const azarE = crearAzar(`${ajustes.semilla}|equipados`)
+    equipados.salvajes = {}
+    for (const i of todas) {
+      const objeto = azarE.elegir(OBJETOS_PARA_LLEVAR)
+      pon16(b, analisis.base + i * TAM_BASE + 12, objeto)
+      pon16(b, analisis.base + i * TAM_BASE + 14, objeto)
+      equipados.salvajes[alias(i)] = objeto
+    }
+  }
+  if (ajustes.iniciales.objeto) {
+    const objeto = crearAzar(`${ajustes.semilla}|inicial-equipado`).elegir(OBJETOS_PARA_LLEVAR)
+    if (analisis.objetoInicial?.length) {
+      // en RojoFuego y VerdeHoja, el campo de 16 bits de «givemon»; en Rubí, Zafiro y Esmeralda, el «movs r2, 0»
+      // con el que el código pasa el objeto (todos los de la lista caben en un byte)
+      for (const x of analisis.objetoInicial) {
+        if (x.tipo === 'guion') pon16(b, x.o, objeto)
+        else pon16(b, x.o, 0x2200 | objeto)
+      }
+      equipados.inicial = objeto
+    } else avisos.push('No encuentro dónde el juego te da el inicial: irá sin objeto.')
+  }
+  if (ajustes.iniciales.objetoRegalos) {
+    const azarR = crearAzar(`${ajustes.semilla}|regalo-equipado`)
+    for (const x of analisis.estaticos || []) {
+      if (x.objetoEn === undefined) continue
+      const objeto = azarR.elegir(OBJETOS_PARA_LLEVAR)
+      pon16(b, x.objetoEn, objeto)
+      ;(equipados.regalos ||= []).push(objeto)
+    }
+  }
+
   // Nombres de los objetos que salen en el registro, sacados de la propia ROM (en su idioma)
   if (analisis.objetos) {
     const usados = new Set([
       ...registroEntrenadores.flatMap((e) => (e ? e.equipo.map((m) => m.objeto).filter(Boolean) : [])),
       ...registroSuelo.flatMap(([a, c]) => [a, c]),
+      ...Object.values(equipados.salvajes || {}),
+      ...(equipados.inicial ? [equipados.inicial] : []),
+      ...(equipados.regalos || []),
       ...registroTiendas.flatMap((t) => [...t.antes, ...t.ahora]),
       ...registroEvos.flatMap((e) => [e.antes, e.ahora]).filter(([m]) => m === 6 || m === 7).map(([, p]) => p)
     ])
@@ -1132,6 +1198,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   if (dialogos.length) registro.dialogos = dialogos.map((d) => d.cambios)
   if (registroEstaticos.length) registro.estaticos = registroEstaticos
   if (evoNacional) registro.evoNacional = true
+  if (Object.keys(equipados).length) registro.equipados = equipados
   if (compatCambiada) {
     registro.compat = {}
     for (const i of todas)
@@ -1167,6 +1234,13 @@ export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nom
   const L = []
   L.push(`Lockedex · Randomizer`, `${r.juego.nombre} (${r.juego.codigo}, ${r.juego.idioma}) · semilla ${r.semilla}`, `Generado el ${new Date(r.fecha).toLocaleString('es-ES')}`, '')
   for (const a of r.avisos || []) L.push(`Aviso: ${a}`)
+  if (r.equipados) {
+    L.push('', '== OBJETOS QUE LLEVAN ==')
+    if (r.equipados.inicial) L.push(`Tu inicial: ${obj(r.equipados.inicial)}`)
+    if (r.equipados.regalos) L.push(`Pokémon de regalo: ${r.equipados.regalos.map(obj).join(', ')}`)
+    if (r.equipados.salvajes) for (const [a, o] of Object.entries(r.equipados.salvajes)) L.push(`${nombre(a)} salvaje: ${obj(o)}`)
+    L.push('')
+  }
   L.push('== INICIALES ==', r.iniciales.map(nombre).join(' · '), '')
   if (r.salvajes?.length) {
     L.push('== SALVAJES ==')

@@ -259,6 +259,50 @@ const buscarIniciales = (b, familia) => {
   return offs.length && offs.length <= 3 ? { tipo: 'tabla', offsets: offs } : null
 }
 
+// Dónde se da el objeto de tu inicial. RojoFuego y VerdeHoja: «givemon VAR_TEMP_2, 5» y «copyvar VAR_STARTER_MON,
+// VAR_TEMP_1» en el laboratorio de Oak (pret/pokefirered, PalletTown_ProfessorOaksLab_EventScript_ChoseStarter).
+// Rubí, Zafiro y Esmeralda: es código (CB2_GiveStarter: «ScriptGiveMon(GetStarterPokemon(…), 5, ITEM_NONE, …)»).
+// Se busca la función que lee la tabla de iniciales, quien la llama y, entre esa llamada y la siguiente, el
+// «movs r1, 5» con un solo «movs r2, 0» (o «adds r2, rX, 0»): ese es el objeto. Si no sale así, no se toca
+export const buscarObjetoInicial = (b, familia, iniciales) => {
+  if (familia === 'frlg') {
+    const out = []
+    const patron = [0x79, 0x02, 0x40, 0x05, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    for (const o of buscarTodas(b, patron)) if (b[o + 15] === 0x19) out.push({ tipo: 'guion', o: o + 4 })
+    return out.length === 1 ? out : null
+  }
+  if (iniciales?.tipo !== 'tabla') return null
+  const literales = []
+  for (const t of iniciales.offsets) literales.push(...buscarTodas(b, bytes32(0x08000000 + t), 4))
+  if (!literales.length) return null
+  // destino de un «bl» (dos medias palabras) en p, o null
+  const destino = (p) => {
+    const a = u16(b, p)
+    const c = u16(b, p + 2)
+    if ((a & 0xf800) !== 0xf000 || (c & 0xf800) !== 0xf800) return null
+    let alto = a & 0x7ff
+    if (alto & 0x400) alto -= 0x800
+    return p + 4 + alto * 4096 + (c & 0x7ff) * 2
+  }
+  const out = []
+  for (let p = 0; p + 40 <= Math.min(b.length, 0x400000); p += 2) {
+    const d = destino(p)
+    if (d === null || !literales.some((l) => l > d && l - d <= 48)) continue
+    let cinco = false
+    const ceros = []
+    for (let q = p + 4; q < p + 36; q += 2) {
+      const x = u16(b, q)
+      if ((x & 0xf800) === 0xf000) {
+        if (cinco && ceros.length === 1) out.push({ tipo: 'codigo', o: ceros[0] })
+        break
+      }
+      if (x === 0x2105) cinco = true
+      if (x === 0x2200 || (x & 0xffc7) === 0x1c02) ceros.push(q)
+    }
+  }
+  return out.length === 1 ? out : null
+}
+
 const patron16 = (lista) => lista.flatMap((v) => [v & 0xff, v >> 8])
 const patron32 = (lista) => lista.flatMap(bytes32)
 
@@ -479,7 +523,7 @@ const buscarEstaticos = (b) => {
     const e = u16(b, i + 1)
     if (!vale(e) || b[i + 3] < 1 || b[i + 3] > 100 || u16(b, i + 4) >= NUM_OBJETOS) return
     for (let k = 6; k < 15; k++) if (b[i + k] !== 0) return
-    out.push({ o: i + 1, especie: e, nivel: b[i + 3], tipo: 'regalo', otros: otrosDe(i, e, i + 1) })
+    out.push({ o: i + 1, especie: e, nivel: b[i + 3], tipo: 'regalo', otros: otrosDe(i, e, i + 1), ...(u16(b, i + 4) === 0 ? { objetoEn: i + 4 } : {}) })
   })
   recorrer(0x7a, (i) => {
     const e = u16(b, i + 1)
@@ -668,6 +712,7 @@ export const analizarRom = (b) => {
     salvajes: buscarSalvajes(b),
     entrenadores: buscarEntrenadores(b),
     iniciales: buscarIniciales(b, juego.familia),
+    objetoInicial: buscarObjetoInicial(b, juego.familia, buscarIniciales(b, juego.familia)),
     mt: buscarMT(b),
     compatMT: buscarCompatMT(b),
     tutores: buscarTutores(b, juego.familia),
