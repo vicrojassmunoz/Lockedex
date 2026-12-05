@@ -28,7 +28,7 @@
 // el mismo código que el maletín de Perla) y las tablas del ARM9 (MT, objetos ocultos y tiendas; tampoco va
 // comprimido); regalos y Pokémon fijos y fósiles, todavía no.
 import { crearAzar } from './azar.js'
-import { ordenDelRival, especieDelRival } from './aleatorizar.js'
+import { ordenDelRival, especieDelRival, otraQueNoSea } from './aleatorizar.js'
 import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
 import { leerTextos, escribirTextos, cambiarNombres } from './textoDS.js'
 import { SUPERGUARDA, HABILIDADES_MALAS, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
@@ -920,6 +920,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const { modo, sinLegendarios, subirNivel, mismaEtapa } = ajustes.salvajes
     const destino = pool(sinLegendarios)
     const mult = 1 + Math.max(0, +subirNivel || 0) / 100
+    const azarMismo = crearAzar(`${ajustes.semilla}|mismo`)
     // Huecos con especie (desplazamiento, ancho: 4 = de 32 bits) de cada tabla
     const HIERBA = Array.from({ length: 12 }, (_, k) => 8 + k * 8)
     const SUELTOS = [100, 104, 108, 112, 116, 120, 124, 128, 132, 136, ...Array.from({ length: 10 }, (_, k) => 164 + k * 4)]
@@ -944,6 +945,15 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         usadas.add(n)
         global.set(o, n)
       }
+      // ninguna se queda como era (con todo repartido, para que la nueva no sea la de otra)
+      for (const [o, n] of global) {
+        if (n !== o) continue
+        let lista = (mismaEtapa ? deSuEtapa(o, destino) : destino).filter((i) => i !== o)
+        if (modo === 'fuerza') lista = parecidas(o, lista, usadas)
+        const otra = otraQueNoSea(o, lista, usadas, azarMismo)
+        usadas.add(otra)
+        global.set(o, otra)
+      }
     }
     d.salvajes.archivos.forEach((t, w) => {
       if (t.length < TAM_ENCUENTRO) return
@@ -953,7 +963,11 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         if (!orig || orig >= NUM_ESPECIES) return orig
         let n = orig
         if (modo === 'zona') {
-          if (!local.has(orig)) local.set(orig, azar.elegir(mismaEtapa ? deSuEtapa(orig, destino) : destino))
+          if (!local.has(orig)) {
+            const lista = mismaEtapa ? deSuEtapa(orig, destino) : destino
+            const sorteada = azar.elegir(lista)
+            local.set(orig, sorteada === orig ? otraQueNoSea(orig, lista, null, azarMismo) : sorteada)
+          }
           n = local.get(orig)
         } else if (global) n = global.get(orig) ?? orig
         pon32(t, o, n)

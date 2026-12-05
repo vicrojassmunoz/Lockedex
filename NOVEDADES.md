@@ -1,3 +1,7 @@
+## Novedades de la 1.50.1
+
+- **Randomizer: ningún Pokémon salvaje se queda como era.** Antes, de vez en cuando, el sorteo le daba a una especie ella misma (un Kricketot que seguía siendo Kricketot). Vale en todos los juegos. Si rehaces tu ROM con «Usar su semilla», solo cambian esos casos; todo lo demás sale igual.
+
 ## Novedades de la 1.50.0
 
 - **Randomizer de Platino.** Ya puedes hacer una ROM aleatoria de Platino: salvajes, iniciales, entrenadores, tipos, habilidades, movimientos, MT, objetos del suelo, ocultos y de los personajes, y tiendas. De momento no cambian de especie los Pokémon de regalo ni los fijos. Cuando tu rival o tu compañero dicen el nombre de su inicial siguen saliendo los de siempre (sus equipos sí cambian).
