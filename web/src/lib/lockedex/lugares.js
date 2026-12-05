@@ -85,6 +85,12 @@ export const esHuevoRegalo = (s, modo = modoHuevosRegalo()) => !!s?.lugarHuevoRe
 export const lugarDeEncuentro = (s, modo = modoHuevosRegalo()) =>
   (esHuevoRegalo(s, modo) && modo !== 'eclosion' ? s.lugarHuevoRegalo : s?.lugarCaptura) || null
 
+// Zonas de la run que en la partida figuran con el nombre de otra: la cabecera de mapa de la Torre Perdida
+// lleva el lugar «Ruta 209» (pret/pokeplatinum, res/field/maps/route_209_lost_tower_1f), así que sus capturas
+// se guardan como de la ruta
+export const INTERIORES = { 'The Lost Tower': 'Route 209' }
+export const dentroDe = (zona, lugarSav) => !!INTERIORES[zona] && norm(INTERIORES[zona]) === norm(lugarSav)
+
 export const mismoLugar = (lugarSav, lugarRun) => !!lugarRun && nombresDeLugar(lugarSav).some((x) => norm(x) === norm(lugarRun))
 
 /** La zona de la lista (nombres) que corresponde al lugar del .sav; si no hay, el lugar tal cual */

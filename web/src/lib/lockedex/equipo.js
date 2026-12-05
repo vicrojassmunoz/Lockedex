@@ -1,7 +1,7 @@
 // Tu equipo con todos los datos disponibles (run + partida .sav importada)
 import { fetchData } from '$utils/fetchers'
 import { norm } from './datos.js'
-import { mismoLugar, lugarDeEncuentro } from './lugares.js'
+import { mismoLugar, lugarDeEncuentro, dentroDe } from './lugares.js'
 import { cargarObjetosJuego } from './objetosJuego.js'
 import { partidaActiva, cargarRutas, resumirPartida, SAV_DE_JUEGO } from './partida.js'
 import { t } from './idioma.js'
@@ -117,6 +117,9 @@ const comparaciones = (linea) => {
     [true, (e, c) => mote(e, c) && especie(e, c)],
     [true, (e, c) => sitio(e, c) && especie(e, c)],
     [true, (e, c) => sitio(e, c) && familia(e, c)],
+    // una zona que la partida guarda con el nombre de la de fuera (Torre Perdida → Ruta 209): detrás de los
+    // anteriores, para que la entrada de la ruta se quede antes con el suyo
+    [true, (e, c) => dentroDe(e.lugar, lugarDeEncuentro(c)) && +c.nivelCaptura !== 0 && parecido(e, c)],
     [true, (e, c) => mote(e, c) && familia(e, c)],
     // el inicial se apunta en «Starter», pero en la partida figura la ruta o el pueblo donde te lo dieron
     [true, (e, c) => e.lugar === 'Starter' && +c.nivelCaptura === 5 && parecido(e, c)],
