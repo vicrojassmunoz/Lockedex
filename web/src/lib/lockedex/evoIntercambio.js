@@ -14,6 +14,12 @@ import { tablasGen4 } from './sav/leer.js'
 
 const INTERCAMBIO = 5
 const CON_OBJETO = 6
+const BELLEZA = 15
+
+// Feebas evoluciona por belleza (Pokocubos o Pokochos). Desde el .sav, con la misma regla: al Nv. 20 y
+// llevando una Piedra Agua, que se gasta. 97 es la Piedra Agua en la 3.ª gen
+const FEEBAS = { de: 'feebas', a: 'milotic', nivel: 20, belleza: true }
+const feebas = (gen) => ({ ...FEEBAS, objeto: gen === 4 ? 'waterstone' : 97 })
 
 /** Nivel mínimo de la regla (0 = cualquiera) o null si está apagada */
 export const nivelDeRegla = (reglas) => {
@@ -35,6 +41,7 @@ export const evolucionesPorIntercambio = async (partidaId = null, gen = 3) => {
     const out4 = []
     for (const [de, lista] of Object.entries(d4?.especies || {}))
       for (const [m, p, a] of lista) if ((m === 'TRADE' || m === 'TRADE_WITH_HELD_ITEM') && !cambios4.some((e) => e.de === de && e.a === a)) out4.push({ de, a, objeto: m === 'TRADE' ? null : p })
+    if ((d4?.especies?.feebas || []).some(([m]) => m === 'LEVEL_BEAUTY') && !cambios4.some((e) => e.de === 'feebas')) out4.push(feebas(4))
     return out4
   }
   const d = await cargar('evoluciones-gen3.json')
@@ -48,6 +55,7 @@ export const evolucionesPorIntercambio = async (partidaId = null, gen = 3) => {
       const c = cambios.find((e) => e.de === de && e.a === a)
       const [m, p] = c?.ahora || [m0, p0]
       if (m === INTERCAMBIO || m === CON_OBJETO) out.push({ de, a, objeto: m === CON_OBJETO ? p : null })
+      else if (m === BELLEZA && de === FEEBAS.de) out.push(feebas(3))
     }
   return out
 }
@@ -62,7 +70,8 @@ export const opcionesDe = (s, lista, nivelMin) =>
     .map((x) => {
       if (x.objeto) {
         const lleva = typeof x.objeto === 'string' ? s.objetoClave === x.objeto : s.objeto === x.objeto
-        return { ...x, puede: lleva, faltaNivel: 0 }
+        const faltaNivel = Math.max(0, (x.nivel || 0) - (s.nivel || 0))
+        return { ...x, lleva, puede: lleva && !faltaNivel, faltaNivel }
       }
       const falta = Math.max(0, (nivelMin || 0) - (s.nivel || 0))
       return { ...x, puede: falta === 0, faltaNivel: falta }

@@ -1,6 +1,7 @@
 // Cómo evoluciona cada Pokémon de una run de la 3.ª o la 4.ª generación, para su ficha: la tabla del juego
 // (lx/evoluciones-gen3.json y lx/evoluciones-gen4.json, de pret) y, en la 3.ª, los cambios del randomizer de
 // Lockedex encima (registro.evoluciones: Kadabra al Nv. 37, Feebas al 20, Espeon con la Piedra Solar en RojoFuego…)
+import { leerReglas } from './reglas.js'
 import { cargar } from './datos.js'
 import { leerRandom } from './random/registro.js'
 
@@ -9,9 +10,16 @@ const NIVEL = [4, 8, 9, 10, 11, 12, 13, 14]
 const POR_AMISTAD = [1, 2, 3]
 
 // [{ a: alias del destino, nombre, como: texto, ya: si ya puede (con el nivel o la amistad del .sav) }]
+// Con la regla «Evoluciones por intercambio desde el .sav», Feebas tiene además ese camino (evoIntercambio.js)
+const desdeElSav = (alias, partidaId, es) => {
+  const v = partidaId ? leerReglas(partidaId)?.evoIntercambio : ''
+  if (alias !== 'feebas' || v === undefined || v === null || v === '' || v === false) return ''
+  return es ? '; o desde Lockedex al Nv. 20 llevando Piedra Agua' : '; or from Lockedex at Lv. 20 holding a Water Stone'
+}
+
 export const evolucionesDe = async (alias, { partidaId = null, nivel = null, amistad = null, es = true, gen = 3, genero = null } = {}) => {
   if (!alias) return []
-  if (gen === 4) return evolucionesGen4(alias, { nivel, amistad, es, genero })
+  if (gen === 4) return evolucionesGen4(alias, { partidaId, nivel, amistad, es, genero })
   if (gen !== 3) return []
   const [d, objetos, especies] = await Promise.all([cargar('evoluciones-gen3.json'), cargar('objetos.json'), cargar('especies.json')])
   const lista = (d?.especies?.[alias] || []).map((x) => [...x])
@@ -43,7 +51,7 @@ export const evolucionesDe = async (alias, { partidaId = null, nivel = null, ami
       12: t(`Nv. ${p} (uno u otro según el Pokémon)`, `Lv. ${p} (one or the other, depending on the Pokémon)`),
       13: t(`Nv. ${p}`, `Lv. ${p}`),
       14: t(`aparece al evolucionar a Ninjask si tienes hueco en el equipo y una Poké Ball`, `appears when it evolves into Ninjask if you have a free slot and a Poké Ball`),
-      15: t('Belleza al máximo (Pokécubos)', 'Max beauty (Pokéblocks)')
+      15: t('Belleza al máximo (Pokécubos)', 'Max beauty (Pokéblocks)') + desdeElSav(alias, partidaId, es)
     })[m] || t(`método ${m}`, `method ${m}`)
   return lista.map(([m, p, a]) => ({
     a,
@@ -59,7 +67,7 @@ const AMISTAD_GEN4 = ['LEVEL_HAPPINESS', 'LEVEL_HAPPINESS_DAY', 'LEVEL_HAPPINESS
 const SOLO_MACHO = ['LEVEL_MALE', 'USE_ITEM_MALE']
 const SOLO_HEMBRA = ['LEVEL_FEMALE', 'USE_ITEM_FEMALE']
 
-const evolucionesGen4 = async (alias, { nivel, amistad, es, genero }) => {
+const evolucionesGen4 = async (alias, { partidaId, nivel, amistad, es, genero }) => {
   const [d, objetos, movimientos, especies] = await Promise.all([cargar('evoluciones-gen4.json'), cargar('objetos.json'), cargar('movimientos.json'), cargar('especies.json')])
   const t = (a, b) => (es ? a : b)
   const nom = (dic, k) => (es ? dic?.[k]?.es : dic?.[k]?.en) || k
@@ -76,7 +84,7 @@ const evolucionesGen4 = async (alias, { nivel, amistad, es, genero }) => {
       LEVEL_PID_HIGH: t(`Nv. ${p} (uno u otro según el Pokémon)`, `Lv. ${p} (one or the other, depending on the Pokémon)`),
       LEVEL_NINJASK: t(`Nv. ${p}`, `Lv. ${p}`),
       LEVEL_SHEDINJA: t('aparece al evolucionar a Ninjask si tienes hueco en el equipo y una Poké Ball', 'appears when it evolves into Ninjask if you have a free slot and a Poké Ball'),
-      LEVEL_BEAUTY: t('Belleza alta (Pokochos)', 'High beauty (Poffins)'),
+      LEVEL_BEAUTY: t('Belleza alta (Pokochos)', 'High beauty (Poffins)') + desdeElSav(alias, partidaId, es),
       LEVEL_WITH_HELD_ITEM_DAY: t(`Subir de nivel de día llevando ${nom(objetos, p)}`, `Level up by day holding ${nom(objetos, p)}`),
       LEVEL_WITH_HELD_ITEM_NIGHT: t(`Subir de nivel de noche llevando ${nom(objetos, p)}`, `Level up at night holding ${nom(objetos, p)}`),
       LEVEL_KNOW_MOVE: t(`Subir de nivel sabiendo ${nom(movimientos, p)}`, `Level up knowing ${nom(movimientos, p)}`),
