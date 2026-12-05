@@ -5,12 +5,13 @@
 // cambios del randomizer de Lockedex encima: si la ROM ya las cambió (Kadabra al Nv. 37…), ya no son por intercambio.
 import { cargar } from './datos.js'
 import { leerRandom } from './random/registro.js'
-import { claveRutaSav } from './equipo.js'
+import { claveRutaSav, admitirSav } from './equipo.js'
+import { leerPartida } from './partida.js'
 import { leerPartidaGen3 } from './sav/gen3.js'
 import { evolucionarEnSav, codificarNombre } from './sav/evolucionGen3.js'
 import { evolucionarEnSavDS, codificarNombreDS } from './sav/evolucionGen4.js'
 import { juegoDeDS } from './sav/gen4.js'
-import { tablasGen4 } from './sav/leer.js'
+import { tablasGen4, leerPartidaSav } from './sav/leer.js'
 
 const INTERCAMBIO = 5
 const CON_OBJETO = 6
@@ -99,6 +100,9 @@ export const evolucionarEnElSav = async (partidaId, s, opcion) => {
   const archivo = await lx.leerSav(ruta)
   if (!archivo?.datos) throw new Error('No se pudo leer la partida.')
   const buffer = archivo.datos.buffer.slice(archivo.datos.byteOffset, archivo.datos.byteOffset + archivo.datos.byteLength)
+  // y no se escribe en una partida que la run no admitiría: de otro juego, de otro entrenador o de un ROM hack de DS
+  const admitida = admitirSav(leerPartida(partidaId), await leerPartidaSav(buffer), false, false)
+  if (!admitida.ok) throw new Error(admitida.motivo)
   const r = juegoDeDS(buffer) ? await evolucionDS(buffer, s, opcion, partidaId) : await evolucionGBA(buffer, s, opcion)
 
   const w = await lx.escribirSav({ ruta, datos: new Uint8Array(r.buffer), fechaLeida: archivo.fecha })

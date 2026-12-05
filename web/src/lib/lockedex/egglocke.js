@@ -4,6 +4,7 @@
 import { fetchData } from '$utils/fetchers'
 import { especies, movimientos, aprendizaje, clavePokemon, norm } from './datos.js'
 import { probablesANivel } from './riesgo.js'
+import { t } from './idioma.js'
 
 // Pokédex nacional de cada generación
 const TOPE = { 1: 151, 2: 251, 3: 386, 4: 493, 5: 649, 6: 721, 7: 809, 8: 905, 9: 1025 }
@@ -109,7 +110,7 @@ export const paraSavGen3 = async (lista, grupo, { rapida = false, movimientosHue
   tablas.especies.forEach((e, i) => e && !(e.p in interna) && (interna[e.p] = i))
   return lista.map((h) => {
     const i = interna[h.alias] ?? interna[clavePokemon(h.alias, interna)]
-    if (!i) throw new Error(`${h.nombre} no existe en los juegos de GBA.`)
+    if (!i) throw new Error(t(`${h.nombre} no existe en los juegos de GBA.`, `${h.nombre} does not exist in the GBA games.`))
     const e = tablas.especies[i]
     const claves = probablesANivel(porNivel[clavePokemon(h.alias, porNivel)], 5)
     let movimientosH = claves.map((k) => movs[k]).filter((m) => m && m.id <= 354).map((m) => ({ id: m.id, pp: m.pp || 10 }))
@@ -144,7 +145,7 @@ export const paraSavGen4 = async (lista, { rapida = false, movimientosHuevo = fa
   return lista.map((h) => {
     const n = h.imgId
     const e = tablas.especies[n]
-    if (!e) throw new Error(`${h.nombre} no existe en los juegos de la 4.ª generación.`)
+    if (!e) throw new Error(t(`${h.nombre} no existe en los juegos de la 4.ª generación.`, `${h.nombre} does not exist in the 4th-generation games.`))
     let movimientosH = datos.nivel1[n].map((id) => ({ id, pp: ppPorId[id] }))
     // en el registro, las especies van con el nombre de gen4.json (el que usa aleatorizarDS.js)
     const delRandom = random?.aprendizaje?.[e.p]

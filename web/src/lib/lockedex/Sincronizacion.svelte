@@ -10,11 +10,11 @@
   import { norm } from './datos.js'
   import { claveSav, claveRutaSav, admitirSav } from './equipo.js'
   import { idioma, traducirNombre } from './idioma.js'
-  import { partidaActiva, cargarRutas, resumirPartida } from './partida.js'
+  import { partidaActiva, leerPartida, cargarRutas, resumirPartida } from './partida.js'
   import { calcularCambiosSav, parcheCambiosSav, parcheAutomatico } from './sincronizar.js'
   import { parcheLugaresDelSav } from './lugares.js'
   import { encolarEscenas } from './escenasPendientes.js'
-  import { getGameStore, patch } from '$lib/store'
+  import { getGameStore, patch, IDS } from '$lib/store'
   import { fetchData } from '$utils/fetchers'
 
   const es = idioma() === 'es'
@@ -28,19 +28,39 @@
     if (!extra.caidos?.length && !extra.nuevos?.length) temporizador = setTimeout(() => (aviso = null), 4500)
   }
 
+  // Las lecturas de la partida van de una en una: «Recargar .sav» y el aviso del emulador pueden llegar casi
+  // a la vez (al evolucionar desde Lockedex llegan los dos)
+  let cola = Promise.resolve()
+  const enTurno = (f) => (cola = cola.then(f).catch((e) => console.error('[sincronizar]', e)))
+  // Mientras se lee, puede haberse cambiado de run o de partida vinculada
+  const sigueSiendo = (id, ruta) => localStorage.getItem('nuzlocke') === id && localStorage.getItem(claveRutaSav(id)) === ruta
+
+  // getGameStore guarda en memoria una copia de la run y la ventana compacta (o la principal) puede haber
+  // escrito después: se pone al día antes de aplicar el parche, para no devolver la run a como estaba
+  const guardar = (id, parche) => {
+    const store = getGameStore(id)
+    const actual = localStorage.getItem(IDS.game(id))
+    if (actual) store.set(actual)
+    store.update(patch(parche))
+  }
+
   // Calcula los cambios con la run y aplica los seguros; devuelve lo que hay que preguntar o avisar
   let contexto = null
-  const sincronizar = async (sav) => {
-    let partida = partidaActiva()
-    if (!partida?.info) return {}
-    let [rutas, pkdx] = await Promise.all([cargarRutas(partida.info.lid), fetchData()])
+  const sincronizar = async (sav, id) => {
+    const info = leerPartida(id)?.info
+    if (!info) return {}
+    const [rutas, pkdx] = await Promise.all([cargarRutas(info.lid), fetchData()])
+    if (!sigueSiendo(id, sav.ruta)) return null
+    // la run se lee después de esperar: desde aquí hasta guardar no hay esperas, y no se pisa lo editado
+    let partida = leerPartida(id)
+    if (!partida) return null
     const linea = (e) => (pkdx?.aliasMap?.[norm(e)] || pkdx?.nameMap?.[norm(e)])?.evoline || null
     // Antes de la 1.35.1, una captura en Ciudad Carmín se apuntaba como «Vermilion City» (el nombre del .sav),
     // aparte de la «Vermillion City» de la lista: se junta con la de la lista
     const arreglo = parcheLugaresDelSav(partida.datos, (rutas || []).map((r) => r.name), linea)
     if (arreglo) {
-      getGameStore(partida.id).update(patch(arreglo))
-      partida = partidaActiva() || partida
+      guardar(id, arreglo)
+      partida = leerPartida(id) || partida
     }
     const resumen = resumirPartida(partida, rutas)
     const cambios = calcularCambiosSav({ partida, resumen, sav, pkdx })
@@ -51,7 +71,7 @@
     const eclosiones = cambios.filter((c) => c.tipo === 'eclosion')
     contexto = { partida, resumen, sav, linea, rutas }
     const parche = parcheAutomatico({ ...contexto, cambios: seguros })
-    if (Object.keys(parche).length) getGameStore(partida.id).update(patch(parche))
+    if (Object.keys(parche).length) guardar(id, parche)
     // Egglocke: los que se marcaron como salidos de un huevo, abiertos también en la lista del generador
     seguros.filter((c) => c.parche.cambio).forEach((c) => marcarHuevoUsado(partida.id, c.parche.pokemon || c.antes.pokemon))
     const nombre = (e) => (pkdx?.aliasMap?.[norm(e)] || pkdx?.nameMap?.[norm(e)])?.name || e
@@ -65,26 +85,31 @@
 
   // Capturas nuevas del .sav: se añaden desde el propio aviso, sin ir a Importar
   const anadirNuevos = () => {
-    const elegidos = (aviso?.nuevos || []).filter((c) => c.marcado)
     const partida = partidaActiva()
-    if (contexto && partida && elegidos.length) {
-      const resumen = resumirPartida(partida, contexto.rutas)
-      getGameStore(partida.id).update(patch(parcheCambiosSav({ ...contexto, partida, resumen, cambios: elegidos })))
-    }
+    // el aviso era de otra run
+    if (!contexto || partida?.id !== contexto.partida.id) return (aviso = null)
+    // lo que se haya apuntado mientras el aviso esperaba (a mano o en la otra ventana) no se pisa
+    const elegidos = (aviso?.nuevos || []).filter((c) => c.marcado && !partida.datos[c.lugar]?.pokemon)
+    if (!elegidos.length) return mostrar(es ? 'Ya estaba apuntado: no se ha cambiado nada.' : 'Already logged: nothing was changed.')
+    const resumen = resumirPartida(partida, contexto.rutas)
+    guardar(partida.id, parcheCambiosSav({ ...contexto, partida, resumen, cambios: elegidos }))
     mostrar(es ? `Añadid${elegidos.length > 1 ? 'as' : 'a'} a la run: ${elegidos.map((c) => c.parche.nickname || nombrePk(c.s.especie)).join(', ')}.` : `Added to your run: ${elegidos.map((c) => c.parche.nickname || c.s.especie).join(', ')}.`)
   }
   let nombrePk = (e) => e
 
   const marcarCaidos = () => {
-    const caidos = aviso?.caidos || []
     // con los datos de ahora (ya con las evoluciones aplicadas), no con los de cuando llegó el .sav
     const partida = partidaActiva()
-    if (contexto && partida && caidos.length) {
+    if (!contexto || partida?.id !== contexto.partida.id) return (aviso = null)
+    // solo los que sigan vivos en la run (no marcados ya a mano o en la otra ventana)
+    const caidos = (aviso?.caidos || []).filter((c) => [1, 2, 3, 6].includes(+partida.datos[c.lugar]?.status))
+    if (caidos.length) {
       const resumen = resumirPartida(partida, contexto.rutas)
-      getGameStore(partida.id).update(patch(parcheCambiosSav({ ...contexto, partida, resumen, cambios: caidos })))
+      guardar(partida.id, parcheCambiosSav({ ...contexto, partida, resumen, cambios: caidos }))
       // La lápida de cada uno, para apuntar cómo fue (la enseña la ventana principal)
       encolarEscenas(caidos.map((c) => ({ tipo: 'muerte', lugar: c.lugar, pokemon: c.antes.pokemon, mote: c.antes.nickname || '' })))
     }
+    if (!caidos.length) return mostrar(es ? 'Ya estaban marcados: no se ha cambiado nada.' : 'Already marked: nothing was changed.')
     mostrar(es ? `Marcado${caidos.length > 1 ? 's' : ''} como caído${caidos.length > 1 ? 's' : ''}. Descansa${caidos.length > 1 ? 'n' : ''} en el cementerio.` : 'Marked as dead. Resting in the graveyard.')
   }
 
@@ -114,17 +139,17 @@
       // (y la personalidad de cada uno desde la 1.38.0, para las evoluciones por intercambio desde el .sav)
       const sinPv = ['rfvh', 'rz', 'esmeralda'].includes(guardado?.juego) && [...(guardado?.equipo || []), ...(guardado?.cajas || [])].some((p) => p && p.pv === undefined)
       if (guardado && (!Array.isArray(guardado.medallas) || !Array.isArray(guardado.huevos) || sinPv)) {
-        ;(async () => {
+        enTurno(async () => {
           try {
             const archivo = await lx.leerSav(ruta)
             if (!archivo) return
             const b = archivo.datos
             const res = await leerPartidaSav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
-            if (localStorage.getItem('nuzlocke') !== id || !admitirSav(partidaActiva(), res).ok) return
+            if (!sigueSiendo(id, ruta) || !admitirSav(partidaActiva(), res).ok) return
             // lo nuevo del lector (medallas desde la 1.20.2; huecos, huevos y nombres de caja desde la 1.23.0)
             localStorage.setItem(claveSav(id), JSON.stringify({ ...guardado, ...res }))
           } catch {}
-        })()
+        })
       }
     }
 
@@ -143,7 +168,8 @@
     }
   })
 
-  const llega = async (r, aMano = false) => {
+  const llega = (r, aMano = false) => enTurno(() => leerYSincronizar(r, aMano))
+  const leerYSincronizar = async (r, aMano) => {
       const lx = window.lockedex
       const idActual = localStorage.getItem('nuzlocke')
       if (!idActual || localStorage.getItem(claveRutaSav(idActual)) !== r) return
@@ -155,6 +181,7 @@
         }
         const b = archivo.datos
         const res = await leerPartidaSav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
+        if (!sigueSiendo(idActual, r)) return
         // antes de guardarla: una partida ajena no debe sustituir a la de la run
         const admitida = admitirSav(partidaActiva(), res)
         if (!admitida.ok) return mostrar(admitida.motivo, true)
@@ -163,10 +190,11 @@
         const equipo = res.equipo.length ? res.equipo.map((p) => `${p.mote} ${es ? 'Nv.' : 'Lv.'}${p.nivel}`).join(' · ') : es ? 'todavía sin Pokémon en el equipo' : 'no Pokémon in the party yet'
         let hecho = {}
         try {
-          hecho = await sincronizar(sav)
+          hecho = await sincronizar(sav, idActual)
         } catch (e) {
           console.error('[sincronizar]', e)
         }
+        if (!hecho) return
         const partes = [(es ? 'Partida del emulador actualizada — ' : 'Emulator save updated — ') + equipo]
         if (hecho.evoluciones?.length) partes.push((es ? 'Evolución: ' : 'Evolved: ') + hecho.evoluciones.join(', '))
         if (hecho.dudosos)

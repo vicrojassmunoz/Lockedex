@@ -7,6 +7,7 @@
 // recibió. Al eclosionar, el juego le pone el nombre de la especie, la fecha y el lugar.
 // Estructuras: include/struct_defs/pokemon.h. Solo cambia el bloque del PC (y su CRC): un huevo no toca la
 // Pokédex ni el bloque general. Después se vuelve a leer la partida y cada huevo.
+import { t } from '../idioma.js'
 import { GENERAL, ORDENES_DS, crc16, descifrar, datosCartucho, bloquesBuenos, juegoDeDS } from './gen4.js'
 
 const CAJAS = 18
@@ -129,11 +130,11 @@ export const crearHuevo = (huevo, entrenador, nombreHuevo, fecha) => {
 
 const abrir = (buffer) => {
   const juego = juegoDeDS(buffer)
-  if (!CODIGO_JUEGO[juego]) throw new Error('De momento solo puedo meter huevos en partidas de Platino.')
+  if (!CODIGO_JUEGO[juego]) throw new Error(t('De momento solo puedo meter huevos en partidas de Platino.', 'For now I can only put eggs into Platinum saves.'))
   const b = datosCartucho(buffer)
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   const bloques = bloquesBuenos(b, v, juego)
-  if (!bloques.pc) throw new Error('La parte del PC de la partida está dañada: no se toca nada.')
+  if (!bloques.pc) throw new Error(t('La parte del PC de la partida está dañada: no se toca nada.', 'The PC part of the save is damaged: nothing was touched.'))
   return { juego, b, v, ...bloques }
 }
 
@@ -158,7 +159,7 @@ export const entrenadorDe = (buffer) => {
     idioma: v.getUint8(g + D.genero + IDIOMA),
     juego: v.getUint8(g + D.genero + JUEGO)
   }
-  if (!CODIGO_JUEGO[juego].includes(entrenador.juego)) throw new Error('No reconozco la versión del juego de esta partida: no se toca nada.')
+  if (!CODIGO_JUEGO[juego].includes(entrenador.juego)) throw new Error(t('No reconozco la versión del juego de esta partida: no se toca nada.', 'I do not recognise the game version of this save: nothing was touched.'))
   return entrenador
 }
 
@@ -172,9 +173,9 @@ export const meterHuevos = (buffer, huevos, tablas, { desdeCaja = 0, fecha = new
   const { v, b, pc, tamPC } = abrir(copia.buffer)
   const entrenador = entrenadorDe(copia.buffer)
   const nombreHuevo = codificarTexto(NOMBRE_HUEVO[entrenador.idioma] || NOMBRE_HUEVO[2], tablas.caracteres)
-  if (!nombreHuevo) throw new Error('No sé escribir el nombre del huevo en el idioma de esta partida.')
+  if (!nombreHuevo) throw new Error(t('No sé escribir el nombre del huevo en el idioma de esta partida.', 'I cannot write the egg name in the language of this save.'))
   const libres = huecosLibres(copia.buffer).filter((h) => h.caja >= desdeCaja)
-  if (libres.length < huevos.length) throw new Error(`Solo hay ${libres.length} huecos libres desde esa caja y son ${huevos.length} huevos.`)
+  if (libres.length < huevos.length) throw new Error(t(`Solo hay ${libres.length} huecos libres desde esa caja y son ${huevos.length} huevos.`, `There are only ${libres.length} free slots from that box and there are ${huevos.length} eggs.`))
 
   const colocados = huevos.map((h, indice) => {
     const donde = libres[indice]
@@ -187,12 +188,12 @@ export const meterHuevos = (buffer, huevos, tablas, { desdeCaja = 0, fecha = new
 
   // Comprobación: la partida se vuelve a abrir y cada huevo tiene que estar donde se puso
   const nueva = abrir(copia.buffer)
-  if (nueva.pc.o !== pc.o) throw new Error('La comprobación de la partida ha fallado: no se guarda nada.')
+  if (nueva.pc.o !== pc.o) throw new Error(t('La comprobación de la partida ha fallado: no se guarda nada.', 'The save check failed: nothing was saved.'))
   for (const c of colocados) {
     const h = leerHueco(nueva.v, sitio(nueva.pc, c.caja * HUECOS + c.hueco))
     const huevo = h.bueno && !!((h.datos.getUint32(h.B + 0x10, true) >>> 30) & 1)
     if (!huevo || h.personalidad !== c.personalidad || h.datos.getUint16(h.A, true) !== huevos[c.indice].numero)
-      throw new Error('La comprobación del huevo escrito ha fallado: no se guarda nada.')
+      throw new Error(t('La comprobación del huevo escrito ha fallado: no se guarda nada.', 'The check of the written egg failed: nothing was saved.'))
   }
   return { buffer: copia.buffer, colocados }
 }

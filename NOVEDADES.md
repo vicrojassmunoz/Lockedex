@@ -1,3 +1,17 @@
+## Novedades de la 1.52.0
+
+- **Botones de la ventana nuevos:** minimizar, maximizar y cerrar tienen ya el aspecto de la Pokédex, en la ventana principal y en la compacta. Windows 11 deja de enseñar su menú de colocar ventanas al pasar por maximizar (sigue con Win+Z).
+- **Marca de inicial:** tu inicial sale marcado en «PC del juego» y en la Caja PC, según lo que apuntó el juego al elegirlo. De momento en Diamante, Perla, Platino y Esmeralda. Para verlo, guarda en el emulador o pulsa «Recargar .sav».
+- **«Usar su semilla» ya no te deja sin partida.** La ROM nueva se llama distinto, así que el emulador no encontraba tu partida. Ahora, al crearla, Lockedex te dice qué archivo copiar y tiene el botón «Copiar mi partida para esta ROM», que hace la copia con el nombre nuevo (sin tocar la original) y la deja vinculada a la run.
+- **Variocolor:** al pulsar uno, el dibujo grande sale variocolor en «PC del juego» y en la Caja PC. Los iconos pequeños también, salvo unos pocos (Grimer, Muk, Spinda, Deerling…), que llevan la marca ✦.
+- **Encanto, Beso Dulce y Luz Lunar** salen como tipo Normal en los juegos de antes de la 6.ª generación.
+- **Arreglos de pantalla:** la ficha de «PC del juego» ya no tiene el texto pegado al borde, y en Inicio el equipo no pisa tu nombre.
+- **Partidas:** dos subzonas con nombre parecido ya no se juntan en una; dos lecturas seguidas del .sav no se pisan; y antes de meter huevos o evolucionar se comprueba que la partida es de esa run.
+- **Nueva partida:** arreglado «Encuentros al azar» en Negro 2 y Blanco 2, y un error que podía salir al abrir la página.
+- **Randomizer:** el triángulo de iniciales ya no repite especie, y tu rival ya no lleva a la vez una especie o un objeto repetido por culpa del cambio de su inicial. En Diamante, Perla y Platino, con «Qué aprenden: al azar», los entrenadores usan ya los movimientos nuevos. Si rehaces una ROM con su semilla, solo cambia lo afectado por estos tres arreglos (lo del rival es bastante frecuente).
+- **Más seguro:** «Arreglar mi ROM» no toca nada si no puede distinguirla de la original, y si faltan datos de la app avisa en vez de crear una ROM distinta.
+- En GBA, si no se encuentran los iniciales en la ROM, la run ya no se inventa tres. Los avisos del Randomizer salen también en inglés.
+
 ## Novedades de la 1.51.0
 
 - **Randomizer de Platino: ya cambian los Pokémon de regalo, los fijos y los fósiles.** Eevee, Porygon, los huevos de Togepi y Riolu, Drifloon, Rotom, Spiritomb, Giratina, los legendarios y los siete fósiles. Los diálogos dicen el nombre nuevo, y la run lo propone en su zona. Los que vagan (Mesprit, Cresselia y las aves) siguen como siempre. El grito que suena antes del combate y el muñeco que se ve en el mapa son los del de antes. Los que en el juego original necesitan un evento (Arceus, Darkrai, Shaymin y los Regi) lo siguen necesitando.

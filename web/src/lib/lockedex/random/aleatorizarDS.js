@@ -28,7 +28,8 @@
 // el mismo código que el maletín de Perla) y las tablas del ARM9 (MT, objetos ocultos, tiendas y fósiles; tampoco
 // va comprimido). Los que vagan (Mesprit, Cresselia, las aves) salen del código: todavía no.
 import { crearAzar } from './azar.js'
-import { ordenDelRival, especieDelRival, otraQueNoSea } from './aleatorizar.js'
+import { ordenDelRival, especieDelRival, otraQueNoSea, sinInicialRepetido, sinRepetirAlRival, exigirDatos } from './aleatorizar.js'
+import { t as tx } from '../idioma.js'
 import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
 import { leerTextos, escribirTextos, cambiarNombres } from './textoDS.js'
 import { SUPERGUARDA, HABILIDADES_MALAS, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
@@ -349,16 +350,20 @@ export const analizarDS = (datosRom, datos = {}) => {
   const codigo = nds.cabecera.codigo
   const j = JUEGOS_DS[codigo.slice(0, 3)]
   if (!j) {
-    const cual = /^IP[KG]/.test(codigo) ? 'HeartGold y SoulSilver' : null
-    throw new Error(cual ? `De momento el Randomizer de DS es solo para Diamante, Perla y Platino (${cual}, más adelante).` : 'No es una ROM de Pokémon Diamante, Perla o Platino.')
+    throw new Error(
+      /^IP[KG]/.test(codigo)
+        ? tx('De momento el Randomizer de DS es solo para Diamante, Perla y Platino (HeartGold y SoulSilver, más adelante).', 'For now the DS Randomizer only supports Diamond, Pearl and Platinum (HeartGold and SoulSilver, later).')
+        : tx('No es una ROM de Pokémon Diamante, Perla o Platino.', 'This is not a Pokémon Diamond, Pearl or Platinum ROM.')
+    )
   }
-  if (codigo[3] === 'J' || codigo[3] === 'K') throw new Error('Las ROM japonesas y coreanas de Diamante, Perla y Platino no se pueden aleatorizar (de momento).')
+  if (codigo[3] === 'J' || codigo[3] === 'K') throw new Error(tx('Las ROM japonesas y coreanas de Diamante, Perla y Platino no se pueden aleatorizar (de momento).', 'Japanese and Korean Diamond, Pearl and Platinum ROMs cannot be randomized (for now).'))
+  exigirDatos(j.familia === 'dp' ? { 'gen4.json': datos.mapasDP, 'gen4.json:lugares': datos.lugares } : { 'random-pt.json': datos.pt?.zonas })
   const F = FAMILIAS[j.familia]
   // lo que se busca por su forma en el ARM9 y en los guiones solo está comprobado en Diamante y Perla
   const esDP = j.familia === 'dp'
   const id = (ruta) => {
     const k = nds.porRuta(ruta)
-    if (k === null) throw new Error(`No encuentro ${ruta} en la ROM.`)
+    if (k === null) throw new Error(tx(`No encuentro ${ruta} en la ROM.`, `${ruta} not found in the ROM.`))
     return k
   }
   const archivos = { salvajes: id(j.salvajes), personal: id(j.personal), evo: id(ARCHIVOS.evo), aprendizaje: id(ARCHIVOS.aprendizaje), trdata: id(ARCHIVOS.trdata), trpoke: id(ARCHIVOS.trpoke) }
@@ -585,6 +590,7 @@ export const entrenadoresOriginalesDS = (datosRom, an, datos) => {
  * de las zonas de la run, para el registro) }. Devuelve { rom, registro }.
  */
 export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
+  exigirDatos({ 'gen4.json': datos?.especies, 'especies.json': datos?.legendarios, 'movimientos.json': datos?.movimientos, 'objetos-gen4.json': datos?.objetosGen4, 'habilidades.json': datos?.habilidades })
   const nds = leerNDS(datosRom instanceof Uint8Array ? datosRom.slice() : new Uint8Array(datosRom))
   const d = leerDatos(nds, an)
   const F = FAMILIAS[an.juego.familia]
@@ -880,7 +886,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   let iniciales = [...INICIALES_DP]
   let inicialesTirada = null // el orden de la búsqueda, si luego se le da la vuelta
   if (ajustes.iniciales.modo !== 'mantener') {
-    if (!an.iniciales) avisos.push('No encuentro los iniciales en la ROM: se quedan los de siempre.')
+    if (!an.iniciales) avisos.push(tx('No encuentro los iniciales en la ROM: se quedan los de siempre.', 'Starters not found in the ROM: they stay the original ones.'))
     else {
       let candidatas = pool(ajustes.iniciales.sinLegendarios)
       if (ajustes.iniciales.modo === 'tresEtapas') candidatas = candidatas.filter((i) => padre[i] === undefined && profundidad(i) === 3)
@@ -888,8 +894,15 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       let elegidas = null
       if (ajustes.iniciales.triangulo === 'clasico') {
         const porTipo = ['grass', 'fire', 'water'].map((t) => candidatas.filter((i) => tiposDe(i).includes(t)))
-        if (porTipo.every((l) => l.length)) elegidas = porTipo.map((l) => azar.elegir(l))
-        else avisos.push('No hay iniciales de Planta, Fuego y Agua con esas opciones: van al azar.')
+        if (porTipo.every((l) => l.length)) {
+          elegidas = porTipo.map((l) => azar.elegir(l))
+          const limpias = sinInicialRepetido(elegidas, porTipo, ajustes.semilla)
+          // los entrenadores se sortean con lo que salió (mismas tiradas) y al final se corrige a quien lleve el cambiado
+          if (limpias.some((x, k) => x !== elegidas[k])) {
+            inicialesTirada = elegidas
+            elegidas = limpias
+          }
+        } else avisos.push(tx('No hay iniciales de Planta, Fuego y Agua con esas opciones: van al azar.', 'There are no Grass, Fire and Water starters with those options: they are random.'))
       } else if (ajustes.iniciales.triangulo === 'cualquiera') {
         const FUERTE = { fighting: ['normal', 'rock', 'steel', 'ice', 'dark'], flying: ['fighting', 'bug', 'grass'], poison: ['grass'], ground: ['poison', 'rock', 'steel', 'fire', 'electric'], rock: ['flying', 'bug', 'fire', 'ice'], bug: ['grass', 'psychic', 'dark'], ghost: ['ghost', 'psychic'], steel: ['rock', 'ice'], fire: ['bug', 'steel', 'grass', 'ice'], water: ['ground', 'rock', 'fire'], grass: ['ground', 'rock', 'water'], electric: ['flying', 'water'], psychic: ['fighting', 'poison'], ice: ['flying', 'ground', 'grass', 'dragon'], dragon: ['dragon'], dark: ['ghost', 'psychic'] }
         const gana = (x, y) => tiposDe(x).some((a) => tiposDe(y).some((c) => (FUERTE[a] || []).includes(c)))
@@ -897,7 +910,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
           const [x, y, z] = [azar.elegir(candidatas), azar.elegir(candidatas), azar.elegir(candidatas)]
           if (new Set([x, y, z]).size === 3 && gana(x, y) && gana(y, z) && gana(z, x) && !gana(y, x) && !gana(z, y) && !gana(x, z)) elegidas = [x, y, z]
         }
-        if (!elegidas) avisos.push('No encontré un triángulo de tipos con esas opciones: van al azar.')
+        if (!elegidas) avisos.push(tx('No encontré un triángulo de tipos con esas opciones: van al azar.', 'No type triangle found with those options: starters are random.'))
         else if (ajustes.iniciales.rivalFuerte) {
           inicialesTirada = elegidas
           elegidas = ordenDelRival(elegidas)
@@ -915,19 +928,19 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         const b = porArchivo.get(an.maletin.archivo) || nds.leer(an.maletin.archivo)
         parchearMaletin(b, an.maletin)
         porArchivo.set(an.maletin.archivo, b)
-      } else avisos.push('No encuentro el dibujo del maletín: enseñará los iniciales de siempre (te dará los nuevos).')
+      } else avisos.push(tx('No encuentro el dibujo del maletín: enseñará los iniciales de siempre (te dará los nuevos).', 'Briefcase graphics not found: it will show the original starters (you still get the new ones).'))
       for (const [a, b] of porArchivo) cambiados.set(a, b)
       // las comparaciones de los guiones, con los nuevos (si no, Barry elige siempre el mismo)
       if (an.comparaInicial?.length && an.guiones !== null && an.guiones !== undefined) {
         const guiones = leerNARC(nds.leer(an.guiones))
         for (const x of an.comparaInicial) pon16(guiones.archivos[x.guion], x.o, iniciales[x.k])
         cambiados.set(an.guiones, escribirNARC(guiones))
-      } else avisos.push('No encuentro en los guiones dónde se mira tu inicial: Barry puede llevar el mismo que tú.')
+      } else avisos.push(tx('No encuentro en los guiones dónde se mira tu inicial: Barry puede llevar el mismo que tú.', 'Cannot find where scripts check your starter: Barry may carry the same one as you.'))
       // En Platino, quién elige qué (el texto) lo calcula el ARM9 comparando con los de siempre: aún no se toca
-      if (an.juego.familia === 'pt') avisos.push('En Platino, cuando tu rival o tu compañero dicen el nombre de su inicial (y en la demostración de captura) siguen saliendo los de siempre. Sus equipos sí cambian.')
+      if (an.juego.familia === 'pt') avisos.push(tx('En Platino, cuando tu rival o tu compañero dicen el nombre de su inicial (y en la demostración de captura) siguen saliendo los de siempre. Sus equipos sí cambian.', 'In Platinum, when your rival or partner name their starter (and in the catching demo) the original ones still show up. Their teams do change.'))
       const msg = an.textos !== null && an.textos !== undefined ? textosMaletin(nds.leer(an.textos), iniciales, (i) => base[i].tipos.map(nombreTipo), F.bancos) : null
       if (msg) cambiados.set(an.textos, msg)
-      else avisos.push('No encuentro los textos del maletín: dirán los nombres de siempre.')
+      else avisos.push(tx('No encuentro los textos del maletín: dirán los nombres de siempre.', 'Briefcase texts not found: they will say the original names.'))
     }
   }
 
@@ -1103,7 +1116,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   // --- Tu inicial y los Pokémon de regalo, con un objeto: el parámetro de «dar Pokémon» en los guiones ---
   {
     const quienes = (an.dados || []).filter((x) => (x.inicial ? ajustes.iniciales.objeto : ajustes.iniciales.objetoRegalos))
-    if (ajustes.iniciales.objeto && !quienes.some((x) => x.inicial)) avisos.push('No encuentro dónde el juego te da el inicial: irá sin objeto.')
+    if (ajustes.iniciales.objeto && !quienes.some((x) => x.inicial)) avisos.push(tx('No encuentro dónde el juego te da el inicial: irá sin objeto.', 'Cannot find where the game gives you the starter: it will hold no item.'))
     if (quienes.length && llevables.length && an.guiones !== null) {
       const guiones = cambiados.has(an.guiones) ? leerNARC(cambiados.get(an.guiones)) : leerNARC(nds.leer(an.guiones))
       const azarR = crearAzar(`${ajustes.semilla}|regalo-equipado`)
@@ -1351,10 +1364,12 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         const cambia = n !== m.esp || nivel !== m.nivel
         if (n !== m.esp) pon16(p, m.o + 4, n) // la forma vuelve a la normal
         if (nivel !== m.nivel) pon16(p, m.o + 2, nivel)
-        if (m.movs && (cambia || mult > 1)) {
+        // con movimientos propios: los que sabría a su nivel (con los de la ROM nueva, si «Qué aprenden» va al azar)
+        if (m.movs && (cambia || mult > 1 || aprendizajeCambiado)) {
           m.movs = movimientosA(n, nivel)
           const om = m.o + (e.tipo & 2 ? 8 : 6)
           m.movs.forEach((id, j) => pon16(p, om + j * 2, id))
+          if (aprendizajeCambiado) cambiaAlguno = true
         }
         if (cambia) cambiaAlguno = true
         m.esp = n
@@ -1418,25 +1433,65 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         trdataCambiado = cambiaAlguno = true
       }
       // el rival se queda el inicial que gana al tuyo
-      if (inicialesTirada)
-        antes.forEach(({ esp, kIni }, k) => {
-          if (kIni < 0 || iniciales[kIni] === tirada[kIni]) return
+      if (inicialesTirada) {
+        const puestas = new Set()
+        const objetosPuestos = new Set()
+        // el equipo puede haberse rehecho entero (objetos, Pokémon de más o copiado de su gemelo): entonces cada uno
+        // va en su sitio nuevo, con el tipo de equipo nuevo
+        const escribir = (k) => {
           const m = e.miembros[k]
-          const viejo = m.esp
-          m.esp = especieDelRival({ semilla: ajustes.semilla, inicial: iniciales[kIni], pasos: etapa(esp) - etapa(INICIALES_DP[kIni]), evolucionar: !!evolucionados && m.nivel >= evolucionados, tema, hijos, tiposDe: (i) => base[i].tipos })
-          // el equipo puede haberse rehecho entero (objetos, Pokémon de más o copiado de su gemelo): entonces cada uno
-          // va en su sitio nuevo, con el tipo de equipo nuevo
           const datosEq = d.trpoke.archivos[e.i]
           const tipo = d.trdata.archivos[e.i][0]
-          // el objeto de su tipo, por el del tipo nuevo
-          if (tipo & 2 && m.objeto && base[viejo].tipos.some((x) => idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(x)]) === m.objeto)) m.objeto = idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(base[m.esp].tipos[0])]) || m.objeto
           if (m.movs) m.movs = movimientosA(m.esp, m.nivel)
           const o = datosEq !== p ? k * F.tamMiembro[tipo] : m.o
           pon16(datosEq, o + 4, m.esp)
           if (tipo & 2 && m.objeto) pon16(datosEq, o + 6, m.objeto)
           if (tipo & 1 && m.movs) m.movs.forEach((id, j) => pon16(datosEq, o + (tipo & 2 ? 8 : 6) + j * 2, id))
           cambiaAlguno = true
+        }
+        antes.forEach(({ esp, kIni }, k) => {
+          if (kIni < 0 || iniciales[kIni] === tirada[kIni]) return
+          const m = e.miembros[k]
+          const viejo = m.esp
+          m.esp = especieDelRival({ semilla: ajustes.semilla, inicial: iniciales[kIni], pasos: etapa(esp) - etapa(INICIALES_DP[kIni]), evolucionar: !!evolucionados && m.nivel >= evolucionados, tema, hijos, tiposDe: (i) => base[i].tipos })
+          // el objeto de su tipo, por el del tipo nuevo
+          if (d.trdata.archivos[e.i][0] & 2 && m.objeto && base[viejo].tipos.some((x) => idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(x)]) === m.objeto)) {
+            const llevaba = m.objeto
+            m.objeto = idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(base[m.esp].tipos[0])]) || m.objeto
+            if (m.objeto !== llevaba) objetosPuestos.add(m.objeto)
+          }
+          puestas.add(m.esp)
+          escribir(k)
         })
+        // que ningún compañero repita lo que se le acaba de poner (con los mismos filtros que en el sorteo). El azar va
+        // con la firma en Lucas y Maya, para que sigan llevando el mismo equipo
+        if (puestas.size)
+          sinRepetirAlRival({
+            azar: crearAzar(`${ajustes.semilla}|companero|${firma ?? e.i}`),
+            equipo: e.miembros,
+            rivales: new Set(antes.map((x, k) => (x.kIni >= 0 ? k : -1)).filter((k) => k >= 0)),
+            puestas,
+            objetosPuestos,
+            sorteado: (k) => modo !== 'mantener' || k >= antes.length,
+            candidatas: (k) => {
+              const nivel = e.miembros[k].nivel
+              const extra = k >= antes.length
+              // el Pokémon de más, de una etapa que cuadre con su nivel
+              let lista = extra ? destino.filter((x) => etapa(x) <= (nivel < 20 ? 1 : nivel < 36 ? 2 : 3)) : destino
+              if (tema !== null) {
+                const delTipo = lista.filter((x) => base[x].tipos.includes(tema))
+                if (delTipo.length) lista = delTipo
+              }
+              if (!extra && mismaEtapa) lista = deSuEtapa(antes[k].esp, lista)
+              if (!extra && modo === 'fuerza') lista = parecidas(antes[k].esp, lista)
+              if (!evolucionados || nivel < evolucionados) return lista
+              return lista.map((x) => especieDelRival({ semilla: ajustes.semilla, inicial: x, pasos: 0, evolucionar: true, tema, hijos, tiposDe: (i) => base[i].tipos }))
+            },
+            objetosDe: (esp) => (cfg.objetosClase === 'bayas' ? bayas : combate.filter((o) => !['choiceband', 'muscleband'].includes(datos.objetosGen4[o]) || base[esp].stats[1] >= base[esp].stats[4])),
+            objetoDeTipo: (x) => idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(x)]),
+            tiposDe: (i) => base[i].tipos
+          }).forEach(escribir)
+      }
       registroEntrenadores.push({
         i: e.i,
         clase: e.clase,
@@ -1473,7 +1528,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       msg.archivos[w] = escribirTextos(t)
       cambiados.set(an.textos, escribirNARC(msg))
       nombresMezclados = ks.length
-    } else avisos.push('No encuentro los nombres de los entrenadores: se quedan como estaban.')
+    } else avisos.push(tx('No encuentro los nombres de los entrenadores: se quedan como estaban.', 'Trainer names not found: they stay as they were.'))
   }
 
   const rom = escribirNDS(nds, cambiados)

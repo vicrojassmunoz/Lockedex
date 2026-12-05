@@ -1,6 +1,6 @@
 // Cómo evoluciona cada Pokémon de una run de la 3.ª o la 4.ª generación, para su ficha: la tabla del juego
-// (lx/evoluciones-gen3.json y lx/evoluciones-gen4.json, de pret) y, en la 3.ª, los cambios del randomizer de
-// Lockedex encima (registro.evoluciones: Kadabra al Nv. 37, Feebas al 20, Espeon con la Piedra Solar en RojoFuego…)
+// (lx/evoluciones-gen3.json y lx/evoluciones-gen4.json, de pret) y los cambios del randomizer de Lockedex
+// encima (registro.evoluciones: Kadabra al Nv. 37, Feebas al 20, Espeon con la Piedra Solar en RojoFuego…)
 import { leerReglas } from './reglas.js'
 import { cargar } from './datos.js'
 import { leerRandom } from './random/registro.js'
@@ -66,6 +66,9 @@ const NIVEL_GEN4 = ['LEVEL', 'LEVEL_ATK_GT_DEF', 'LEVEL_ATK_EQ_DEF', 'LEVEL_ATK_
 const AMISTAD_GEN4 = ['LEVEL_HAPPINESS', 'LEVEL_HAPPINESS_DAY', 'LEVEL_HAPPINESS_NIGHT']
 const SOLO_MACHO = ['LEVEL_MALE', 'USE_ITEM_MALE']
 const SOLO_HEMBRA = ['LEVEL_FEMALE', 'USE_ITEM_FEMALE']
+// El registro del randomizer de DS guarda el método nuevo con su número (pret/pokeplatinum, métodos de
+// evolución; random/aleatorizarDS.js): 4, por nivel; 19, subir de nivel de noche llevando el mismo objeto
+const CAMBIOS_GEN4 = { 4: 'LEVEL', 19: 'LEVEL_WITH_HELD_ITEM_NIGHT' }
 
 const evolucionesGen4 = async (alias, { partidaId, nivel, amistad, es, genero }) => {
   const [d, objetos, movimientos, especies] = await Promise.all([cargar('evoluciones-gen4.json'), cargar('objetos.json'), cargar('movimientos.json'), cargar('especies.json')])
@@ -100,7 +103,17 @@ const evolucionesGen4 = async (alias, { partidaId, nivel, amistad, es, genero })
       USE_ITEM_MALE: t(`${nom(objetos, p)}, si es macho`, `${nom(objetos, p)}, if male`),
       USE_ITEM_FEMALE: t(`${nom(objetos, p)}, si es hembra`, `${nom(objetos, p)}, if female`)
     })[m] || m
-  return (d?.especies?.[alias] || [])
+  const lista = (d?.especies?.[alias] || []).map((x) => [...x])
+  try {
+    for (const e of leerRandom(partidaId)?.evoluciones || []) {
+      const x = e.de === alias && CAMBIOS_GEN4[e.ahora?.[0]] && lista.find((y) => y[2] === e.a && (y[0] === 'TRADE' || y[0] === 'TRADE_WITH_HELD_ITEM'))
+      if (!x) continue
+      x[0] = CAMBIOS_GEN4[e.ahora[0]]
+      // el nivel viene en el registro; el objeto es el de siempre (aquí por su clave, en la ROM por su número)
+      if (x[0] === 'LEVEL') x[1] = e.ahora[1]
+    }
+  } catch {}
+  return lista
     // con el sexo del .sav (DS), solo las que le tocan: Burmy hembra → Wormadam, Kirlia macho → Gallade…
     .filter(([m]) => !(genero === 'f' && SOLO_MACHO.includes(m)) && !(genero === 'm' && SOLO_HEMBRA.includes(m)))
     .map(([m, p, a]) => ({

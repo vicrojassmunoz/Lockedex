@@ -4,6 +4,22 @@ import { getGen } from '$store'
 import { DATA } from '$utils/rewrites'
 import { normalise } from '$utils/string'
 import { datosRunActiva } from '$lib/lockedex/random/datosRun.js'
+import { t } from '$lib/lockedex/idioma.js'
+
+// Una respuesta que no es 200 llega vacía: res.json() reventaba con «Unexpected end of JSON input», sin decir
+// qué se pedía. Y la petición fallida no se queda guardada, para poder reintentar
+const guardadas = new Map()
+const pedirJson = (uri) => {
+  if (!guardadas.has(uri)) {
+    const p = fetch(uri).then((res) => {
+      if (!res.ok) throw new Error(t(`No se pudo cargar ${uri} (respuesta ${res.status})`, `Could not load ${uri} (response ${res.status})`))
+      return res.json()
+    })
+    p.catch(() => guardadas.delete(uri))
+    guardadas.set(uri, p)
+  }
+  return guardadas.get(uri)
+}
 
 const data = {}
 // Lockedex: en una run con ROM aleatoria de Lockedex que cambia los tipos, la Pokédex lleva los tipos de la
@@ -34,14 +50,14 @@ export const fetchData = async () => {
   if (!browser) return
 
   const gen = await getGen()
-  const uri = `${DATA}/pokemon/${gen}.json`
+  // Sin run activa (o recién creada, antes de que esté en la lista) no hay juego: la Pokédex general
+  const uri = gen ? `${DATA}/pokemon/${gen}.json` : `${DATA}/pokemon.json`
 
   if (data[gen]) return conTiposDeRun(data[gen], gen) // Return the raw data if it exists
 
   if (!data[uri]) {
     console.time(`data:${gen}`)
-    data[uri] = fetch(uri) // "Cache" the promise rather than make a new fetch each time
-      .then((res) => res.json())
+    data[uri] = pedirJson(uri) // "Cache" the promise rather than make a new fetch each time
       .then((data) => {
         console.timeLog(`data:${gen}`)
         let result = { idMap: {}, aliasMap: {}, nameMap: {} }
@@ -53,6 +69,7 @@ export const fetchData = async () => {
         console.timeEnd(`data:${gen}`)
         return result
       })
+    data[uri].catch(() => delete data[uri])
   }
 
   data[gen] = await data[uri]
@@ -67,10 +84,8 @@ export const fetchLeague = async (game, starter = 'fire') => {
   const uri = `${DATA}/league/${game}.${starter}.json`
 
   if (league[id]) return league[id]
-  if (!league[uri]) league[uri] = fetch(uri).then((res) => res.json())
-
   console.time(`league:${id}`)
-  league[id] = await league[uri]
+  league[id] = await pedirJson(uri)
   console.timeEnd(`league:${id}`)
   return league[id]
 }
@@ -81,10 +96,8 @@ export const fetchRoute = async (game) => {
 
   const uri = `/api/route/${game}.json`
   if (route[game]) return route[game]
-  if (!route[uri]) route[uri] = fetch(uri).then((res) => res.json())
-
   console.time(`route:${game}`)
-  route[game] = await route[uri]
+  route[game] = await pedirJson(uri)
   console.timeEnd(`route:${game}`)
   return route[game]
 }
@@ -95,10 +108,8 @@ export const fetchTrainers = async (game) => {
 
   const uri = `/api/${game}/trainers.json`
   if (trainers[game]) return trainers[game]
-  if (!trainers[uri]) trainers[uri] = fetch(uri).then((res) => res.json())
-
   console.time(`trainres:${game}`)
-  trainers[game] = await trainers[uri]
+  trainers[game] = await pedirJson(uri)
   console.time(`trainres:${game}`)
   return trainers[game]
 }

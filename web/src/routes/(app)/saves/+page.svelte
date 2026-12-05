@@ -28,6 +28,7 @@
 
 <Modal
   closeButton={false}
+  classBg="modal-positioning"
   styleBg={{ background: 'rgba(0, 0, 0, 0.8)', zIndex: 9999 }}
   styleWindow={{ background: 'transparent !important' }}
   styleContent={{ padding: '0 !important', overflow: 'hidden' }}

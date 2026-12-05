@@ -87,7 +87,10 @@
   $: esDS = analisis?.formato === 'nds'
   $: esPt = analisis?.juego?.familia === 'pt'
   // El juego del que habla la ventana: el de la ROM elegida o, sin ROM, el de la run
-  $: titulo = esPt || (!analisis && juegoRun === 'pt') ? t('Platino', 'Platinum') : esDS || (!analisis && ['d', 'p'].includes(juegoRun)) ? t('Diamante y Perla', 'Diamond and Pearl') : t('3.ª gen', 'Gen 3')
+  // (con una ROM o una run de otro juego, sin inventar: «DS» o nada)
+  $: titulo = analisis
+    ? esPt ? t('Platino', 'Platinum') : esDS ? (analisis.juego?.familia === 'dp' ? t('Diamante y Perla', 'Diamond and Pearl') : 'DS') : t('3.ª gen', 'Gen 3')
+    : juegoRun === 'pt' ? t('Platino', 'Platinum') : ['d', 'p'].includes(juegoRun) ? t('Diamante y Perla', 'Diamond and Pearl') : ['ruby', 'saph', 'em', 'fr', 'lg'].includes(juegoRun) ? t('3.ª gen', 'Gen 3') : ''
 
   $: juegoRun = partida?.juego
   $: coincide = !!(analisis?.juego?.clave && juegoRun && analisis.juego.clave === juegoRun)
@@ -300,6 +303,7 @@
       const an = analizarRom(datosRom)
       const noEs = t('Esa ROM no es la aleatoria de esta run (tiene que ser la que hizo Lockedex y con la que juegas).', 'That ROM is not this run’s random ROM (it must be the one Lockedex made and you play).')
       const x = arreglarRom(datosRom, an, previo, await datosMotor())
+      if (x.indistinguible) return (arreglando = t('No puedo asegurar que no sea tu ROM original, así que no la he tocado.', 'I cannot tell it apart from your original ROM, so it was left untouched.'))
       if (!x.coincide) return (arreglando = noEs)
       const hechos = []
       if (x.habilidades) hechos.push(t(`${x.habilidades} especies sin habilidad`, `${x.habilidades} species without an ability`))
@@ -569,16 +573,49 @@
   // Con una ROM nueva, el emulador guarda en otro archivo (DeSmuME y mGBA lo llaman como la ROM): si la run
   // tenía vinculada la partida de la ROM anterior, se desvincula para que «Vincular .sav» elija la nueva
   let savDesvinculado = ''
+  // La partida desvinculada, para ofrecer copiarla con el nombre de la ROM nueva
+  let savAnterior = null // { ruta, archivo, carpeta, copia (nombre que ha de llevar), hecha, error }
+  let copiando = false
   const base = (ruta) => String(ruta || '').split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toLowerCase()
   const soltarSavViejo = (romAnterior, romNueva) => {
     savDesvinculado = ''
+    savAnterior = null
     try {
       const clave = `lockedex.savruta.${id}`
       const ruta = localStorage.getItem(clave)
       if (!ruta || !romAnterior || base(romAnterior) === base(romNueva) || base(ruta) !== base(romAnterior)) return
       vincularSav(id, null)
       savDesvinculado = ruta.split(/[\\/]/).pop()
+      const ext = savDesvinculado.match(/\.(sav|dsv)$/i)?.[0]
+      if (!ext) return
+      const nombreBase = romNueva.replace(/\.(gba|nds)$/i, '')
+      savAnterior = { ruta, archivo: savDesvinculado, carpeta: ruta.slice(0, ruta.length - savDesvinculado.length - 1), nombreBase, copia: nombreBase + ext, hecha: false, error: '' }
     } catch {}
+  }
+  // Solo al pulsar el botón: copia (no mueve ni sobrescribe) la partida anterior con el nombre de la ROM nueva y
+  // la vincula a la run
+  const copiarSav = async () => {
+    if (!savAnterior || savAnterior.hecha || copiando) return
+    copiando = true
+    let r = null
+    try {
+      r = await lx.copiarSav({ origen: savAnterior.ruta, nombreBase: savAnterior.nombreBase })
+      if (r?.ok) await vincularSav(id, r.ruta)
+    } catch (e) {
+      r = { ok: false, detalle: String(e?.message || e) }
+    }
+    copiando = false
+    savAnterior = {
+      ...savAnterior,
+      hecha: !!r?.ok,
+      error: r?.ok
+        ? ''
+        : r?.motivo === 'existe'
+        ? t(`Ya hay un archivo «${savAnterior.copia}» en esa carpeta y no lo piso. Si lo creó el emulador al abrir la ROM nueva (partida vacía), ciérralo, cámbiale el nombre o bórralo tú y vuelve a pulsar.`, `There is already a file «${savAnterior.copia}» in that folder and I will not overwrite it. If the emulator created it when you opened the new ROM (empty save), close the emulator, rename or delete it yourself and press again.`)
+        : r?.motivo === 'no-existe'
+        ? t(`Ya no encuentro «${savAnterior.archivo}».`, `I can no longer find «${savAnterior.archivo}».`)
+        : t('No se pudo copiar: ', 'Could not copy: ') + (r?.detalle || r?.motivo || '')
+    }
   }
 
   const aplicarRapido = (r) => {
@@ -604,7 +641,7 @@
         {#if previo.rom?.ruta && lx?.mostrarArchivo}<button on:click={() => lx.mostrarArchivo(previo.rom.ruta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
         <button
           on:click={() => (ajustes = { ...ajustes, semilla: previo.semilla, iniciales: { ...ajustes.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true } })}
-          title={t('Para rehacer la misma ROM con lo que haya mejorado Lockedex: con la misma ROM original y los mismos ajustes, sale igual hasta donde no ha cambiado nada. Tu .sav sigue valiendo.', 'To redo the same ROM with Lockedex’s improvements: with the same original ROM and settings, it comes out the same wherever nothing changed. Your save still works.')}>{t('Usar su semilla', 'Use its seed')}</button>
+          title={t('Para rehacer la misma ROM con lo que haya mejorado Lockedex: con la misma ROM original y los mismos ajustes, sale igual hasta donde no ha cambiado nada. Tu partida sigue valiendo: al terminar te ofrezco copiarla con el nombre de la ROM nueva.', 'To redo the same ROM with Lockedex’s improvements: with the same original ROM and settings, it comes out the same wherever nothing changed. Your save still works: when done, I offer to copy it under the new ROM’s name.')}>{t('Usar su semilla', 'Use its seed')}</button>
         {#if previo.formato !== 'nds'}<button on:click={reemparejar} title={t('Si el equipo de algún jefe no era el que te tocó, vuelve a mirarlo con tu ROM original', 'If a boss team was not the one you faced, check again with your original ROM')}>{t('Volver a emparejar los jefes', 'Match bosses again')}</button>
         <button on:click={comprobar} title={t('Compara tu ROM aleatoria con la original y guarda un informe para mandar si algo del juego falla', 'Compares your random ROM with the original and saves a report to send if something in the game breaks')}>{t('Comprobar mi ROM', 'Check my ROM')}</button>{/if}
         <button on:click={quitar}>{t('Quitar de la run', 'Remove from run')}</button>
@@ -642,7 +679,18 @@
         <p>{t('Iniciales: ocultos por el modo sin spoilers (los verás en el juego).', 'Starters: hidden by spoiler-free mode (you will see them in the game).')} <button class="lx-rnd-mini" on:click={() => (verIniciales = true)}>{t('Ver', 'Show')}</button></p>
       {/if}
       {#each resultado.registro.avisos || [] as aviso}<p class="lx-rnd-aviso">⚠ {aviso}</p>{/each}
-      {#if savDesvinculado}
+      {#if savAnterior}
+        <div class="lx-rnd-aviso lx-rnd-copiar">
+          {#if savAnterior.hecha}
+            <p>✓ {t(`He copiado tu partida como «${savAnterior.copia}» y la he vinculado a la run. «${savAnterior.archivo}» sigue como estaba.`, `I copied your save as «${savAnterior.copia}» and linked it to the run. «${savAnterior.archivo}» is untouched.`)}</p>
+          {:else}
+            <p>⚠ {t(`La run tenía vinculada «${savAnterior.archivo}», la partida de la ROM anterior: la he desvinculado. El emulador busca la partida con el nombre de la ROM, así que la nueva no la verá.`, `The run had «${savAnterior.archivo}» linked, the previous ROM’s save: I unlinked it. The emulator looks for a save named after the ROM, so the new one will not see it.`)}</p>
+            <p>{t('Para seguir con tu partida, copia', 'To keep playing your save, copy')} <b>{savAnterior.archivo}</b> {t('con el nombre', 'with the name')} <b>{savAnterior.copia}</b> {t('en la misma carpeta', 'in the same folder')} (<code>{savAnterior.carpeta}</code>). {t('Hazlo antes de abrir la ROM nueva en el emulador. Si vas a empezar de cero, no hace falta.', 'Do it before opening the new ROM in the emulator. If you are starting over, there is no need.')}</p>
+            {#if lx?.copiarSav}<button class="lx-rnd-mini" on:click={copiarSav} disabled={copiando}>{t('Copiar mi partida para esta ROM', 'Copy my save for this ROM')}</button>{/if}
+            {#if savAnterior.error}<p>{savAnterior.error}</p>{/if}
+          {/if}
+        </div>
+      {:else if savDesvinculado}
         <p class="lx-rnd-aviso">⚠ {t(`La run tenía vinculada ${savDesvinculado}, la partida de la ROM anterior: la he desvinculado. Cuando guardes en el emulador con la ROM nueva, pulsa «Vincular .sav» en la partida y elige su archivo nuevo.`, `The run had ${savDesvinculado} linked, the previous ROM’s save: I unlinked it. Once you save in the emulator with the new ROM, press «Link .sav» in the run and choose its new file.`)}</p>
       {/if}
       {#if resultado.guardadoEnRun}
@@ -1053,7 +1101,7 @@
     --lateral: #e6eaf2;
     --rojo: #d83030;
     width: min(940px, calc(100vw - 32px));
-    max-height: calc(100vh - 64px);
+    max-height: calc(100vh - 64px - var(--lx-barra));
     overflow-y: auto;
     background: var(--papel);
     color: var(--texto);
@@ -1122,6 +1170,12 @@
   }
   .lx-rnd-aviso {
     color: #b05010;
+  }
+  .lx-rnd-copiar code {
+    word-break: break-all;
+  }
+  .lx-rnd-copiar button {
+    margin-top: 4px;
   }
   .lx-rnd-error {
     color: #c03828;

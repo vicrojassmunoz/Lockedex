@@ -15,6 +15,15 @@ const BANDERAS = {
   esmeralda: { inicio: 0x1270, medalla: 0x867, campeon: 0x864 }
 }
 
+// El inicial elegido en Esmeralda: VAR_STARTER_MON (0x4023) guarda cuál de las tres Poké Balls fue (0, 1 o 2),
+// no la especie. Las variables van en SaveBlock1 desde 0x139C, de 2 en 2 desde 0x4000 (pret/pokeemerald:
+// include/global.h, constants/vars.h y battle_setup.c, CB2_GiveStarter). Comprobado con un Randomlocke real.
+// Rubí/Zafiro y RojoFuego/VerdeHoja no se leen: falta una partida real con la que comprobarlo (y ojo, en
+// RojoFuego el orden es Bulbasaur, Squirtle, Charmander)
+const INICIAL = {
+  esmeralda: { variable: 0x139c + (0x4023 - 0x4000) * 2, lugar: 16 } // lugar de captura: Ruta 101
+}
+
 // Orden de las subestructuras según personalidad % 24 (G=0, A=1, E=2, M=3)
 export const ORDENES = [
   'GAEM', 'GAME', 'GEAM', 'GEMA', 'GMAE', 'GMEA', 'AGEM', 'AGME', 'AEGM', 'AEMG', 'AMGE', 'AMEG',
@@ -226,5 +235,15 @@ export const leerPartidaGen3 = (buffer, tablas) => {
   // Nombres de las cajas: 14 de 9 bytes justo después de los Pokémon (4 + 14·30·80)
   const nombresCajas = Array.from({ length: 14 }, (_, c) => texto(new Uint8Array(pc.buffer, 4 + 14 * 30 * 80 + c * 9, 9), tablas.caracteres) || `CAJA ${c + 1}`)
 
-  return { juego, entrenador, ubicacion, medallas, campeon, equipo, cajas, huevos, nombresCajas }
+  // otid: ID e ID secreto del jugador. Antes de elegir, la variable vale 0 (la primera Ball), pero entonces
+  // tampoco hay ningún Pokémon que marcar
+  let inicial = null
+  const ini = INICIAL[juego]
+  if (ini) {
+    const o = secciones[1 + Math.floor(ini.variable / DATOS_SECCION)]
+    const indice = o === undefined ? null : u16(v, o + (ini.variable % DATOS_SECCION))
+    if (indice !== null && indice < 3) inicial = { indice, lugar: ini.lugar, otid: u32(v, s0 + 0xa) }
+  }
+
+  return { juego, entrenador, ubicacion, medallas, campeon, equipo, cajas, huevos, nombresCajas, inicial }
 }

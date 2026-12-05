@@ -32,13 +32,18 @@ const leerClave = (clave) => {
 /**
  * Comprueba que una partida leída sea de la run antes de guardarla o aplicar nada, para que el .sav de otra run
  * no cambie especies y equipo. Con preguntar (el usuario la está eligiendo) puede dar por buena la de otro
- * entrenador, por ejemplo la de una ROM nueva. Devuelve { ok } o { ok: false, motivo (texto para el usuario) }
+ * entrenador, por ejemplo la de una ROM nueva. Con apuntar a false solo se comprueba, sin recordar al dueño
+ * (para quien no vincula la partida). Devuelve { ok } o { ok: false, motivo (texto para el usuario) }
  */
-export const admitirSav = (partida, sav, preguntar = false) => {
+export const admitirSav = (partida, sav, preguntar = false, apuntar = true) => {
   if (!partida?.id) return { ok: true }
   const esperado = SAV_DE_JUEGO[partida.juego]
   if (esperado && sav.juego !== esperado)
     return { ok: false, motivo: t('Esa partida es de otro juego distinto al de esta run: no se ha tocado nada.', 'That save is from a different game than this run: nothing was changed.') }
+  // Los ROM hacks de DS (Renegade Platinum…) guardan como el original pero cambian sus datos: con las tablas de
+  // Platino saldrían mal
+  if (!esperado && sav.gen === 4)
+    return { ok: false, motivo: t('En esta run no puedo leer partidas de DS: solo las de Diamante, Perla y Platino sin modificar (un ROM hack como Renegade Platinum cambia los datos y saldrían mal). No se ha tocado nada.', 'I cannot read DS saves in this run: only unmodified Diamond, Pearl and Platinum (a ROM hack like Renegade Platinum changes the data and they would be wrong). Nothing was changed.') }
   const antes = leerClave(claveDuenoSav(partida.id)) || duenoDe(leerClave(claveSav(partida.id)))
   const ahora = duenoDe(sav)
   const conCapturas = Object.entries(partida.datos || {}).some(([k, e]) => !k.startsWith('__') && e?.pokemon)
@@ -55,7 +60,7 @@ export const admitirSav = (partida, sav, preguntar = false) => {
 Is it the new save of this run (for example, from a new ROM)? If you accept, the run will be updated from it.`)))
       return { ok: false, motivo }
   }
-  if (ahora) localStorage.setItem(claveDuenoSav(partida.id), JSON.stringify(ahora))
+  if (ahora && apuntar) localStorage.setItem(claveDuenoSav(partida.id), JSON.stringify(ahora))
   return { ok: true }
 }
 
@@ -181,17 +186,52 @@ export const emparejarTodos = (entradas, candidatos, linea = null, usados = new 
   return pares
 }
 
-// Qué Pokémon del .sav es cada entrada de la run (lugar → Pokémon del .sav)
-export const emparejarRun = (sav, datos = {}, linea = null) => {
-  const m = new Map()
-  if (!sav) return m
+const paresDeRun = (sav, datos, linea) => {
+  if (!sav) return []
   const todos = [...(sav.equipo || []).map((x) => ({ ...x, enEquipo: true })), ...(sav.cajas || [])]
   const entradas = Object.entries(datos || {})
     .filter(([k, e]) => !k.startsWith('__') && e?.pokemon)
     .map(([k, e]) => ({ ...e, lugar: k }))
-  for (const [e, { s }] of emparejarTodos(entradas, todos, linea)) m.set(e.lugar, s)
-  return m
+  return [...emparejarTodos(entradas, todos, linea)]
 }
+
+// Qué Pokémon del .sav es cada entrada de la run (lugar → Pokémon del .sav)
+export const emparejarRun = (sav, datos = {}, linea = null) => new Map(paresDeRun(sav, datos, linea).map(([e, { s }]) => [e.lugar, s]))
+
+// Iniciales de Esmeralda sin aleatorizar, en el orden de sus Poké Balls (pret/pokeemerald, starter_choose.c)
+const INICIALES_ESMERALDA = ['treecko', 'torchic', 'mudkip']
+
+/**
+ * El Pokémon concreto que es tu inicial, según lo que el juego apuntó al elegirlo (sav.inicial, de los
+ * lectores). Es el de la línea de esa especie, con tu ID de entrenador, conocido a nivel 5 en el lugar donde
+ * se recibe. Devuelve { pv, otid }, o null si no hay ninguno o hay más de uno (ante la duda no se marca).
+ * iniciales: los del registro de la ROM aleatoria; solo hacen falta cuando el juego guarda la posición y no la
+ * especie (Esmeralda). Las copias del .sav leídas por versiones anteriores no traen el dato
+ */
+export const inicialDelSav = (sav, linea = null, iniciales = []) => {
+  const x = sav?.inicial
+  if (!x) return null
+  const especie = x.indice === undefined ? x.especie : (iniciales?.length ? iniciales : INICIALES_ESMERALDA)[x.indice]
+  if (!especie) return null
+  const familia = linea?.(especie)
+  const suyos = [...(sav.equipo || []), ...(sav.cajas || [])].filter(
+    (c) =>
+      c?.pv !== undefined &&
+      c.otid === x.otid &&
+      +c.nivelCaptura === 5 &&
+      c.idLugarCaptura === x.lugar &&
+      (norm(c.especie) === norm(especie) || (!!familia && linea(c.especie) === familia))
+  )
+  return suyos.length === 1 ? { pv: suyos[0].pv, otid: suyos[0].otid } : null
+}
+
+// Se compara por personalidad y entrenador: las listas del .sav guardan copias
+export const esElInicial = (inicial, s) => !!inicial && !!s && s.pv === inicial.pv && s.otid === inicial.otid
+
+// En qué entrada de la run está el inicial; solo si se reconoce con seguridad (un parecido por especie o mote
+// no basta para ponerle la marca a otra entrada)
+export const lugarDelInicial = (sav, datos, linea, inicial) =>
+  paresDeRun(sav, datos, linea).find(([, { s, fuerte }]) => fuerte && esElInicial(inicial, s))?.[0].lugar ?? null
 
 const ficha = (pkdx, encuentro, sav, objs = null) => ({
   nombre: encuentro?.nickname || sav?.mote || pkdx?.name || encuentro?.pokemon,

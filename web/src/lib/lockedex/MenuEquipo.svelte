@@ -6,7 +6,7 @@
   import { createEventDispatcher } from 'svelte'
   import { PIcon, Icon } from '$c/core'
   import { Physical, Special, Status } from '$icons'
-  import { claseVista } from './genVista.js'
+  import { claseVista, tipoVista } from './genVista.js'
   import { createImgUrl, UNOWN } from '$utils/rewrites'
   import { marco, bola, TIPO_GBA } from './gba.js'
   import { efectoNaturaleza } from './naturalezas.js'
@@ -245,11 +245,12 @@
 
       <div class="lx-gf-panel lx-gf-movs" style={MARCOS.panel}>
         {#each elegido.moves || [] as m}
+          {@const tipoMov = tipoVista(m.name, m.type)}
           <div class="lx-gf-mov">
             <span class="lx-gf-mov-nombre cursor-help" data-lx-mov={m.name} data-lx-pot={m.power || ''}>{m.name}</span>
             <span class="lx-gf-mov-datos">
-              <span class="lx-gf-tipo" style="--c:{colorTipo(m.type)}">{traducirNombre(mayus(m.type))}</span>
-              {#if ICONO_CLASE[claseVista(m.damage_class, m.type)]}<Icon inline icon={ICONO_CLASE[claseVista(m.damage_class, m.type)]} class="lx-gf-clase" />{/if}
+              <span class="lx-gf-tipo" style="--c:{colorTipo(tipoMov)}">{traducirNombre(mayus(tipoMov))}</span>
+              {#if ICONO_CLASE[claseVista(m.damage_class, tipoMov)]}<Icon inline icon={ICONO_CLASE[claseVista(m.damage_class, tipoMov)]} class="lx-gf-clase" />{/if}
               <span class="lx-gf-pot"><small>{t('POT', 'PWR')}</small>{m.power || '—'}</span>
             </span>
           </div>

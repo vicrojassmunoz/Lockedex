@@ -318,7 +318,8 @@
     align-items: center;
     gap: 12px;
     padding: 0 12px;
-    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px);
+    /* hueco para los botones de ventana (BotonesVentana.svelte) */
+    padding-right: calc(var(--lx-botones-ventana, 0px) + 14px);
     background: linear-gradient(180deg, var(--lx-rojo-claro) 0%, var(--lx-rojo) 45%, #c10826 100%);
     color: #fff;
     user-select: none;
@@ -731,21 +732,38 @@
     font-size: 18px;
   }
 
-  /* Ventanas medianas y estrechas */
-  @media (max-width: 1180px) {
+  /* Ventanas medianas y estrechas. Los cortes cuentan con el hueco de los botones de ventana */
+  @media (max-width: 1340px) {
+    .lx-exp {
+      width: 232px;
+    }
+  }
+  @media (max-width: 1260px) {
     .lx-exp {
       width: 190px;
     }
     .lx-exp-etq {
       display: none;
     }
-  }
-  @media (max-width: 1080px) {
     .lx-marca {
       display: none;
     }
   }
-  @media (max-width: 900px) {
+  @media (max-width: 1100px) {
+    .lx-barra {
+      gap: 8px;
+    }
+    .lx-luces {
+      display: none;
+    }
+    .lx-enlaces a {
+      padding: 4px 7px 3px;
+    }
+    .lx-exp {
+      width: 150px;
+    }
+  }
+  @media (max-width: 980px) {
     .lx-enlaces {
       display: none;
     }
@@ -753,13 +771,28 @@
       display: block;
     }
   }
-  @media (max-width: 640px) {
-    .lx-exp {
-      width: 92px;
-      padding-right: 6px;
+  @media (max-width: 720px) {
+    .lx-barra {
+      gap: 7px;
+      padding-left: 8px;
     }
-    .lx-exp-pista {
+    .lx-logo-bloque {
+      gap: 8px;
+    }
+    .lx-acciones {
+      gap: 4px;
+    }
+    /* en ventanas estrechas la barra de experiencia se queda en las medallas y el nivel máximo */
+    .lx-exp {
+      width: auto;
+      gap: 0;
+      padding: 4px;
+    }
+    .lx-exp-caja {
       display: none;
+    }
+    .lx-exp-cap {
+      margin-left: 4px;
     }
     .lx-luces {
       display: none;
@@ -768,6 +801,17 @@
       left: 12px;
       right: 12px;
       max-width: none;
+    }
+  }
+  /* ventana al mínimo y además con zoom: la partida sigue a mano en el menú de secciones */
+  @media (max-width: 470px) {
+    .lx-exp {
+      display: none;
+    }
+  }
+  @media (max-width: 420px) {
+    .lx-logo-bloque {
+      display: none;
     }
   }
 </style>

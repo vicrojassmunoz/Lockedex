@@ -288,7 +288,6 @@ let compacto = null
 let origen = null
 
 const ROJO = '#dc0a2d'
-const ALTO_BARRA = 52
 
 app.userAgentFallback = `${app.userAgentFallback} Lockedex/${app.getVersion()}`
 
@@ -360,6 +359,40 @@ const protegerNavegacion = (v) => {
   v.on('page-title-updated', (e) => e.preventDefault())
 }
 
+// Botones de ventana propios (minimizar, maximizar y cerrar). Cada aviso actúa sobre la ventana que lo
+// manda, sea la principal o la compacta
+const estadoDeVentana = (v) => ({
+  maximizada: v.isMaximized(),
+  pantallaCompleta: v.isFullScreen(),
+  maximizable: v.isMaximizable()
+})
+
+// El icono tiene que cambiar también cuando se maximiza sin pulsar el botón: doble clic en la barra,
+// Win+flechas, arrastrar la ventana o F11
+const avisarEstadoVentana = (v) => {
+  const avisar = () => {
+    if (!v.isDestroyed()) v.webContents.send('lx:ventana-cambio', estadoDeVentana(v))
+  }
+  for (const suceso of ['maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen']) v.on(suceso, avisar)
+}
+
+const ventanaDe = (e) => BrowserWindow.fromWebContents(e.sender)
+
+ipcMain.handle('lx:ventana-estado', (e) => {
+  const v = ventanaDe(e)
+  return v ? estadoDeVentana(v) : null
+})
+ipcMain.on('lx:ventana-minimizar', (e) => ventanaDe(e)?.minimize())
+ipcMain.on('lx:ventana-maximizar', (e) => {
+  const v = ventanaDe(e)
+  if (!v) return
+  if (v.isFullScreen()) v.setFullScreen(false)
+  else if (v.isMaximized()) v.unmaximize()
+  else if (v.isMaximizable()) v.maximize()
+})
+// close() y no destroy(): así la ventana principal guarda antes de cerrarse, como con el botón de Windows
+ipcMain.on('lx:ventana-cerrar', (e) => ventanaDe(e)?.close())
+
 const crearVentana = () => {
   const estado = leerEstadoVentana()
   ventana = new BrowserWindow({
@@ -372,8 +405,8 @@ const crearVentana = () => {
     title: NOMBRE,
     icon: path.join(__dirname, 'icono.png'),
     backgroundColor: ROJO,
+    // sin los botones de Windows: los pinta la propia app (BotonesVentana.svelte)
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: ROJO, symbolColor: '#ffffff', height: ALTO_BARRA - 4 },
     show: false,
     webPreferences: opcionesWeb()
   })
@@ -383,6 +416,7 @@ const crearVentana = () => {
   ventana.once('ready-to-show', () => ventana.show())
   protegerNavegacion(ventana)
   vigilarErrores(ventana, 'ventana')
+  avisarEstadoVentana(ventana)
 
   let cerrando = false
   ventana.on('close', async (e) => {
@@ -431,13 +465,13 @@ const alternarCompacto = () => {
     backgroundColor: ROJO,
     alwaysOnTop: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: ROJO, symbolColor: '#ffffff', height: 34 },
     skipTaskbar: false,
     webPreferences: opcionesWeb(['--lx-compacto'])
   })
   compacto.setAlwaysOnTop(true, 'floating')
   protegerNavegacion(compacto)
   vigilarErrores(compacto, 'compacto')
+  avisarEstadoVentana(compacto)
   compacto.on('close', () => {
     if (!compacto.isDestroyed()) guardarConfig({ compacto: compacto.getBounds() })
   })
@@ -687,6 +721,21 @@ ipcMain.handle('lx:arreglar-rom', async (_e, { ruta, datos }) => {
   } catch (e) {
     // en Windows falla si el emulador tiene la ROM abierta y bloqueada
     return { ok: false, motivo: e?.code === 'EBUSY' || e?.code === 'EPERM' ? 'abierta' : 'error', detalle: String(e?.message || e) }
+  }
+})
+
+// Copia de la partida del emulador con el nombre de una ROM nueva, en su misma carpeta («Usar su semilla»: el
+// emulador busca la partida con el nombre de la ROM). Nunca pisa un archivo, ni mueve ni borra nada
+ipcMain.handle('lx:copiar-sav', async (_e, { origen, nombreBase } = {}) => {
+  try {
+    if (typeof origen !== 'string' || !path.isAbsolute(origen) || !/\.(sav|dsv)$/i.test(origen) || !fs.existsSync(origen) || !fs.statSync(origen).isFile()) return { ok: false, motivo: 'no-existe' }
+    if (typeof nombreBase !== 'string' || !nombreBase.trim() || /[\\/:*?"<>|\x00-\x1f]/.test(nombreBase) || /^\.+$/.test(nombreBase) || nombreBase.length > 200) return { ok: false, motivo: 'nombre' }
+    const destino = path.join(path.dirname(origen), nombreBase + path.extname(origen))
+    if (path.dirname(path.resolve(destino)) !== path.dirname(path.resolve(origen))) return { ok: false, motivo: 'nombre' }
+    await fsp.copyFile(origen, destino, fs.constants.COPYFILE_EXCL)
+    return { ok: true, ruta: destino, nombre: path.basename(destino) }
+  } catch (e) {
+    return { ok: false, motivo: e?.code === 'EEXIST' ? 'existe' : 'error', detalle: String(e?.message || e) }
   }
 })
 

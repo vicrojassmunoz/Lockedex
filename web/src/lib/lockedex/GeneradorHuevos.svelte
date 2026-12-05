@@ -2,12 +2,12 @@
   // Generador de Egglocke: huevos al azar del juego de la run y, en la 3.ª gen y Platino, directos al PC del .sav
   import { onMount, getContext } from 'svelte'
   import { leerPartida } from './partida.js'
-  import { claveRutaSav } from './equipo.js'
+  import { claveRutaSav, admitirSav } from './equipo.js'
   import { generarHuevos, paraSavGen3, paraSavGen4, leerHuevosRun, guardarHuevosRun, JUEGOS_GEN3, JUEGOS_GEN4 } from './egglocke.js'
   import { meterHuevos, huecosLibres, juegoDelSav, VERSION_JUEGO } from './sav/huevosGen3.js'
   import * as ds from './sav/huevosGen4.js'
   import { juegoDeDS } from './sav/gen4.js'
-  import { tablasGen4 } from './sav/leer.js'
+  import { tablasGen4, leerPartidaSav } from './sav/leer.js'
   import { tipos as tiposEs } from './datos.js'
   import { leerRandom } from './random/registro.js'
   import { t, idioma, traducirNombre } from './idioma.js'
@@ -86,18 +86,30 @@
   }
   const SAV_DE = { fr: 'rfvh', lg: 'rfvh', ruby: 'rz', saph: 'rz', em: 'esmeralda', pt: 'pt' }
 
+  // De quién es: no se meten huevos en la partida de otra run. Solo se comprueba (aquí no se vincula nada,
+  // así que tampoco se cambia el dueño apuntado)
+  const comprobarDueno = async (s) => {
+    if (!s?.libres || s.juegoSav !== SAV_DE[partida?.juego]) return s
+    try {
+      const admitida = admitirSav(leerPartida(id), await leerPartidaSav(s.buffer), false, false)
+      return admitida.ok ? s : { ...s, ajena: admitida.motivo }
+    } catch {
+      return { ...s, libres: null }
+    }
+  }
+
   const cargarVinculado = async () => {
     const ruta = localStorage.getItem(claveRutaSav(id))
     if (!ruta || !window.lockedex?.leerSav) return
-    sav = prepararSav(await window.lockedex.leerSav(ruta))
+    sav = await comprobarDueno(prepararSav(await window.lockedex.leerSav(ruta)))
   }
   const elegirSav = async () => {
     if (!window.lockedex?.elegirSav) return (error = t('Esto solo funciona en la aplicación de escritorio.', 'This only works in the desktop app.'))
     const r = await window.lockedex.elegirSav()
     if (r?.ruta) localStorage.setItem('lockedex.ultimaRutaSav', r.ruta)
-    if (r) sav = prepararSav(r)
+    if (r) sav = await comprobarDueno(prepararSav(r))
   }
-  $: savValido = sav && sav.libres && sav.juegoSav === SAV_DE[partida?.juego]
+  $: savValido = sav && sav.libres && !sav.ajena && sav.juegoSav === SAV_DE[partida?.juego]
   $: libresDesde = savValido ? sav.libres.filter((h) => h.caja >= desdeCaja).length : 0
   $: pendientesSav = guardado?.sav ? 0 : lista.length
 
@@ -107,10 +119,11 @@
     ocupado = true
     try {
       // Se vuelve a leer justo antes, por si el juego ha guardado desde que se abrió la ventana
-      const fresco = prepararSav(await window.lockedex.leerSav(sav.ruta))
+      const fresco = await comprobarDueno(prepararSav(await window.lockedex.leerSav(sav.ruta)))
       if (!fresco?.libres) throw new Error(t('No se pudo volver a leer la partida.', 'Could not re-read the save.'))
       // se mira otra vez el juego: la partida puede haber cambiado desde que se eligió
       if (fresco.juegoSav !== SAV_DE[partida.juego]) throw new Error(t('Esa partida no es del juego de esta run.', 'That save is not from this run’s game.'))
+      if (fresco.ajena) throw new Error(fresco.ajena)
       let r
       if (enDS) {
         const datos = await paraSavGen4(lista, { rapida: opciones.rapida, movimientosHuevo: opciones.movimientosHuevo, random })
@@ -138,7 +151,7 @@
         `¡Hecho! ${lista.length} huevos en ${cajas.length > 1 ? `las cajas ${cajas[0]}–${cajas[cajas.length - 1]}` : `la caja ${cajas[0]}`}. Copia de seguridad: ${w.nombreCopia}`,
         `Done! ${lista.length} eggs in box${cajas.length > 1 ? `es ${cajas[0]}–${cajas[cajas.length - 1]}` : ` ${cajas[0]}`}. Backup: ${w.nombreCopia}`
       )
-      sav = prepararSav(await window.lockedex.leerSav(fresco.ruta))
+      sav = await comprobarDueno(prepararSav(await window.lockedex.leerSav(fresco.ruta)))
     } catch (e) {
       error = String(e?.message || e)
     } finally {
@@ -238,7 +251,7 @@
               <p>{t('No hay un .sav vinculado a esta run.', 'No .sav is linked to this run.')} <button on:click={elegirSav}>{t('Elegir .sav…', 'Choose .sav…')}</button></p>
             {:else if !savValido}
               <p class="lx-gh-error">
-                {sav.libres ? t('Esa partida no es del juego de esta run.', 'That save is not from this run’s game.') : t('No parece una partida válida.', 'It does not look like a valid save.')}
+                {sav.ajena || (sav.libres ? t('Esa partida no es del juego de esta run.', 'That save is not from this run’s game.') : t('No parece una partida válida.', 'It does not look like a valid save.'))}
                 <button on:click={elegirSav}>{t('Elegir otro…', 'Choose another…')}</button>
               </p>
             {:else}
@@ -281,7 +294,7 @@
 <style>
   .lx-gh {
     width: min(720px, calc(100vw - 32px));
-    max-height: calc(100vh - 64px);
+    max-height: calc(100vh - 64px - var(--lx-barra));
     overflow-y: auto;
     background: #f8f8f0;
     color: #303840;

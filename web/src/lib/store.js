@@ -90,6 +90,15 @@ export const getGameStore = (id) => {
   return gameStoreCache[id]
 }
 
+// La ventana principal y la compacta comparten localStorage, pero cada una tiene su copia de la run en memoria:
+// cuando la otra escribe, la copia se pone al día para que la siguiente edición no deshaga lo suyo
+if (browser)
+  window.addEventListener('storage', (e) => {
+    const store = e.key?.startsWith('nuzlocke.') && gameStoreCache[e.key.slice('nuzlocke.'.length)]
+    const actual = store && localStorage.getItem(e.key)
+    if (actual) store.set(actual)
+  })
+
 export const createGame =
   (name, game, initData = '{}') =>
   (payload) => {

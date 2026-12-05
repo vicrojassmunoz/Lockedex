@@ -7,6 +7,7 @@
 // Luego se cifra (clave = personalidad XOR ID del entrenador, subestructuras en el orden de personalidad
 // % 24), se pone su suma de verificación y se recalculan las de las secciones del PC que cambian. Se
 // escribe en la ranura de guardado más reciente, que es la que carga el juego.
+import { t } from '../idioma.js'
 import { TAM_SECCION, TAM_PC, ORDENES, leerSecciones } from './gen3.js'
 
 const TAM_CAJA = 30
@@ -163,14 +164,14 @@ export const leerHuevo = (bytes) => {
 export const meterHuevos = (buffer, huevos, { version = 4, desdeCaja = 0 } = {}) => {
   const bytes = new Uint8Array(buffer.slice(0))
   const secciones = leerSecciones(bytes.buffer)
-  if (!secciones) throw new Error('No parece una partida de Rubí, Zafiro, Esmeralda, RojoFuego o VerdeHoja.')
+  if (!secciones) throw new Error(t('No parece una partida de Rubí, Zafiro, Esmeralda, RojoFuego o VerdeHoja.', 'This does not look like a Ruby, Sapphire, Emerald, FireRed or LeafGreen save.'))
   const v = new DataView(bytes.buffer)
   const s0 = secciones[0]
   const entrenador = { id32: v.getUint32(s0 + 0x0a, true), nombre: bytes.slice(s0, s0 + 7), chica: !!bytes[s0 + 8] }
   const pc = juntarPC(bytes, secciones)
   const libres = []
   for (let c = desdeCaja; c < CAJAS; c++) for (let i = 0; i < TAM_CAJA; i++) if (vacio(pc, hueco(c, i))) libres.push({ caja: c, hueco: i })
-  if (libres.length < huevos.length) throw new Error(`Solo hay ${libres.length} huecos libres desde esa caja y son ${huevos.length} huevos.`)
+  if (libres.length < huevos.length) throw new Error(t(`Solo hay ${libres.length} huecos libres desde esa caja y son ${huevos.length} huevos.`, `There are only ${libres.length} free slots from that box and there are ${huevos.length} eggs.`))
   const colocados = huevos.map((h, indice) => {
     const sitio = libres[indice]
     const { bytes: b } = crearHuevo(h, entrenador, version)
@@ -182,7 +183,7 @@ export const meterHuevos = (buffer, huevos, { version = 4, desdeCaja = 0 } = {})
   const pc2 = juntarPC(bytes, leerSecciones(bytes.buffer))
   for (const c of colocados) {
     const h = leerHuevo(pc2.subarray(hueco(c.caja, c.hueco), hueco(c.caja, c.hueco) + TAM_BOX_MON))
-    if (!h.sumaOk || !h.huevo || h.interna !== huevos[c.indice].interna) throw new Error('La comprobación del huevo escrito ha fallado: no se guarda nada.')
+    if (!h.sumaOk || !h.huevo || h.interna !== huevos[c.indice].interna) throw new Error(t('La comprobación del huevo escrito ha fallado: no se guarda nada.', 'The check of the written egg failed: nothing was saved.'))
   }
   return { buffer: bytes.buffer, colocados }
 }

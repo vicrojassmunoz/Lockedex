@@ -7,6 +7,19 @@ contextBridge.exposeInMainWorld('lockedex', {
   // clave de este arranque para leer y guardar las partidas (la usa el guardado de app.html)
   claveEstado: process.argv.find((a) => a.startsWith('--lx-clave='))?.split('=')[1] || '',
 
+  // Botones de ventana propios: actúan sobre la ventana que los pulsa
+  ventana: {
+    minimizar: () => ipcRenderer.send('lx:ventana-minimizar'),
+    alternarMaximizar: () => ipcRenderer.send('lx:ventana-maximizar'),
+    cerrar: () => ipcRenderer.send('lx:ventana-cerrar'),
+    estado: () => ipcRenderer.invoke('lx:ventana-estado'),
+    alCambiar: (cb) => {
+      const f = (_e, estado) => cb(estado)
+      ipcRenderer.on('lx:ventana-cambio', f)
+      return () => ipcRenderer.removeListener('lx:ventana-cambio', f)
+    }
+  },
+
   // Acciones del menú: copia, restaurar, carpeta, acerca, compacto, ...
   accion: (nombre, datos) => ipcRenderer.invoke('lx:accion', nombre, datos),
 
@@ -14,6 +27,7 @@ contextBridge.exposeInMainWorld('lockedex', {
   elegirSav: () => ipcRenderer.invoke('lx:elegir-sav'),
   leerSav: (ruta) => ipcRenderer.invoke('lx:leer-sav', ruta),
   escribirSav: (datos) => ipcRenderer.invoke('lx:escribir-sav', datos),
+  copiarSav: (datos) => ipcRenderer.invoke('lx:copiar-sav', datos),
   vigilarSav: (ruta) => ipcRenderer.invoke('lx:vigilar-sav', ruta),
 
   // Randomizer: ROM de la 3.ª gen (la aleatorizada se guarda al lado, la original no se toca)

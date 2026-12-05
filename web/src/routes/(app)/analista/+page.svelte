@@ -1,5 +1,5 @@
 <script>
-  import { ponerGenAnalista } from '$lib/lockedex/genVista.js'
+  import { ponerGenAnalista, tipoVista } from '$lib/lockedex/genVista.js'
   import { onDestroy as alSalirGen } from 'svelte'
   alSalirGen(() => ponerGenAnalista(null))
   // Modo Analista: prepara cualquier combate sin necesidad de tener una partida
@@ -126,14 +126,14 @@
     const m = movs[norm(nombre)]
     return m ? (es ? m.es : m.en) : nombre
   }
-  const colorMov = (nombre) => COLOR_TIPO[movs[norm(nombre)]?.tipo] || '#888'
+  const colorMov = (nombre) => COLOR_TIPO[tipoVista(nombre, movs[norm(nombre)]?.tipo, info?.gen)] || '#888'
   const pct = (x) => Math.round(Math.min(x, 9.99) * 100)
 
   // --- Carga de datos al cambiar de juego o de inicial
   const cargarJuego = async () => {
     if (!info) return
     ;[datosCalc, pokedex, rutas] = await Promise.all([A.cargarCalc(info.gen), A.cargarPokedex(clave), cargarRutas(info.lid)])
-    ponerGenAnalista(info.gen)
+    ponerGenAnalista(info.gen, info.romhack)
     liga = await cargarLiga(clave, inicial)
     if (jefeValor && !liga[jefeValor]) jefeValor = ''
   }

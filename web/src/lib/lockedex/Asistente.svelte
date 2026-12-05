@@ -9,6 +9,7 @@
   import { aprendizaje, movimientos, clavePokemon, norm } from './datos.js'
   import { idioma } from './idioma.js'
   import { COLOR_TIPO } from './colores.js'
+  import { tipoVista } from './genVista.js'
   import { leerReglas, recordatorios, capDelCombate } from './reglas.js'
   import { leerParejas, parejaDe } from './parejas.js'
   import { datosRun } from './random/datosRun.js'
@@ -219,7 +220,7 @@
               <p class="lx-sub">{es ? 'Movimientos actuales' : 'Current moves'}</p>
               <div class="lx-movs">
                 {#each m.actuales as mv}
-                  <span data-lx-mov={mv.en} style="--c:{COLOR_TIPO[mv.tipo]}">{es ? mv.es : mv.en}</span>
+                  <span data-lx-mov={mv.en} style="--c:{COLOR_TIPO[tipoVista(mv.en, mv.tipo)] || '#69a190'}">{es ? mv.es : mv.en}</span>
                 {/each}
               </div>
             {/if}
@@ -227,7 +228,7 @@
               <p class="lx-sub">{es ? 'Aprenderá antes del combate' : 'Will learn before the fight'}</p>
               <div class="lx-movs">
                 {#each m.proximos as x}
-                  <span data-lx-mov={x.m.en} style="--c:{COLOR_TIPO[x.m.tipo]}"><small>{x.nv}</small>{es ? x.m.es : x.m.en}</span>
+                  <span data-lx-mov={x.m.en} style="--c:{COLOR_TIPO[tipoVista(x.m.en, x.m.tipo)] || '#69a190'}"><small>{x.nv}</small>{es ? x.m.es : x.m.en}</span>
                 {/each}
               </div>
             {:else if m.nivel}
@@ -237,7 +238,7 @@
               <p class="lx-sub">{es ? 'Movimientos probables al nivel máximo' : 'Likely moves at the cap'}</p>
               <div class="lx-movs">
                 {#each m.probables as x}
-                  <span data-lx-mov={x.m.en} style="--c:{COLOR_TIPO[x.m.tipo]}"><small>{x.nv}</small>{es ? x.m.es : x.m.en}</span>
+                  <span data-lx-mov={x.m.en} style="--c:{COLOR_TIPO[tipoVista(x.m.en, x.m.tipo)] || '#69a190'}"><small>{x.nv}</small>{es ? x.m.es : x.m.en}</span>
                 {/each}
               </div>
             {/if}
@@ -251,7 +252,7 @@
 <style>
   .lx-asistente {
     width: min(880px, calc(100vw - 48px));
-    max-height: calc(100vh - 120px);
+    max-height: calc(100vh - 120px - var(--lx-barra));
     overflow: auto;
     background: #fbfbf7;
     color: #1b1b1f;

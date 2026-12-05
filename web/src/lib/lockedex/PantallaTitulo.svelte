@@ -466,13 +466,12 @@
     filter: brightness(0);
     opacity: 0.14;
   }
+  /* en su propia fila: flotando a la derecha pisaban el nombre de la run y el del jugador */
   .lx-tit-equipo {
-    position: absolute;
-    right: 10px;
-    top: 34px;
     display: grid;
-    grid-template-columns: repeat(3, 40px);
-    gap: 4px 4px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    margin: 20px 0 4px;
   }
   .lx-tit-bota {
     display: flex;
@@ -505,13 +504,6 @@
   @media (prefers-reduced-motion: reduce) {
     .lx-tit-bota {
       animation: none;
-    }
-  }
-  @media (max-width: 520px) {
-    .lx-tit-equipo {
-      position: static;
-      margin: 4px 0 2px 6px;
-      grid-template-columns: repeat(6, 34px);
     }
   }
 
