@@ -30,7 +30,7 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   const lista = []
   const todos = [...(sav.equipo || []).map((p) => ({ ...p, enEquipo: true })), ...(sav.cajas || [])]
 
-  const pares = emparejarTodos(resumen.encuentros, todos, linea, usados)
+  const pares = emparejarTodos(resumen.encuentros, todos, linea, usados, { egglocke })
   for (const e of resumen.encuentros) {
     if (!pares.has(e)) continue
     // «dudoso»: reconocido solo por el mote o por la especie; no se aplica sin que lo confirmes
@@ -129,8 +129,10 @@ const recordarQuienEs = ({ datos, partida, sav, cambios, linea }) => {
   const poner = (lugar, s) => {
     if (s?.pv === undefined) return
     const actual = datos[lugar] || (partida.datos || {})[lugar]
-    if (!actual || (actual.pv === s.pv && actual.otid === s.otid)) return
-    datos[lugar] = { ...actual, ...datos[lugar], pv: s.pv, otid: s.otid }
+    // «nacido»: la personalidad apuntada es la de lo que salió del huevo, no la de un capturado anterior
+    const nacido = +s.nivelCaptura === 0
+    if (!actual || (actual.pv === s.pv && actual.otid === s.otid && !!actual.nacido === nacido)) return
+    datos[lugar] = { ...actual, ...datos[lugar], pv: s.pv, otid: s.otid, nacido }
   }
   cambios.forEach((c) => c.lugar && poner(c.lugar, c.s))
   const juntos = { ...(partida.datos || {}), ...datos }
@@ -139,7 +141,8 @@ const recordarQuienEs = ({ datos, partida, sav, cambios, linea }) => {
     .map(([lugar, e]) => ({ ...e, lugar }))
   const todos = [...(sav.equipo || []), ...(sav.cajas || [])]
   const elegidos = new Set(cambios.map((c) => c.lugar))
-  for (const [e, { s, fuerte }] of emparejarTodos(entradas, todos, linea)) if (fuerte && !elegidos.has(e.lugar)) poner(e.lugar, s)
+  const egglocke = !!leerReglas(partida.id)?.egglocke
+  for (const [e, { s, fuerte }] of emparejarTodos(entradas, todos, linea, new Set(), { egglocke })) if (fuerte && !elegidos.has(e.lugar)) poner(e.lugar, s)
 }
 
 // Junta los cambios elegidos en un parche para la run (varios cambios del mismo lugar se suman) y deja

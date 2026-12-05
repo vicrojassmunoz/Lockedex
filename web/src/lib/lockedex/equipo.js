@@ -129,16 +129,55 @@ const comparaciones = (linea) => {
 // Qué Pokémon del .sav es cada entrada: se reparten primero todos los reconocimientos seguros y después los
 // dudosos, para que una entrada no se quede con el Pokémon que otra reconoce mejor.
 // Devuelve Map(entrada → { s, fuerte }); los asignados quedan en «usados»
-export const emparejarTodos = (entradas, candidatos, linea = null, usados = new Set()) => {
+export const emparejarTodos = (entradas, candidatos, linea = null, usados = new Set(), { egglocke = false } = {}) => {
   const pares = new Map()
-  for (const [fuerte, coincide] of comparaciones(linea))
+  const asignar = (e, s, fuerte) => {
+    usados.add(s)
+    pares.set(e, { s, fuerte })
+  }
+  const pasada = ([fuerte, coincide]) => {
     for (const e of entradas) {
       if (pares.has(e) || !seEmpareja(e)) continue
       const s = candidatos.find((x) => !usados.has(x) && coincide(e, x))
-      if (!s) continue
-      usados.add(s)
-      pares.set(e, { s, fuerte })
+      if (s) asignar(e, s, fuerte)
     }
+  }
+  const todas = comparaciones(linea)
+  todas.filter(([fuerte]) => fuerte).forEach(pasada)
+  // Egglocke: lo que salió del huevo figura en la partida donde nació, no donde está apuntado, así que ni el
+  // lugar ni (la primera vez) el mote lo reconocen. Si de su especie, o de su línea, solo hay un nacido de huevo
+  // y una sola entrada que lo pueda reclamar, no hay duda
+  const especie = (e, c) => norm(c.especie) === norm(e.pokemon)
+  const familia = (e, c) => !!linea?.(e.pokemon) && linea(c.especie) === linea(e.pokemon)
+  const parecido = (e, c) => especie(e, c) || familia(e, c)
+  const deHuevo = (e) => egglocke || e.cambio?.tipo === 'huevo'
+  // Quedan fuera las entradas que ya saben quién es su nacido (aunque ahora no esté: en la guardería, por
+  // ejemplo) y aquellas en las que se deshizo el cambio
+  const esperan = (e) => !pares.has(e) && seEmpareja(e) && deHuevo(e) && !e.nacido && !e.sinNacido
+  // Los caídos y descartados no se emparejan, pero su nacido es suyo: el que se reconoce por quién es o por el
+  // mote se aparta; si no se reconoce, cuenta como otro que lo puede reclamar
+  const apartados = new Set()
+  const perdidos = []
+  for (const e of entradas.filter((e) => e.pokemon && !seEmpareja(e))) {
+    const libre = (x) => !usados.has(x) && !apartados.has(x) && parecido(e, x)
+    const suyo =
+      candidatos.find((x) => libre(x) && e.pv !== undefined && x.pv === e.pv && x.otid === e.otid) ||
+      candidatos.find((x) => libre(x) && !!norm(e.nickname) && norm(x.mote) === norm(e.nickname))
+    if (suyo) apartados.add(suyo)
+    else if (deHuevo(e)) perdidos.push(e)
+  }
+  const nacido = (x) => +x.nivelCaptura === 0 && !usados.has(x) && !apartados.has(x)
+  const reclama = (o, x) => especie(o, x) || (familia(o, x) && !candidatos.some((n) => nacido(n) && especie(o, n)))
+  for (const coincide of [especie, familia])
+    // por la línea (lo nacido ya ha evolucionado) solo si la entrada no tiene a nadie apuntado
+    for (const e of entradas.filter((e) => esperan(e) && (coincide === especie || e.pv === undefined))) {
+      const suyos = candidatos.filter((x) => nacido(x) && coincide(e, x))
+      // debilitado no se asigna solo: acabaría preguntando si se marca como caído a quien quizá no es
+      if (suyos.length !== 1 || suyos[0].debilitado) continue
+      const x = suyos[0]
+      if (entradas.filter((o) => esperan(o) && reclama(o, x)).length === 1 && !perdidos.some((o) => parecido(o, x))) asignar(e, x, true)
+    }
+  todas.filter(([fuerte]) => !fuerte).forEach(pasada)
   return pares
 }
 

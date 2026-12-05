@@ -83,7 +83,7 @@
   const apuntarEclosionado = (s) => {
     const alias = aliasDe(s.especie)
     if (!alias || !elegido) return
-    aplicarCambio($activeGame, elegido.location, alias, { nickname: s.mote && s.mote.toLowerCase() !== String(s.especie).toLowerCase() ? s.mote : '', nature: s.naturaleza })
+    aplicarCambio($activeGame, elegido.location, alias, { nickname: s.mote && s.mote.toLowerCase() !== String(s.especie).toLowerCase() ? s.mote : '', nature: s.naturaleza, pv: s.pv, otid: s.otid })
   }
   const nombreDe = (lugarP) => {
     const p = lista.find((x) => x.location === lugarP)
