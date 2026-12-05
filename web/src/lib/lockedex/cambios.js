@@ -57,7 +57,11 @@ export const aplicarCambio = (idRun, lugar, especie, extra = {}) => {
   const mas = {}
   if (extra.nickname) mas.nickname = extra.nickname
   if (extra.nature) mas.nature = extra.nature
-  getGameStore(idRun).update(patch({ [lugar]: { ...e, ...mas, pokemon: especie, cambio: { de: e.pokemon, tipo, fecha: Date.now() } } }))
+  // la personalidad y el entrenador apuntados eran los del capturado: se guardan con él, y la entrada pasa a
+  // llevar los del nacido, si se sabe cuál es
+  const { pv, otid, nacido, sinNacido, ...sinQuien } = e
+  if (extra.pv !== undefined) Object.assign(mas, { pv: extra.pv, otid: extra.otid, nacido: tipo === 'huevo' })
+  getGameStore(idRun).update(patch({ [lugar]: { ...sinQuien, ...mas, pokemon: especie, cambio: { de: e.pokemon, tipo, fecha: Date.now(), ...(pv !== undefined ? { pv, otid } : {}) } } }))
   // si era uno de los huevos del generador, ya está abierto
   if (tipo === 'huevo') marcarHuevoUsado(idRun, especie)
   return true
@@ -69,7 +73,8 @@ export const marcarCambiado = (idRun, lugar) => {
   const tipo = tipoCambio(leerReglas(idRun))
   const e = leerPartida(idRun)?.datos?.[lugar]
   if (!tipo || !e?.pokemon || e.cambio) return false
-  getGameStore(idRun).update(patch({ [lugar]: { ...e, cambio: { de: null, tipo, fecha: Date.now() } } }))
+  const { sinNacido, ...resto } = e
+  getGameStore(idRun).update(patch({ [lugar]: { ...resto, cambio: { de: null, tipo, fecha: Date.now() } } }))
   if (tipo === 'huevo') marcarHuevoUsado(idRun, e.pokemon)
   return true
 }
@@ -78,7 +83,10 @@ export const marcarCambiado = (idRun, lugar) => {
 export const deshacerCambio = (idRun, lugar) => {
   const e = leerPartida(idRun)?.datos?.[lugar]
   if (!e?.cambio) return false
-  const { cambio, ...resto } = e
-  getGameStore(idRun).update(patch({ [lugar]: { ...resto, pokemon: cambio.de || resto.pokemon } }))
+  const { cambio, pv, otid, nacido, ...resto } = e
+  // vuelve quién era el capturado; si solo estaba marcado, es el mismo y se queda como estaba
+  const quien = cambio.de ? (cambio.pv !== undefined ? { pv: cambio.pv, otid: cambio.otid } : {}) : pv !== undefined ? { pv, otid } : {}
+  // «sinNacido»: que la partida no lo vuelva a dar por salido de un huevo ella sola
+  getGameStore(idRun).update(patch({ [lugar]: { ...resto, ...quien, pokemon: cambio.de || resto.pokemon, sinNacido: true } }))
   return true
 }

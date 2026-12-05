@@ -1,3 +1,7 @@
+## Novedades de la 1.49.1
+
+- **Egglocke: los motes de lo que sale de los huevos ya llegan a la «Caja PC».** Como nacen en un sitio distinto del que tienes apuntado, Lockedex no estaba seguro de que fueran ellos y no copiaba el mote; ahora también se apuntan solas sus evoluciones. Actualiza y guarda en el juego (o pulsa «Recargar .sav»). Si tienes dos nacidos de la misma especie o línea no puede distinguirlos solo: confírmalos en Importar. Los motes que ya hubieras puesto en Lockedex no se tocan.
+
 ## Novedades de la 1.49.0
 
 - **Feebas: evolucionar a Milotic desde el .sav**, sin subirle la belleza. Con la regla «Evoluciones por intercambio desde el .sav» activada, nivel 20 o más y una **Piedra Agua** equipada (se gasta). En el juego, guarda y ciérralo; después, en Caja → «PC del juego», abre a Feebas y pulsa «Evolucionar en el .sav». Se hace copia de seguridad. Vale en GBA, Diamante, Perla y Platino.
