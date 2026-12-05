@@ -1,3 +1,7 @@
+## Novedades de la 1.53.0
+
+- **Marca de inicial también en Rubí, Zafiro, RojoFuego y VerdeHoja.** Con eso la tienes en todos los juegos que Lockedex lee. Para verla, guarda en el emulador o pulsa «Recargar .sav».
+
 ## Novedades de la 1.52.0
 
 - **Botones de la ventana nuevos:** minimizar, maximizar y cerrar tienen ya el aspecto de la Pokédex, en la ventana principal y en la compacta. Windows 11 deja de enseñar su menú de colocar ventanas al pasar por maximizar (sigue con Win+Z).
