@@ -1,3 +1,12 @@
+## Novedades de la 1.50.0
+
+- **Randomizer de Platino.** Ya puedes hacer una ROM aleatoria de Platino: salvajes, iniciales, entrenadores, tipos, habilidades, movimientos, MT, objetos del suelo, ocultos y de los personajes, y tiendas. De momento no cambian de especie los Pokémon de regalo ni los fijos. Cuando tu rival o tu compañero dicen el nombre de su inicial siguen saliendo los de siempre (sus equipos sí cambian).
+- **Pokémon con objeto (todos los juegos del Randomizer).** Tres opciones nuevas: en Salvajes, «Con objeto equipado» (cada especie lleva siempre el mismo objeto de combate); en Iniciales, «Tu inicial, con objeto» y «Y los Pokémon de regalo». Pueden tocar los Elegidos y la Vidasfera, y también los que estorban (Llamasfera, Toxisfera, Bola Férrea…; en GBA, el Vestidura).
+- **Objetos de los personajes al azar:** una MT ahora siempre es otra MT y una ball, otra ball distinta. La Master Ball se queda como está. Si rehaces una ROM de antes con su semilla, esos regalos saldrán distintos.
+- **El ajuste rápido «Randomlocke» ahora cambia también las tiendas** y pone esos objetos. «Mi última ROM» y tus ajustes guardados siguen como estaban: actívalo a mano si lo quieres.
+- **Diamante y Perla, arreglo:** con los objetos de los personajes al azar también se cambiaban las trampas, esferas y accesorios que se dan para el Subsuelo y los concursos, que no son objetos normales. Si tienes una ROM así, rehazla con «Usar su semilla»: lo demás sale igual.
+- **Fuera la zona «Torre Perdida»** en los juegos de Sinnoh: el juego la cuenta como la Ruta 209. Si habías apuntado ahí algún Pokémon, sigue en la Caja.
+
 ## Novedades de la 1.49.3
 
 - **Se deshace lo de la Torre Perdida de la 1.49.2.** El juego guarda lo que capturas en la torre como «Ruta 209», así que cuenta como la ruta: Lockedex ya no te propone apuntarlo aparte. Si llegaste a añadir alguno en la torre y no te vale, bórralo a mano de esa zona.

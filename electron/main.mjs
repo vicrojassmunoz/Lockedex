@@ -631,7 +631,7 @@ ipcMain.handle('lx:elegir-rom', async (e) => {
   }
   const v = BrowserWindow.fromWebContents(e.sender)
   const { canceled, filePaths } = await dialog.showOpenDialog(v, {
-    title: 'Elige tu ROM (GBA, o Diamante/Perla de DS)',
+    title: 'Elige tu ROM (GBA, o Diamante, Perla o Platino de DS)',
     defaultPath: leerConfig().carpetaRom || leerConfig().carpetaSav || app.getPath('documents'),
     filters: [
       { name: 'ROM de GBA o de DS', extensions: ['gba', 'nds'] },

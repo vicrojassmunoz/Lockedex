@@ -1,6 +1,6 @@
 <script>
-  // Randomizer de Lockedex para las ROM de la 3.ª gen y de Diamante/Perla (aleatorizarDS.js; de esas, por ahora,
-  // salvajes, iniciales, entrenadores, capturas y evoluciones): eliges tu ROM, ves qué ha encontrado, eliges qué
+  // Randomizer de Lockedex para las ROM de la 3.ª gen y de Diamante, Perla y Platino (aleatorizarDS.js; en Platino,
+  // por ahora sin regalos ni Pokémon fijos): eliges tu ROM, ves qué ha encontrado, eliges qué
   // cambiar y crea una ROM nueva al lado de la tuya (la original no se toca), con su registro. Los ajustes
   // y el registro se quedan en la run: las rutas, los iniciales y los jefes los usan.
   import { onMount, getContext } from 'svelte'
@@ -65,11 +65,10 @@
     await new Promise((ok) => setTimeout(ok, 30))
     try {
       if (esRomDS(r.datos)) {
-        const g4 = await cargar('gen4.json')
-        const an = analizarDS(r.datos, { mapasDP: g4?.mapasDP, lugares: g4?.lugares })
+        const [g4, pt] = await Promise.all([cargar('gen4.json'), cargar('random-pt.json')])
+        const an = analizarDS(r.datos, { mapasDP: g4?.mapasDP, lugares: g4?.lugares, pt })
         // con la forma del análisis de GBA que usa la pantalla (lo que no hay en DS, sin poner: esas secciones no salen)
         analisis = { ...an, juego: { ...an.juego, compatible: true }, base: true, evoluciones: true, aprendizaje: true, compatMT: an.mt ? true : null, libre: { inicio: 0, fin: 0 }, objetosOcultos: an.ocultos ? { length: an.ocultos.n } : null, regalos: an.regalos }
-        ajustes = soloDS(ajustes)
       } else analisis = analizarRom(r.datos)
     } catch (e) {
       analisis = { juego: null, problemas: [String(e?.message || e)] }
@@ -77,14 +76,26 @@
     estado = 'listo'
   }
 
-  // DS: lo que aún no aleatoriza se queda como está (y los ajustes rápidos no lo encienden)
-  const soloDS = (aj) => ({
+  // DS: lo que aún no aleatoriza va al motor como «mantener»; en Platino, además, los regalos y fijos. Los ajustes de la ventana no se tocan (al elegir después otra ROM siguen como estaban), pero
+  // lo guardado en la run dice lo que de verdad cambió (y «Usar su semilla» dará la misma ROM cuando se puedan
+  // cambiar)
+  const soloDS = (aj, familia = analisis?.juego?.familia) => ({
     ...aj,
     tutores: { ...aj.tutores, modo: 'mantener' },
     objetosSuelo: { ...aj.objetosSuelo, pc: false },
+    ...(familia === 'pt' ? { estaticos: { ...aj.estaticos, modo: 'mantener' } } : {}),
     entrenadores: { ...aj.entrenadores }
   })
   $: esDS = analisis?.formato === 'nds'
+  $: esPt = analisis?.juego?.familia === 'pt'
+  // El juego del que habla la ventana: el de la ROM elegida o, sin ROM, el de la run
+  $: titulo = esPt || (!analisis && juegoRun === 'pt') ? t('Platino', 'Platinum') : esDS || (!analisis && ['d', 'p'].includes(juegoRun)) ? t('Diamante y Perla', 'Diamond and Pearl') : t('3.ª gen', 'Gen 3')
+  const TODAVIA_PT = ['estaticos']
+  // Lo que unos ajustes encienden y en Platino no cambia todavía, dicho en una frase ('' si no hay nada)
+  const avisoPt = (aj) => {
+    if (!aj?.estaticos?.modo || aj.estaticos.modo === 'mantener') return ''
+    return t('En Platino todavía no cambian los regalos ni los Pokémon fijos.', 'Gift and static Pokémon are not changed on Platinum yet.')
+  }
 
   $: juegoRun = partida?.juego
   $: coincide = !!(analisis?.juego?.clave && juegoRun && analisis.juego.clave === juegoRun)
@@ -124,7 +135,7 @@
     ['regalos', 'Objetos que dan los personajes', 'NPC item gifts', (a) => (a.regalos ? `${a.regalos.length}` : null)],
     ['capturas', 'Ratio de captura', 'Catch rate', () => '✓']
   ]
-  $: listaEncontrado = esDS ? ENCONTRADO_DS : ENCONTRADO
+  $: listaEncontrado = esPt ? [...ENCONTRADO_DS, ['tiendas', 'Tiendas', 'Shops', (a) => (a.tiendas ? '✓' : null)]] : esDS ? ENCONTRADO_DS : ENCONTRADO
   const marca = (v) => (v === 'na' ? '–' : v ? '✓' : '✗')
   const detalle = (v) => (v === 'na' ? t('no tiene', 'none') : v && v !== '✓' ? v : '')
 
@@ -207,13 +218,14 @@
     if (coincide) {
       const originales = entrenadoresOriginalesDS(rom.datos, analisis, datos)
       const grupos = Object.fromEntries((Array.isArray(rutas) ? rutas : []).filter((r) => r.type === 'gym').map((r) => [String(r.value), r.group]))
-      const opciones = { familia: 'dp', grupos, generoJugador: leerSavGuardado(id)?.entrenador?.genero || null }
+      const opciones = { familia: analisis.juego.familia, grupos, generoJugador: leerSavGuardado(id)?.entrenador?.genero || null }
       registro.jefes = {}
       for (const ini of ['grass', 'fire', 'water']) registro.jefes[ini] = emparejarJefes(await cargarLiga(juegoRun, ini).catch(() => ({})), originales, opciones)
     }
     const porId = Object.fromEntries(Object.values(movs || {}).map((m) => [m.id, m]))
     const nombreMov = (i) => (es ? porId[i]?.es : porId[i]?.en) || `#${i}`
-    const texto = registroEnTextoDS(registro, nombre, (z) => traducirNombre(z), nombreMov)
+    const objs = (await cargar('objetos.json')) || {}
+    const texto = registroEnTextoDS(registro, nombre, (z) => traducirNombre(z), nombreMov, (c) => (es ? objs[c]?.es : objs[c]?.en) || c)
     const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: ajustes.semilla, nombre: nombreArchivo.trim(), registroTexto: texto })
     if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
     registro.rom = { original: rom.nombre, nombre: w.nombre, ruta: w.ruta, registro: w.registro }
@@ -372,20 +384,22 @@
     const s = xs.filter(Boolean).join(', ')
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''
   }
-  $: a = ajustes
+  // en DS, el menú resume lo que de verdad va a cambiar
+  $: a = esDS ? soloDS(ajustes, analisis.juego.familia) : ajustes
   $: secciones = analisis
     ? [
         {
           id: 'salvajes',
           nombre: t('Salvajes', 'Wild'),
           hay: !!analisis.salvajes,
-          cambia: a.salvajes.modo !== 'mantener' || +a.salvajes.subirNivel > 0 || (!!analisis.estaticos && a.estaticos.modo !== 'mantener'),
+          cambia: a.salvajes.modo !== 'mantener' || a.salvajes.objeto || +a.salvajes.subirNivel > 0 || (!!analisis.estaticos && a.estaticos.modo !== 'mantener'),
           resumen:
             ({ mantener: IGUAL, unoAuno: t('1 a 1', '1-to-1'), zona: t('Por zona', 'Per area'), fuerza: t('Por fuerza', 'By strength') })[a.salvajes.modo] +
             (+a.salvajes.subirNivel ? ` · +${a.salvajes.subirNivel} %` : '') +
+            (a.salvajes.objeto ? t(' · con objeto', ' · holding items') : '') +
             (analisis.estaticos && a.estaticos.modo !== 'mantener' ? t(' · regalos', ' · gifts') : '')
         },
-        { id: 'iniciales', nombre: t('Iniciales', 'Starters'), hay: !!analisis.iniciales, cambia: a.iniciales.modo !== 'mantener', resumen: ({ mantener: IGUAL, azar: t('Al azar', 'Random'), tresEtapas: t('Al azar, 3 etapas', 'Random, 3 stages') })[a.iniciales.modo] },
+        { id: 'iniciales', nombre: t('Iniciales', 'Starters'), hay: !!analisis.iniciales, cambia: a.iniciales.modo !== 'mantener' || a.iniciales.objeto || a.iniciales.objetoRegalos, resumen: ({ mantener: IGUAL, azar: t('Al azar', 'Random'), tresEtapas: t('Al azar, 3 etapas', 'Random, 3 stages') })[a.iniciales.modo] + (a.iniciales.objeto ? t(' · con objeto', ' · with item') : '') },
         {
           id: 'entrenadores',
           nombre: t('Entrenadores', 'Trainers'),
@@ -436,8 +450,8 @@
       nombre: t('Suave', 'Gentle'),
       ayuda: t('Cambian los Pokémon (salvajes, iniciales y entrenadores) y se capturan más fácil; lo demás, como siempre.', 'Pokémon change (wild, starters and trainers) and are easier to catch; the rest stays.'),
       aplicar: {
-        salvajes: { modo: 'unoAuno', mismaEtapa: true },
-        iniciales: { modo: 'tresEtapas', triangulo: 'clasico' },
+        salvajes: { modo: 'unoAuno', mismaEtapa: true, objeto: false },
+        iniciales: { modo: 'tresEtapas', triangulo: 'clasico', objeto: false, objetoRegalos: false },
         entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 0, evolucionados: 0, objetos: 'mantener', extraJefes: 0, extraResto: 0 },
         tipos: { modo: 'mantener' },
         habilidades: { modo: 'mantener' },
@@ -455,10 +469,10 @@
     {
       id: 'randomlocke',
       nombre: 'Randomlocke',
-      ayuda: t('Pokémon, habilidades, movimientos, MT y objetos al azar; los líderes con su tipo y un poco más fuertes.', 'Random Pokémon, abilities, moves, TMs and items; leaders keep their type and are a bit stronger.'),
+      ayuda: t('Pokémon, habilidades, movimientos, MT, objetos y tiendas al azar, y los Pokémon con objeto; los líderes con su tipo y un poco más fuertes.', 'Random Pokémon, abilities, moves, TMs, items and shops, and Pokémon holding items; leaders keep their type and are a bit stronger.'),
       aplicar: {
-        salvajes: { modo: 'unoAuno', mismaEtapa: true },
-        iniciales: { modo: 'tresEtapas', triangulo: 'clasico' },
+        salvajes: { modo: 'unoAuno', mismaEtapa: true, objeto: true },
+        iniciales: { modo: 'tresEtapas', triangulo: 'clasico', objeto: true, objetoRegalos: true },
         entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 10, evolucionados: 0, objetos: 'jefes', extraJefes: 0, extraResto: 0 },
         tipos: { modo: 'mantener' },
         habilidades: { modo: 'azar', sinMalas: true, sinSuperguarda: true },
@@ -467,7 +481,7 @@
         tutores: { modo: 'azar' },
         compat: { modo: 'tipo', mo: 'original' },
         objetosSuelo: { modo: 'azar', ocultos: true, regalos: true, pc: true },
-        tiendas: { modo: 'mantener' },
+        tiendas: { modo: 'azar', basicos: true },
         evoluciones: { imposibles: true },
         capturas: { modo: 'mantener' },
         estaticos: { modo: 'azar', legendarios: true }
@@ -478,8 +492,8 @@
       nombre: t('Caos', 'Chaos'),
       ayuda: t('Todo al azar: tipos, habilidades, movimientos, MT, objetos y tiendas; jefes de otro tipo y con un Pokémon de más.', 'Everything random: types, abilities, moves, TMs, items and shops; bosses of another type with an extra Pokémon.'),
       aplicar: {
-        salvajes: { modo: 'zona', mismaEtapa: false },
-        iniciales: { modo: 'azar', triangulo: 'no' },
+        salvajes: { modo: 'zona', mismaEtapa: false, objeto: true },
+        iniciales: { modo: 'azar', triangulo: 'no', objeto: true, objetoRegalos: true },
         entrenadores: { modo: 'azar', jefes: 'azar', tema: 'azar', mismaEtapa: false, rivalInicial: true, subirNivel: 10, evolucionados: 0, objetos: 'importantes', extraJefes: 1, extraResto: 0 },
         tipos: { modo: 'azar' },
         habilidades: { modo: 'azar', sinMalas: true, sinSuperguarda: true },
@@ -498,11 +512,12 @@
   let rapido = ''
   let rapidoTexto = ''
   let temporizadorRapido
-  const avisar = (id, texto) => {
+  const avisar = (id, texto, puestos = null) => {
+    const aviso = esPt ? avisoPt(puestos) : ''
     rapido = id
-    rapidoTexto = texto
+    rapidoTexto = aviso ? `${texto} ${aviso}` : texto
     clearTimeout(temporizadorRapido)
-    temporizadorRapido = setTimeout(() => (rapido = rapidoTexto = ''), 2500)
+    temporizadorRapido = setTimeout(() => (rapido = rapidoTexto = ''), aviso ? 7000 : 2500)
   }
 
   // Ajustes guardados: los que guarda el usuario con un nombre y los de su última ROM (en este ordenador)
@@ -531,8 +546,7 @@
     return resto
   }
   const ponerAjustes = (guardados) => {
-    const nuevo = completarAjustes({ ...copia(guardados), semilla: ajustes.semilla })
-    ajustes = esDS ? soloDS(nuevo) : nuevo
+    ajustes = completarAjustes({ ...copia(guardados), semilla: ajustes.semilla })
   }
   let guardando = false
   let nombreMio = ''
@@ -547,7 +561,7 @@
   }
   const aplicarMio = (m) => {
     ponerAjustes(m.ajustes)
-    avisar(m.id, t(`Puestos tus ajustes «${m.nombre}».`, `Your «${m.nombre}» settings applied.`))
+    avisar(m.id, t(`Puestos tus ajustes «${m.nombre}».`, `Your «${m.nombre}» settings applied.`), m.ajustes)
   }
   const borrarMio = (m) => {
     mios = mios.filter((x) => x.id !== m.id)
@@ -555,7 +569,7 @@
   }
   const aplicarUltimos = () => {
     ponerAjustes(ultimos)
-    avisar('ultimos', t('Puestos los ajustes de tu última ROM.', 'Your last ROM settings applied.'))
+    avisar('ultimos', t('Puestos los ajustes de tu última ROM.', 'Your last ROM settings applied.'), ultimos)
   }
   const recordarUltimos = () => {
     ultimos = sinSemilla(ajustes)
@@ -579,15 +593,15 @@
   const aplicarRapido = (r) => {
     const nuevo = copia(ajustes)
     for (const [k, v] of Object.entries(r.aplicar)) nuevo[k] = { ...nuevo[k], ...v }
-    ajustes = esDS ? soloDS(nuevo) : nuevo
-    avisar(r.id, t(`Puesto «${r.nombre}»: retócalo a tu gusto.`, `«${r.nombre}» applied: tweak it as you like.`))
+    ajustes = nuevo
+    avisar(r.id, t(`Puesto «${r.nombre}»: retócalo a tu gusto.`, `«${r.nombre}» applied: tweak it as you like.`), r.aplicar)
   }
   $: encontrados = analisis ? listaEncontrado.filter(([, , , f]) => f(analisis)).length : 0
 </script>
 
 <section class="lx-rnd" data-lx-original>
   <header>
-    <h2>{t('RANDOMIZER', 'RANDOMIZER')} <small>{esDS || (!analisis && ['d', 'p'].includes(juegoRun)) ? t('Diamante y Perla', 'Diamond and Pearl') : t('3.ª gen', 'Gen 3')}</small></h2>
+    <h2>{t('RANDOMIZER', 'RANDOMIZER')} <small>{titulo}</small></h2>
     <button class="lx-rnd-x" on:click={close} aria-label={t('Cerrar', 'Close')}>✕</button>
   </header>
 
@@ -662,7 +676,7 @@
       </svg>
       <div class="lx-rnd-inicio-texto">
         <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
-        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o Diamante y Perla de DS (de esas, todo menos la Poción del PC y Dialga y Palkia). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or Diamond and Pearl on DS (for those, everything except the PC Potion and Dialga and Palkia). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante y Perla (todo menos la Poción del PC y Dialga y Palkia) y Platino (todo menos los Pokémon de regalo y fijos y la Poción del PC). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond and Pearl (everything except the PC Potion and Dialga and Palkia) and Platinum (everything except gift and static Pokémon and the PC Potion). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
           <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba o .nds)…', 'Choose ROM (.gba or .nds)…')}</button>
           {#if rom}<small>{rom.nombre}</small>{/if}
@@ -700,7 +714,7 @@
         <summary>{t(`Encontrado: ${encontrados} de ${listaEncontrado.length}`, `Found: ${encontrados} of ${listaEncontrado.length}`)}</summary>
         <ul>
           {#each listaEncontrado as [k, e, n, f]}
-            <li class:lx-rnd-falta={!f(analisis)}>{marca(f(analisis))} {t(e, n)}{detalle(f(analisis)) ? ` (${detalle(f(analisis))})` : ''}</li>
+            <li class:lx-rnd-falta={!f(analisis)}>{marca(f(analisis))} {t(e, n)}{detalle(f(analisis)) ? ` (${detalle(f(analisis))})` : esPt && TODAVIA_PT.includes(k) && !f(analisis) ? ` (${t('aún no', 'not yet')})` : ''}</li>
           {/each}
         </ul>
       </details>
@@ -716,7 +730,7 @@
     <div class="lx-rnd-rapidos">
       <span>{t('Empezar desde', 'Start from')}</span>
       {#each RAPIDOS as r}
-        <button class:lx-on={rapido === r.id} title={r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
+        <button class:lx-on={rapido === r.id} title={esPt && avisoPt(r.aplicar) ? `${r.ayuda} ${avisoPt(r.aplicar)}` : r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
       {/each}
       {#if ultimos}<button class="lx-rnd-mio" class:lx-on={rapido === 'ultimos'} title={t('Los que usaste para tu última ROM', 'The ones you used for your last ROM')} on:click={aplicarUltimos}>{t('Mi última ROM', 'My last ROM')}</button>{/if}
       {#each mios as m (m.id)}
@@ -744,14 +758,14 @@
         {#each secciones as sec}
           <button class:lx-sel={seccion === sec.id} class:lx-cambia={sec.hay && sec.cambia} disabled={!sec.hay} aria-current={seccion === sec.id ? 'true' : undefined} on:click={() => (seccion = sec.id)}>
             <span>{sec.nombre}</span>
-            <small>{sec.hay ? sec.resumen : esDS ? t('Aún no en DS', 'Not on DS yet') : t('No está en la ROM', 'Not in this ROM')}</small>
+            <small>{sec.hay ? sec.resumen : esPt ? t('Todavía no en Platino', 'Not on Platinum yet') : esDS ? t('Aún no en DS', 'Not on DS yet') : t('No está en la ROM', 'Not in this ROM')}</small>
           </button>
         {/each}
       </nav>
 
       <div class="lx-rnd-panel">
         {#if actual && !actual.hay}
-          <p class="lx-rnd-nota">{esDS ? t('En Diamante y Perla esto todavía no se puede cambiar.', 'This cannot be changed in Diamond and Pearl yet.') : t('Esto no lo he encontrado en tu ROM.', 'I could not find this in your ROM.')}</p>
+          <p class="lx-rnd-nota">{esPt ? t('En Platino esto todavía no se puede cambiar.', 'This cannot be changed in Platinum yet.') : esDS ? t('En Diamante y Perla esto todavía no se puede cambiar.', 'This cannot be changed in Diamond and Pearl yet.') : t('Esto no lo he encontrado en tu ROM.', 'I could not find this in your ROM.')}</p>
         {:else if seccion === 'salvajes'}
           <h3>{t('Pokémon salvajes', 'Wild Pokémon')}</h3>
           <Opcion
@@ -766,6 +780,7 @@
           <Opcion etiqueta={t('Respetar la etapa', 'Keep the stage')} opciones={SI_NO} bind:value={ajustes.salvajes.mismaEtapa} disabled={ajustes.salvajes.modo === 'mantener' && (ajustes.estaticos.modo === 'mantener' || !analisis.estaticos)} ayuda={t('Básicos por básicos y finales por finales (también en los regalos).', 'Basic for basic, final for final (gifts too).')} />
           <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.salvajes.sinLegendarios} disabled={ajustes.salvajes.modo === 'mantener'} />
           <Opcion etiqueta={t('Subir niveles', 'Raise levels')} opciones={PCTS} bind:value={ajustes.salvajes.subirNivel} />
+          <Opcion etiqueta={t('Con objeto equipado', 'Holding an item')} opciones={SI_NO} bind:value={ajustes.salvajes.objeto} disabled={analisis.base === null} ayuda={t('Todos los salvajes llevan un objeto de combate (Restos, un Elegido, la Vidasfera… y también los que estorban): cada especie, siempre el mismo.', 'Every wild Pokémon holds a battle item (Leftovers, a Choice item, Life Orb… harmful ones too): always the same one for each species.')} />
           {#if analisis.estaticos}
             <Opcion
               etiqueta={t('Regalos y fijos', 'Gifts and statics')}
@@ -795,6 +810,8 @@
               bind:value={ajustes.estaticos.legendarios}
               disabled={ajustes.estaticos.modo === 'mantener'}
               ayuda={t('Mewtwo, Zapdos o Rayquaza pasan a ser otro legendario; si no, un Pokémon normal.', 'Mewtwo, Zapdos or Rayquaza become another legendary; otherwise, a regular Pokémon.')} />
+          {:else if esPt}
+            <p class="lx-rnd-nota">{t('Cambiar de especie los regalos y Pokémon fijos (Eevee, los huevos, Giratina, los fósiles…): todavía no en Platino. Los árboles de miel, los diarios del Gran Pantano y del Jardín Trofeo y los Feebas, tampoco.', 'Gift and static Pokémon (Eevee, the eggs, Giratina, fossils…): not on Platinum yet. Neither are Honey Trees, the Great Marsh and Trophy Garden dailies, or Feebas.')}</p>
           {/if}
         {:else if seccion === 'iniciales'}
           <h3>{t('Iniciales', 'Starters')}</h3>
@@ -826,6 +843,8 @@
               disabled={ajustes.iniciales.modo === 'mantener'} />
           {/if}
           <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.iniciales.sinLegendarios} disabled={ajustes.iniciales.modo === 'mantener'} />
+          <Opcion etiqueta={t('Tu inicial, con objeto', 'Your starter holds an item')} opciones={SI_NO} bind:value={ajustes.iniciales.objeto} disabled={esDS ? !analisis.dados?.some((x) => x.inicial) : !analisis.objetoInicial} ayuda={t('Un objeto de combate al azar: Restos, Baya Zidra, un Elegido, la Vidasfera… También pueden tocar los que estorban, como la Llamasfera o la Toxisfera (en GBA, el Vestidura).', 'A random battle item: Leftovers, Sitrus Berry, a Choice item, Life Orb… Harmful ones can show up too, like Flame Orb or Toxic Orb (on GBA, Macho Brace).')} />
+          <Opcion etiqueta={t('Y los Pokémon de regalo', 'And gift Pokémon')} opciones={SI_NO} bind:value={ajustes.iniciales.objetoRegalos} disabled={esDS ? !analisis.dados?.some((x) => !x.inicial) : !analisis.estaticos?.some((x) => x.objetoEn !== undefined)} ayuda={t('Eevee, los fósiles y los demás que te dan ya crecidos (los huevos no pueden llevar nada).', 'Eevee, fossils and the others you are given hatched (eggs cannot hold anything).')} />
         {:else if seccion === 'entrenadores'}
           <h3>{t('Entrenadores y jefes', 'Trainers and bosses')}</h3>
           <Opcion
@@ -906,7 +925,7 @@
             bind:value={ajustes.habilidades.modo} />
           <Opcion etiqueta={t('Sin Superguarda', 'No Wonder Guard')} opciones={SI_NO} bind:value={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} />
           <Opcion etiqueta={t('Sin habilidades inútiles', 'No useless abilities')} opciones={SI_NO} bind:value={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} ayuda={t('Las que no hacen nada en combate: Hedor, Más, Menos, Fuga, Ausente…', 'Those that do nothing in battle: Stench, Plus, Minus, Run Away, Truant…')} />
-          <Opcion etiqueta={t('Evolucionar sin intercambiar', 'Evolve without trading')} opciones={SI_NO} bind:value={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} ayuda={esDS ? t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto (Onix, Scyther, Rhydon…), subiendo de nivel de día con él equipado.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones (Onix, Scyther, Rhydon…) by levelling up in the daytime while holding it.') : t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20.')} />
+          <Opcion etiqueta={t('Evolucionar sin intercambiar', 'Evolve without trading')} opciones={SI_NO} bind:value={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} ayuda={esDS ? t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto (Onix, Scyther, Rhydon…), subiendo de nivel de noche con él equipado.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones (Onix, Scyther, Rhydon…) by levelling up at night while holding it.') : t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20.')} />
           {#if cambiaDatos}<p class="lx-rnd-nota">{t('El riesgo y el asistente de combate usarán los tipos, habilidades y movimientos de la ROM nueva.', 'Risk and the battle assistant will use the types, abilities and moves of the new ROM.')}</p>{/if}
         {:else if seccion === 'movimientos'}
           <h3>{t('Movimientos por nivel', 'Level-up moves')}</h3>
@@ -943,7 +962,7 @@
             disabled={!analisis.tutores}
             ayuda={!analisis.tutores && analisis.juego?.familia === 'rs' ? t('Rubí y Zafiro no tienen tutores.', 'Ruby and Sapphire have no tutors.') : ''} />
           {/if}
-          <Opcion etiqueta={t('Que hagan daño', 'Damaging')} opciones={PORC([30, 45, 60, 75, 90])} bind:value={ajustes.mt.danino} disabled={ajustes.mt.modo === 'mantener' && ajustes.tutores.modo === 'mantener'} />
+          <Opcion etiqueta={t('Que hagan daño', 'Damaging')} opciones={PORC([30, 45, 60, 75, 90])} bind:value={ajustes.mt.danino} disabled={ajustes.mt.modo === 'mantener' && (esDS || ajustes.tutores.modo === 'mantener')} />
           <Opcion
             etiqueta={t('Quién aprende cada MT', 'Who learns each TM')}
             opciones={[
@@ -976,8 +995,10 @@
             bind:value={ajustes.objetosSuelo.modo}
             disabled={!analisis.objetosSuelo && !analisis.objetosOcultos && !analisis.regalos} />
           <Opcion etiqueta={t('También los ocultos', 'Hidden ones too')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.ocultos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetosOcultos} ayuda={t('Los del Buscaobjetos.', 'The Itemfinder ones.')} />
-          <Opcion etiqueta={t('Y los regalos', 'And gifts')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.regalos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.regalos} ayuda={t('Lo que te dan los personajes: la Poción del dependiente, las MT de los líderes…', 'What NPCs give you: the clerk’s Potion, leaders’ TMs…')} />
-          <Opcion etiqueta={t('Y la Poción del PC', 'And the PC Potion')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.pc} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetoPC} />
+          <Opcion etiqueta={t('Y los regalos', 'And gifts')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.regalos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.regalos} ayuda={t('Lo que te dan los personajes: la Poción del dependiente, las MT de los líderes… Una MT sigue siendo una MT y una ball pasa a ser otra ball (la Master Ball se queda).', 'What NPCs give you: the clerk’s Potion, leaders’ TMs… A TM stays a TM and a ball becomes another ball (the Master Ball stays).')} />
+          {#if !esDS}
+            <Opcion etiqueta={t('Y la Poción del PC', 'And the PC Potion')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.pc} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetoPC} />
+          {/if}
           <Opcion
             etiqueta={t('Tiendas', 'Shops')}
             opciones={[

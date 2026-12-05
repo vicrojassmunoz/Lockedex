@@ -1,4 +1,4 @@
-// Randomizer de Diamante y Perla (4.ª gen, NDS). Trabaja sobre una copia de la ROM: desmonta los paquetes
+// Randomizer de Diamante, Perla y Platino (4.ª gen, NDS). Trabaja sobre una copia de la ROM: desmonta los paquetes
 // NARC que cambia (salvajes, entrenadores, estadísticas base, evoluciones), los vuelve a montar y monta la ROM
 // con ellos (nds.js). Los iniciales se cambian en los dos overlays donde están (el que te los da y la
 // animación del título); el maletín dibuja los suyos con números calculados en el código, así que ese trozo se
@@ -19,6 +19,14 @@
 //    [objeto], [4 movimientos].
 //  · Qué tabla de salvajes usa cada mapa: la tabla de cabeceras de mapa del ARM9 (24 bytes por mapa; +14 la
 //    tabla de salvajes, +18 la zona), que se busca con la zona de cada mapa (gen4.json, de pret).
+//
+// Platino (pret/pokeplatinum) va aparte (FAMILIAS.pt): otros archivos (pl_personal, pl_enc_data, pl_msg y
+// scr_seq.narc; la ROM trae además los de Diamante y Perla, que el juego no usa), cada Pokémon de trpoke acaba con
+// el sello de su Poké Ball (2 bytes más), y la zona de cada tabla de salvajes, los guiones que miran tu inicial y
+// lo que hace falta para reconocer los objetos y las tiendas salen de random-pt.json
+// (herramientas/generar_random_pt.py). De Platino se cambia lo que está en los NARC, los iniciales (overlay 78, con
+// el mismo código que el maletín de Perla) y las tablas del ARM9 (MT, objetos ocultos y tiendas; tampoco va
+// comprimido); regalos y Pokémon fijos y fósiles, todavía no.
 import { crearAzar } from './azar.js'
 import { ordenDelRival, especieDelRival } from './aleatorizar.js'
 import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
@@ -80,6 +88,35 @@ const MALOS_DS = new Set(['redshard', 'blueshard', 'yellowshard', 'greenshard', 
 // mochila?» (0x007D) o el guion común de dar un objeto (0x0014 0x07FC, 0x07FE, 0x07DD, 0x07DE, 0x07FF). Los que
 // van seguidos de otra cosa (mirar si lo tienes, quitarlo…) no se tocan
 const DAR_OBJETO_DS = [0x7fc, 0x7fe, 0x7dd, 0x7de, 0x7ff]
+// De esos, solo 0x7FC da un objeto de la mochila: 0x7DD y 0x7DE dan trampas y esferas del Subsuelo, 0x7FE objetos
+// del PC del Subsuelo y 0x7FF accesorios, cada uno con su propia numeración (pret/pokeplatinum,
+// res/field/scripts/common.s; en DP los números son los mismos). Hasta la 1.49 se cambiaban como si fueran objetos
+const NO_ES_OBJETO_DS = [0x7fe, 0x7dd, 0x7de, 0x7ff]
+// En Platino, además, 0x7E0 (dar un objeto sin salto de línea)
+const DAR_OBJETO_PT = [0x7fc, 0x7e0]
+// Objetos para que los lleve un Pokémon (salvajes, tu inicial y los de regalo): los de combate, con los Elegidos y la
+// Vidasfera, y también los que se vuelven contra quien los lleva (Llamasfera, Toxisfera, Bola Férrea, Cola Plúmbea,
+// Toxiestrella, Lodo Negro y Brazal Firme)
+const LLEVAR_DS = ['leftovers', 'sitrusberry', 'lumberry', 'quickclaw', 'kingsrock', 'scopelens', 'brightpowder', 'focusband', 'shellbell', 'whiteherb', 'mentalherb', 'expertbelt', 'focussash', 'wiseglasses', 'muscleband', 'choiceband', 'choicespecs', 'choicescarf', 'lifeorb', 'flameorb', 'toxicorb', 'ironball', 'laggingtail', 'stickybarb', 'blacksludge', 'machobrace']
+// Lo que dan los personajes conserva su clase: una MT, otra MT; una ball, otra ball distinta (de la Ultra a la
+// Veloz, sin Safari ni Gloria); la Master Ball se queda como está
+const MASTER_BALL_DS = 1
+const BALLS_DE_REGALO_DS = [2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+// «Dar Pokémon» (orden 0x96: especie, nivel, objeto, variable de resultado). El inicial es el que va con la especie
+// en una variable y al Nv. 5 (pret/pokeplatinum, res/field/maps/route_201/scripts.s; en DP, igual: guion 342)
+function buscarDados(narc) {
+  const out = []
+  narc.archivos.forEach((b, guion) => {
+    for (let o = 0; o + 10 <= b.length; o++) {
+      if (h16(b, o) !== 0x96 || h16(b, o + 6) !== 0 || h16(b, o + 8) !== 0x800c) continue
+      const especie = h16(b, o + 2)
+      const nivel = h16(b, o + 4)
+      const variable = especie >= 0x4000 && especie < 0x8100
+      if (nivel >= 1 && nivel <= 100 && (variable || (especie >= 1 && especie < NUM_ESPECIES))) out.push({ guion, o: o + 6, inicial: variable && nivel === 5 })
+    }
+  })
+  return out
+}
 // Fósiles (pret/pokediamond, gFossilPokemonMap del ARM9): (objeto, especie) de 16 bits; el museo de Pirita los
 // revive al Nv. 20
 const FOSILES_DS = [103, 142, 101, 138, 102, 140, 99, 345, 100, 347, 104, 410, 105, 408]
@@ -104,8 +141,27 @@ const pon32 = (b, o, x) => {
 }
 
 const JUEGOS_DS = {
-  ADA: { clave: 'd', nombre: 'Diamond', salvajes: 'fielddata/encountdata/d_enc_data.narc', personal: 'poketool/personal/personal.narc' },
-  APA: { clave: 'p', nombre: 'Pearl', salvajes: 'fielddata/encountdata/p_enc_data.narc', personal: 'poketool/personal_pearl/personal.narc' }
+  ADA: { clave: 'd', nombre: 'Diamond', familia: 'dp', salvajes: 'fielddata/encountdata/d_enc_data.narc', personal: 'poketool/personal/personal.narc' },
+  APA: { clave: 'p', nombre: 'Pearl', familia: 'dp', salvajes: 'fielddata/encountdata/p_enc_data.narc', personal: 'poketool/personal_pearl/personal.narc' },
+  CPU: { clave: 'pt', nombre: 'Platinum', familia: 'pt', salvajes: 'fielddata/encountdata/pl_enc_data.narc', personal: 'poketool/personal/pl_personal.narc' }
+}
+// Lo que cambia entre Diamante/Perla y Platino. Los iniciales (387, 390, 393), las clases de los jefes y el tipo
+// de cada uno son los mismos números en los dos (pret/pokeplatinum, generated/trainer_classes.txt: las comprueba
+// generar_random_pt.py), y también los 20 bytes de trdata, las evoluciones, los movimientos y las estadísticas
+// base (en Platino, de la 496 a la 507 son formas: no se tocan)
+const FAMILIAS = {
+  dp: { guiones: 'fielddata/script/scr_seq_release.narc', textos: 'msgdata/msg.narc', tamMiembro: TAM_MIEMBRO, sello: false, bancos: null, sinNombre: [] },
+  pt: {
+    guiones: 'fielddata/script/scr_seq.narc',
+    textos: 'msgdata/pl_msg.narc',
+    // (include/struct_defs/trainer_data.h) los mismos campos que en DP y, al final, el sello de la Poké Ball
+    tamMiembro: [8, 16, 10, 18],
+    sello: true,
+    // archivos de pl_msg: nombres de especie, categorías, la escena de elegir inicial y nombres de entrenador
+    bancos: { nombres: 412, categorias: 711, escena: 360, entrenadores: 618 },
+    // los que luchan a tu lado (Cintia aparte: es la campeona): Malta, Quinoa, Bulgur… se quedan su nombre
+    sinNombre: [90, 91, 92, 93, 94]
+  }
 }
 const IDIOMAS = { E: 'en', S: 'es', F: 'fr', D: 'de', I: 'it', J: 'ja', K: 'ko' }
 const ARCHIVOS = { evo: 'poketool/personal/evo.narc', aprendizaje: 'poketool/personal/wotbl.narc', trdata: 'poketool/trainer/trdata.narc', trpoke: 'poketool/trainer/trpoke.narc' }
@@ -161,6 +217,18 @@ function buscarComparaciones(narc) {
       if (k >= 0 && h16(b, o) === 0x11 && [0x800c, 0x8008].includes(h16(b, o + 2)) && [0x1c, 0x1d].includes(h16(b, o + 6))) out.push({ guion, o: o + 4, k })
     }
   })
+  return out
+}
+// En Platino, solo en los guiones que pret dice (random-pt.json) y solo si salen justo las veces que dice: en el
+// Parque Amistad las mismas órdenes miran la especie de tu equipo
+function comparacionesPt(narc, esperado) {
+  const lista = Object.entries(esperado || {})
+  const out = []
+  for (const [g, veces] of lista) {
+    const suyas = narc.archivos[+g] ? buscarComparaciones({ archivos: [narc.archivos[+g]] }) : []
+    if (veces.some((n, k) => suyas.filter((x) => x.k === k).length !== n)) return []
+    out.push(...suyas.map((x) => ({ ...x, guion: +g })))
+  }
   return out
 }
 function buscarEstaticos(narc) {
@@ -220,17 +288,18 @@ function parchearMaletin(b, m) {
 // nuevos, con el color de su tipo. msg.narc: 362, nombres; 621, categorías; la escena, el archivo pequeño que
 // nombra a los tres
 const COLOR_TIPO = { grass: 3, bug: 3, fire: 1, water: 2, ice: 2 }
-function textosMaletin(msg, iniciales, tipoDe) {
+function textosMaletin(msg, iniciales, tipoDe, bancos) {
   const narc = leerNARC(msg)
-  const nombres = narc.archivos[362] && leerTextos(narc.archivos[362]).textos
-  const categorias = narc.archivos[621] && leerTextos(narc.archivos[621]).textos
+  const nombres = narc.archivos[bancos?.nombres ?? 362] && leerTextos(narc.archivos[bancos?.nombres ?? 362]).textos
+  const categorias = narc.archivos[bancos?.categorias ?? 621] && leerTextos(narc.archivos[bancos?.categorias ?? 621]).textos
   if (!nombres || !categorias || nombres.length < NUM_ESPECIES || categorias.length < NUM_ESPECIES) return null
   const contiene = (cs, v) => v.length > 0 && cs.some((_, i) => v.every((c, k) => cs[i + k] === c))
-  const w = narc.archivos.findIndex((f) => {
-    if (f.length > 4000) return false
+  const esEscena = (f) => {
+    if (!f || f.length > 4000) return false
     const t = leerTextos(f).textos
     return t.length <= 16 && INICIALES_DP.every((e) => t.some((cs) => contiene(cs, nombres[e])))
-  })
+  }
+  const w = bancos ? (esEscena(narc.archivos[bancos.escena]) ? bancos.escena : -1) : narc.archivos.findIndex(esEscena)
   if (w < 0) return null
   const t = leerTextos(narc.archivos[w])
   let n = 0
@@ -256,18 +325,21 @@ function textosMaletin(msg, iniciales, tipoDe) {
 }
 
 /**
- * Analiza una ROM de Diamante o Perla. datos = { mapasDP, lugares } (gen4.json). Devuelve lo que necesita el
- * motor (números de archivo, iniciales, la tabla de mapas…) y lo que enseña el Randomizer.
+ * Analiza una ROM de Diamante, Perla o Platino. datos = { mapasDP, lugares (gen4.json), pt (random-pt.json) }.
+ * Devuelve lo que necesita el motor (números de archivo, iniciales, la tabla de mapas…) y lo que enseña el Randomizer.
  */
 export const analizarDS = (datosRom, datos = {}) => {
   const nds = leerNDS(datosRom)
   const codigo = nds.cabecera.codigo
   const j = JUEGOS_DS[codigo.slice(0, 3)]
   if (!j) {
-    const cual = /^CPU/.test(codigo) ? 'Platino' : /^IP[KG]/.test(codigo) ? 'HeartGold y SoulSilver' : null
-    throw new Error(cual ? `De momento el Randomizer de DS es solo para Diamante y Perla (${cual}, más adelante).` : 'No es una ROM de Pokémon Diamante o Perla.')
+    const cual = /^IP[KG]/.test(codigo) ? 'HeartGold y SoulSilver' : null
+    throw new Error(cual ? `De momento el Randomizer de DS es solo para Diamante, Perla y Platino (${cual}, más adelante).` : 'No es una ROM de Pokémon Diamante, Perla o Platino.')
   }
-  if (codigo[3] === 'J' || codigo[3] === 'K') throw new Error('Las ROM japonesas y coreanas de Diamante y Perla no se pueden aleatorizar (de momento).')
+  if (codigo[3] === 'J' || codigo[3] === 'K') throw new Error('Las ROM japonesas y coreanas de Diamante, Perla y Platino no se pueden aleatorizar (de momento).')
+  const F = FAMILIAS[j.familia]
+  // lo que se busca por su forma en el ARM9 y en los guiones solo está comprobado en Diamante y Perla
+  const esDP = j.familia === 'dp'
   const id = (ruta) => {
     const k = nds.porRuta(ruta)
     if (k === null) throw new Error(`No encuentro ${ruta} en la ROM.`)
@@ -293,7 +365,8 @@ export const analizarDS = (datosRom, datos = {}) => {
   // guion, para los diálogos de los regalos)
   const zonas = {}
   const textoDeGuion = {}
-  const mapas = datos.mapasDP || []
+  if (!esDP) datos.pt?.zonas?.forEach((nombre, w) => nombre && (zonas[w] = [nombre]))
+  const mapas = (esDP && datos.mapasDP) || []
   if (mapas.length) {
     const arm9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
     const muestra = [0, 1, 2, 3, 50, 100, 300, mapas.length - 1]
@@ -308,39 +381,47 @@ export const analizarDS = (datosRom, datos = {}) => {
         if (w !== 0xffff && nombre) (zonas[w] ||= []).includes(nombre) || zonas[w].push(nombre)
       }
   }
-  const idGuiones = nds.archivos.find((x) => x.ruta === 'fielddata/script/scr_seq_release.narc')?.id
+  const idGuiones = nds.archivos.find((x) => x.ruta === F.guiones)?.id
   const narcGuiones = idGuiones !== undefined ? leerNARC(nds.leer(idGuiones)) : null
-  const estaticos = narcGuiones ? buscarEstaticos(narcGuiones).map((x) => ({ ...x, texto: textoDeGuion[x.guion] ?? null })) : []
-  const comparaInicial = narcGuiones ? buscarComparaciones(narcGuiones) : []
+  const estaticos = esDP && narcGuiones ? buscarEstaticos(narcGuiones).map((x) => ({ ...x, texto: textoDeGuion[x.guion] ?? null })) : []
+  const comparaInicial = narcGuiones ? (esDP ? buscarComparaciones(narcGuiones) : comparacionesPt(narcGuiones, datos.pt?.comparaInicial)) : []
+  const dados = narcGuiones ? buscarDados(narcGuiones) : []
   const regalos = []
-  if (narcGuiones)
+  if (narcGuiones && (esDP || datos.pt))
     narcGuiones.archivos.forEach((b, guion) => {
       for (let o = 0; o + 16 <= b.length; o++)
         if (u16(b, o) === 0x28 && u16(b, o + 2) === 0x8004 && u16(b, o + 6) === 0x28 && u16(b, o + 8) === 0x8005) {
           const sig = u16(b, o + 12)
-          const ok = (sig === 0x7d && u16(b, o + 14) === 0x8004) || (sig === 0x14 && DAR_OBJETO_DS.includes(u16(b, o + 14)))
-          if (ok && !NO_TOCAR_DS(u16(b, o + 4))) regalos.push({ guion, o: o + 4 })
+          const comun = sig === 0x14 ? u16(b, o + 14) : null
+          const ok = (sig === 0x7d && u16(b, o + 14) === 0x8004) || (esDP ? DAR_OBJETO_DS : DAR_OBJETO_PT).includes(comun)
+          // en Platino los del Subsuelo ni se miran; en DP se apuntan para gastar las mismas tiradas que antes
+          if (ok && !NO_TOCAR_DS(u16(b, o + 4))) regalos.push({ guion, o: o + 4, ...(NO_ES_OBJETO_DS.includes(comun) ? { ajeno: true } : {}) })
         }
     })
   let fosiles = null
-  {
+  if (esDP) {
     const a9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
     for (let o = 0; o + 28 <= a9.length && !fosiles; o += 2) if (FOSILES_DS.every((x, k) => u16(a9, o + k * 2) === x)) fosiles = { o }
   }
   // Objetos ocultos: tabla del ARM9 de 8 bytes (objeto, cantidad, alcance, —, bandera); empieza por la Piedra
   // Espíritu de la Ruta 208 y una Poción
+  // En Platino la tabla (include/data/field/hidden_items.h) empieza por el Elixir Máximo y tiene que medir
+  // exactamente lo que dice random-pt.json
   let ocultos = null
-  {
+  if (esDP || datos.pt?.ocultos) {
     const a9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
-    const valida = (o) => u16(a9, o) >= 1 && u16(a9, o) < 470 && a9[o + 2] >= 1 && a9[o + 2] <= 10
+    const valida = (o) => u16(a9, o) >= 1 && u16(a9, o) < 470 && a9[o + 2] >= 1 && a9[o + 2] <= 10 && (esDP || u16(a9, o + 4) === 0)
+    const empieza = esDP
+      ? (o) => u16(a9, o) === 111 && a9[o + 2] === 1 && u16(a9, o + 8) === 17 && a9[o + 10] === 1
+      : (o) => u16(a9, o) === 41 && a9[o + 2] === 1 && a9[o + 3] === 2 && u16(a9, o + 4) === 0
     for (let o = 0; o + 16 <= a9.length && !ocultos; o += 4)
-      if (u16(a9, o) === 111 && a9[o + 2] === 1 && u16(a9, o + 8) === 17 && a9[o + 10] === 1) {
+      if (empieza(o)) {
         let n = 0
         while (o + n * 8 + 8 <= a9.length && valida(o + n * 8)) n++
-        if (n > 100) ocultos = { o, n }
+        if (esDP ? n > 100 : n === datos.pt.ocultos) ocultos = { o, n }
       }
   }
-  // La tabla de MT del ARM9 (sin comprimir en DP: se cambia en su sitio)
+  // La tabla de MT del ARM9 (sin comprimir en DP y en Platino: se cambia en su sitio)
   let mt = null
   {
     const arm9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
@@ -348,19 +429,21 @@ export const analizarDS = (datosRom, datos = {}) => {
   }
   // Objetos del suelo: el guion con más «setvar 0x8008, objeto; setvar 0x8009, cantidad»
   let objetosSuelo = null
-  if (idGuiones !== undefined) {
-    const guiones = leerNARC(nds.leer(idGuiones))
+  if (narcGuiones) {
+    const guiones = narcGuiones
     let mejor = null
     guiones.archivos.forEach((b, guion) => {
       const pos = []
       for (let o = 0; o + 12 <= b.length; o++) if (u16(b, o) === 0x28 && u16(b, o + 2) === 0x8008 && u16(b, o + 6) === 0x28 && u16(b, o + 8) === 0x8009) pos.push(o + 4)
       if (pos.length > 50 && (!mejor || pos.length > mejor.pos.length)) mejor = { guion, pos }
     })
-    if (mejor) objetosSuelo = mejor.pos.map((o) => ({ guion: mejor.guion, o }))
+    if (mejor && (esDP || mejor.guion === datos.pt?.suelo)) objetosSuelo = mejor.pos.map((o) => ({ guion: mejor.guion, o }))
   }
   // Tiendas, en el ARM9
+  // 19 listas especiales en DP y 20 en Platino (include/data/mart_items.h)
+  const nEspeciales = esDP ? 19 : datos.pt?.tiendas
   let tiendas = null
-  {
+  if (nEspeciales) {
     const a9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
     const ram = u32(nds.rom, 0x28)
     let normal = -1
@@ -378,13 +461,14 @@ export const analizarDS = (datosRom, datos = {}) => {
       return null
     }
     let especiales = null
-    for (let o = 0; o + 19 * 4 <= a9.length && !especiales; o += 4) {
+    for (let o = 0; o + nEspeciales * 4 <= a9.length && !especiales; o += 4) {
       const l0 = lista(u32(a9, o))
       if (!l0 || l0.n !== 2 || u16(a9, l0.o) !== 146 || u16(a9, l0.o + 2) !== 14) continue
-      const ls = Array.from({ length: 19 }, (_, k) => lista(u32(a9, o + k * 4)))
+      const ls = Array.from({ length: nEspeciales }, (_, k) => lista(u32(a9, o + k * 4)))
       if (ls.every(Boolean)) especiales = ls
     }
-    if (normal >= 0) {
+    // en Platino, si no salen las dos tablas, no se toca ninguna
+    if (normal >= 0 && (esDP || especiales)) {
       let n = 0
       while (n < 40 && u16(a9, normal + n * 4) && u16(a9, normal + n * 4) < 600 && u16(a9, normal + n * 4 + 2) <= 8) n++
       tiendas = { normal: { o: normal, n }, especiales }
@@ -394,17 +478,18 @@ export const analizarDS = (datosRom, datos = {}) => {
   const nEntrenadores = leerNARC(nds.leer(archivos.trdata)).archivos.length
   return {
     formato: 'nds',
-    juego: { codigo, clave: j.clave, nombre: j.nombre, idioma: IDIOMAS[codigo[3]] || 'en', familia: 'dp' },
+    juego: { codigo, clave: j.clave, nombre: j.nombre, idioma: IDIOMAS[codigo[3]] || 'en', familia: j.familia },
     archivos,
     iniciales: iniciales.length ? iniciales : null,
     maletin,
     mt,
     objetosSuelo,
     tiendas,
-    textos: nds.archivos.find((x) => x.ruta === 'msgdata/msg.narc')?.id ?? null,
+    textos: nds.archivos.find((x) => x.ruta === F.textos)?.id ?? null,
     guiones: idGuiones ?? null,
     estaticos: estaticos.length ? estaticos : null,
     comparaInicial,
+    dados,
     regalos: regalos.length ? regalos : null,
     ocultos,
     fosiles,
@@ -416,6 +501,7 @@ export const analizarDS = (datosRom, datos = {}) => {
 
 // Lee las tablas que usa el motor (también para emparejar los jefes con la ROM original)
 const leerDatos = (nds, an) => {
+  const F = FAMILIAS[an.juego.familia]
   const narc = (k) => leerNARC(nds.leer(an.archivos[k]))
   const personal = narc('personal')
   const evo = narc('evo')
@@ -445,7 +531,7 @@ const leerDatos = (nds, an) => {
     const tipo = t[0] & 3
     const n = t[3]
     const p = trpoke.archivos[i] || new Uint8Array(0)
-    const tam = TAM_MIEMBRO[tipo]
+    const tam = F.tamMiembro[tipo]
     const miembros = []
     for (let k = 0; k < n && (k + 1) * tam <= p.length; k++) {
       const o = k * tam
@@ -458,7 +544,8 @@ const leerDatos = (nds, an) => {
         esp0: esp & 0x3ff,
         forma: esp >>> 10,
         objeto: tipo & 2 ? u16(p, o + 6) : 0,
-        movs: tipo & 1 ? [0, 1, 2, 3].map((j) => u16(p, o + (tipo & 2 ? 8 : 6) + j * 2)) : null
+        movs: tipo & 1 ? [0, 1, 2, 3].map((j) => u16(p, o + (tipo & 2 ? 8 : 6) + j * 2)) : null,
+        ...(F.sello ? { sello: u16(p, o + tam - 2) } : {})
       })
     }
     return { i, tipo, clase: t[1], miembros }
@@ -483,6 +570,7 @@ export const entrenadoresOriginalesDS = (datosRom, an, datos) => {
 export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   const nds = leerNDS(datosRom instanceof Uint8Array ? datosRom.slice() : new Uint8Array(datosRom))
   const d = leerDatos(nds, an)
+  const F = FAMILIAS[an.juego.familia]
   const azar = crearAzar(ajustes.semilla)
   const alias = (i) => datos.especies?.[i]?.p || `#${i}`
   const legendario = (i) => datos.legendarios?.has(alias(i))
@@ -540,7 +628,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     return lista
   }
 
-  // --- Evoluciones imposibles sin intercambiar: por intercambio → Nv. 37; con objeto → subir de nivel de día
+  // --- Evoluciones imposibles sin intercambiar: por intercambio → Nv. 37; con objeto → subir de nivel de noche
   // llevándolo (el método 19 de la 4.ª gen: Onix con el Revestimiento Metálico…). No usa el azar
   const registroEvos = []
   if (ajustes.evoluciones?.imposibles) {
@@ -743,6 +831,25 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     cambiados.set(an.archivos.personal, escribirNARC(d.personal))
   }
 
+  // --- Objetos que llevan los Pokémon, con su propio azar (apagado, no cambia nada de lo demás) ---
+  const idDeClave = new Map(Object.entries(datos.objetosGen4 || {}).map(([id, k]) => [k, +id]))
+  const llevables = LLEVAR_DS.map((k) => idDeClave.get(k)).filter(Boolean)
+  const claveObjeto = (id) => datos.objetosGen4?.[id] || `#${id}`
+  const equipados = {}
+  // Salvajes: el mismo objeto en los dos huecos de las estadísticas base (bytes 12–15) = lo llevan siempre
+  // (pret/pokeplatinum, Pokemon_GiveHeldItem)
+  if (ajustes.salvajes.objeto && llevables.length) {
+    const azarE = crearAzar(`${ajustes.semilla}|equipados`)
+    equipados.salvajes = {}
+    for (const i of todas) {
+      const objeto = azarE.elegir(llevables)
+      pon16(d.personal.archivos[i], 12, objeto)
+      pon16(d.personal.archivos[i], 14, objeto)
+      equipados.salvajes[alias(i)] = claveObjeto(objeto)
+    }
+    cambiados.set(an.archivos.personal, escribirNARC(d.personal))
+  }
+
   // Los 4 últimos movimientos que sabe a ese nivel
   const movimientosA = (esp, nivel) => {
     const lista = (d.aprendizaje[esp] || []).filter(([n]) => n <= nivel).map(([, id]) => id)
@@ -799,7 +906,9 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         for (const x of an.comparaInicial) pon16(guiones.archivos[x.guion], x.o, iniciales[x.k])
         cambiados.set(an.guiones, escribirNARC(guiones))
       } else avisos.push('No encuentro en los guiones dónde se mira tu inicial: Barry puede llevar el mismo que tú.')
-      const msg = an.textos !== null && an.textos !== undefined ? textosMaletin(nds.leer(an.textos), iniciales, (i) => base[i].tipos.map(nombreTipo)) : null
+      // En Platino, quién elige qué (el texto) lo calcula el ARM9 comparando con los de siempre: aún no se toca
+      if (an.juego.familia === 'pt') avisos.push('En Platino, cuando tu rival o tu compañero dicen el nombre de su inicial (y en la demostración de captura) siguen saliendo los de siempre. Sus equipos sí cambian.')
+      const msg = an.textos !== null && an.textos !== undefined ? textosMaletin(nds.leer(an.textos), iniciales, (i) => base[i].tipos.map(nombreTipo), F.bancos) : null
       if (msg) cambiados.set(an.textos, msg)
       else avisos.push('No encuentro los textos del maletín: dirán los nombres de siempre.')
     }
@@ -955,6 +1064,24 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     }
   }
 
+  // --- Tu inicial y los Pokémon de regalo, con un objeto: el parámetro de «dar Pokémon» en los guiones ---
+  {
+    const quienes = (an.dados || []).filter((x) => (x.inicial ? ajustes.iniciales.objeto : ajustes.iniciales.objetoRegalos))
+    if (ajustes.iniciales.objeto && !quienes.some((x) => x.inicial)) avisos.push('No encuentro dónde el juego te da el inicial: irá sin objeto.')
+    if (quienes.length && llevables.length && an.guiones !== null) {
+      const guiones = cambiados.has(an.guiones) ? leerNARC(cambiados.get(an.guiones)) : leerNARC(nds.leer(an.guiones))
+      const azarR = crearAzar(`${ajustes.semilla}|regalo-equipado`)
+      const azarI = crearAzar(`${ajustes.semilla}|inicial-equipado`)
+      for (const x of quienes) {
+        const objeto = (x.inicial ? azarI : azarR).elegir(llevables)
+        pon16(guiones.archivos[x.guion], x.o, objeto)
+        if (x.inicial) equipados.inicial = claveObjeto(objeto)
+        else (equipados.regalos ||= []).push(claveObjeto(objeto))
+      }
+      cambiados.set(an.guiones, escribirNARC(guiones))
+    }
+  }
+
   // --- Objetos del suelo: mezclados (cada Poké Ball, el objeto de otra) o al azar entre los del juego ---
   const registroSuelo = []
   const azar2 = crearAzar(`${ajustes.semilla}|objetos`)
@@ -982,11 +1109,32 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     // los que te dan los personajes
     if (ajustes.objetosSuelo.regalos && an.regalos) {
       const ant = an.regalos.map((x) => u16(guiones.archivos[x.guion], x.o))
-      const nue = ajustes.objetosSuelo.modo === 'mezclar' ? azar2.barajar(ant) : ant.map(() => azar2.elegir(buenos))
+      // al mezclar se barajan las posiciones (las mismas tiradas), para saber de dónde viene cada número
+      const de = ajustes.objetosSuelo.modo === 'mezclar' ? azar2.barajar(ant.map((_, k) => k)) : null
+      const nue = de ? de.map((k) => ant[k]) : ant.map(() => azar2.elegir(buenos))
+      // Lo del Subsuelo (ajeno) gasta su tirada como antes, para que el resto salga igual, pero no se escribe. Las MT,
+      // las balls y la Master Ball se deciden aparte, con su propio azar; al mezclar, lo demás se mezcla entre sí
+      const esBall = (i) => BALLS_DE_REGALO_DS.includes(i)
+      const conClase = (i) => ES_MT_DS(i) || esBall(i) || i === MASTER_BALL_DS
+      const normal = (k) => !an.regalos[k].ajeno && !conClase(ant[k])
+      const mezcla = de ? de.filter(normal).map((k) => ant[k]) : null
+      const azarC = crearAzar(`${ajustes.semilla}|regalos-clase`)
+      const dadas = new Set()
       an.regalos.forEach((x, k) => {
         const b = guiones.archivos[x.guion]
         let n = nue[k]
         if (MALOS_DS.has(datos.objetosGen4?.[n])) n = azar2.elegir(buenos)
+        if (x.ajeno) return
+        const era = ant[k]
+        if (era === MASTER_BALL_DS) n = era
+        else if (esBall(era)) n = azarC.elegir(BALLS_DE_REGALO_DS.filter((i) => i !== era))
+        else if (ES_MT_DS(era)) {
+          n = azarC.elegir(Array.from({ length: NUM_MT_DS }, (_, j) => 328 + j).filter((i) => i !== era && !dadas.has(i)))
+          dadas.add(n)
+        } else if (mezcla) {
+          n = mezcla.shift()
+          if (MALOS_DS.has(datos.objetosGen4?.[n])) n = azarC.elegir(buenos)
+        }
         pon16(b, x.o, n)
         if (ES_MT_DS(n)) pon16(b, x.o + 6, 1)
         registroSuelo.push([ant[k], n])
@@ -1023,7 +1171,8 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       const usados = new Set()
       for (let k = 0; k < n; k++) {
         const x = u16(bytes, k * paso)
-        if (ES_CARTA_DS(x) || (ajustes.tiendas.basicos && BASICOS_DS.includes(x))) {
+        // en Platino, las tiendas de MT se quedan (qué enseña cada una ya se aleatoriza en «MT»)
+        if (ES_CARTA_DS(x) || (ajustes.tiendas.basicos && BASICOS_DS.includes(x)) || (an.juego.familia === 'pt' && ES_MT_DS(x))) {
           usados.add(x)
           continue
         }
@@ -1210,7 +1359,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
           }
         }
         const tipo = e.tipo | (conObjetos ? 2 : 0)
-        const tam = TAM_MIEMBRO[tipo]
+        const tam = F.tamMiembro[tipo]
         const out = new Uint8Array(e.miembros.length * tam)
         e.miembros.forEach((m, k) => {
           const o = k * tam
@@ -1223,6 +1372,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
             q += 2
           }
           if (tipo & 1) (m.movs || movimientosA(m.esp, m.nivel)).forEach((id, j) => pon16(out, q + j * 2, id || 0))
+          if (F.sello) pon16(out, o + tam - 2, m.sello || 0)
         })
         d.trpoke.archivos[e.i] = out
         d.trdata.archivos[e.i][0] = tipo
@@ -1245,7 +1395,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
           // el objeto de su tipo, por el del tipo nuevo
           if (tipo & 2 && m.objeto && base[viejo].tipos.some((x) => idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(x)]) === m.objeto)) m.objeto = idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(base[m.esp].tipos[0])]) || m.objeto
           if (m.movs) m.movs = movimientosA(m.esp, m.nivel)
-          const o = datosEq !== p ? k * TAM_MIEMBRO[tipo] : m.o
+          const o = datosEq !== p ? k * F.tamMiembro[tipo] : m.o
           pon16(datosEq, o + 4, m.esp)
           if (tipo & 2 && m.objeto) pon16(datosEq, o + 6, m.objeto)
           if (tipo & 1 && m.movs) m.movs.forEach((id, j) => pon16(datosEq, o + (tipo & 2 ? 8 : 6) + j * 2, id))
@@ -1259,7 +1409,8 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         equipo: e.miembros.map((m) => ({
           especie: alias(m.esp),
           nivel: m.nivel,
-          iv: Math.floor((m.dificultad * 31) / 255),
+          // en Platino alguno trae una escala de más de 255 (el Electivire de Lectro, 2500): al riesgo, 31 como mucho
+          iv: Math.min(31, Math.floor((m.dificultad * 31) / 255)),
           ...(m.movs ? { movimientos: m.movs.filter(Boolean) } : {}),
           ...(m.objeto ? { objeto: m.objeto, ...(datos.objetosGen4?.[m.objeto] ? { objetoClave: datos.objetosGen4[m.objeto] } : {}) } : {})
         }))
@@ -1274,10 +1425,11 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   if (ajustes.entrenadores?.nombres && an.textos !== null && an.textos !== undefined) {
     const msg = cambiados.has(an.textos) ? leerNARC(cambiados.get(an.textos)) : leerNARC(nds.leer(an.textos))
     const nEnt = d.trdata.archivos.length
-    const w = msg.archivos.findIndex((f) => f.length > 4000 && leerTextos(f).textos.length === nEnt)
+    const sonNombres = (f) => !!f && f.length > 4000 && leerTextos(f).textos.length === nEnt
+    const w = F.bancos ? (sonNombres(msg.archivos[F.bancos.entrenadores]) ? F.bancos.entrenadores : -1) : msg.archivos.findIndex(sonNombres)
     if (w >= 0) {
       const t = leerTextos(msg.archivos[w])
-      const fijos = new Set([...CLASES_DP.lider, ...CLASES_DP.altoMando, ...CLASES_DP.campeon, ...CLASES_DP.importante])
+      const fijos = new Set([...CLASES_DP.lider, ...CLASES_DP.altoMando, ...CLASES_DP.campeon, ...CLASES_DP.importante, ...F.sinNombre])
       const ks = d.entrenadores.filter((e) => e.miembros.length && !fijos.has(e.clase) && t.textos[e.i]?.length).map((e) => e.i)
       const azarN = crearAzar(`${ajustes.semilla}|nombres`)
       const nuevos = azarN.barajar(ks.map((k) => t.textos[k]))
@@ -1324,6 +1476,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   }
   if (compatCambiada || mtCambiadas) registro.mtTodas = mtMovs
   if (registroSuelo.length) registro.objetosSuelo = registroSuelo
+  if (Object.keys(equipados).length) registro.equipados = equipados
   return { rom, registro }
 }
 
@@ -1333,14 +1486,20 @@ let zonaEnLaApp = (z) => z
 export const usarZonasDeLaApp = (f) => (zonaEnLaApp = (z, lista) => (lista?.length ? f(z, lista) || z : z))
 
 /** El registro en texto (el .log.txt al lado de la ROM): iniciales, salvajes por zona y jefes */
-export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, nombreMov = (id) => `#${id}`) => {
+export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, nombreMov = (id) => `#${id}`, nombreObjeto = (c) => c) => {
   const L = []
   L.push(`Lockedex · ${r.juego?.nombre} (${r.juego?.codigo}) · semilla ${r.semilla} · ${new Date(r.fecha).toLocaleString()}`)
   if (r.avisos?.length) L.push('', ...r.avisos.map((a) => `! ${a}`))
   L.push('', '== INICIALES ==', r.iniciales.map(nombre).join(', '))
+  if (r.equipados) {
+    L.push('', '== OBJETOS QUE LLEVAN ==')
+    if (r.equipados.inicial) L.push(`Tu inicial: ${nombreObjeto(r.equipados.inicial)}`)
+    if (r.equipados.regalos) L.push(`Pokémon de regalo: ${r.equipados.regalos.map(nombreObjeto).join(', ')}`)
+    if (r.equipados.salvajes) for (const [a, o] of Object.entries(r.equipados.salvajes)) L.push(`${nombre(a)} salvaje: ${nombreObjeto(o)}`)
+  }
   if (r.evoluciones?.length) {
     L.push('', '== EVOLUCIONES SIN INTERCAMBIAR ==')
-    for (const e of r.evoluciones) L.push(`${nombre(e.de)} → ${nombre(e.a)}: ${e.ahora[0] === 4 ? `Nv. ${e.ahora[1]}` : 'subir de nivel de día con su objeto'}`)
+    for (const e of r.evoluciones) L.push(`${nombre(e.de)} → ${nombre(e.a)}: ${e.ahora[0] === 4 ? `Nv. ${e.ahora[1]}` : 'subir de nivel de noche con su objeto'}`)
   }
   if (r.estaticos?.length) {
     const TIPO = { primero: 'primer combate', fijo: 'fijo', regalo: 'regalo', huevo: 'huevo' }

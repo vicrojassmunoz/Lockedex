@@ -99,7 +99,6 @@
     "name": "Route 209",
     "encounters": ["spiritomb", "staravia", "glameow", "vulpix", "bonsly", "mime-jr", "snubbull", "meowth", "chansey", "purugly", "psyduck", "golduck", "magikarp", "goldeen", "gyarados", "seaking", "pidgeotto", "noctowl", "swellow", "farfetchd"]
   },
-  { "type": "route", "name": "The Lost Tower" },
   { "type": "route", "name": "Solaceon Ruins", "encounters": ["unown"] },
   {
     "type": "route",

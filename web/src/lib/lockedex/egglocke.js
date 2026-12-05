@@ -137,7 +137,8 @@ export const paraSavGen3 = async (lista, grupo, { rapida = false, movimientosHue
  * de nivel 1, ciclos de eclosión (0 = eclosión rápida), habilidades, proporción de sexo y si es variocolor.
  * Todo de lx/gen4.json y lx/huevos-gen4.json (pret/pokeplatinum).
  */
-export const paraSavGen4 = async (lista, { rapida = false, movimientosHuevo = false } = {}) => {
+// random: el registro de la ROM aleatoria de la run; sus movimientos por nivel y sus habilidades van en el huevo
+export const paraSavGen4 = async (lista, { rapida = false, movimientosHuevo = false, random = null } = {}) => {
   const [tablas, datos] = await Promise.all(['/lx/gen4.json', '/lx/huevos-gen4.json'].map((u) => fetch(u).then((r) => r.json())))
   const ppPorId = datos.pp
   return lista.map((h) => {
@@ -145,13 +146,23 @@ export const paraSavGen4 = async (lista, { rapida = false, movimientosHuevo = fa
     const e = tablas.especies[n]
     if (!e) throw new Error(`${h.nombre} no existe en los juegos de la 4.ª generación.`)
     let movimientosH = datos.nivel1[n].map((id) => ({ id, pp: ppPorId[id] }))
-    if (movimientosHuevo) movimientosH = conMovimientosHuevo(movimientosH, datos.huevo[n], ppPorId)
+    // en el registro, las especies van con el nombre de gen4.json (el que usa aleatorizarDS.js)
+    const delRandom = random?.aprendizaje?.[e.p]
+    if (delRandom?.length) {
+      const ids = [...new Set(delRandom.filter(([nivel]) => nivel <= 1).map(([, id]) => id))].slice(-4)
+      if (ids.length) movimientosH = ids.map((id) => ({ id, pp: ppPorId[id] || 10 }))
+    }
+    // con los movimientos aleatorizados, los movimientos huevo de siempre no pegan
+    if (movimientosHuevo && !random?.aprendizaje) movimientosH = conMovimientosHuevo(movimientosH, datos.huevo[n], ppPorId)
+    // las habilidades de la ROM (por nombre, como «speed-boost») pasan a su número
+    const suyas = random?.habilidadesDobladas ? (random.especies?.[e.p]?.habilidades || []).map((h) => tablas.habilidades.indexOf(norm(h))) : []
+    const habilidades = suyas.length && suyas.every((h) => h > 0) ? [suyas[0], suyas[1] && suyas[1] !== suyas[0] ? suyas[1] : 0] : e.h
     return {
       numero: n,
       experiencia: tablas.experiencia[e.c]?.[1] ?? 0,
       movimientos: movimientosH,
       ciclos: rapida ? 0 : datos.ciclos[n],
-      habilidades: e.h,
+      habilidades,
       proporcionSexo: datos.genero[n],
       variocolor: !!h.variocolor
     }

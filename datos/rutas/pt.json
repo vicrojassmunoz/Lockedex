@@ -84,10 +84,9 @@
   {
     "type": "route",
     "name": "Route 209",
-    "encounters": ["vulpix", "zubat", "psyduck", "golduck", "chansey", "goldeen", "seaking", "magikarp", "gyarados", "aipom", "snubbull", "heracross", "wurmple", "ralts", "kirlia", "roselia", "duskull", "staravia", "bibarel", "burmy", "combee", "cherubi", "spiritomb", "munchlax"]
+    "encounters": ["vulpix", "zubat", "psyduck", "golduck", "chansey", "goldeen", "seaking", "magikarp", "gyarados", "aipom", "snubbull", "heracross", "wurmple", "ralts", "kirlia", "roselia", "duskull", "staravia", "bibarel", "burmy", "combee", "cherubi", "spiritomb", "munchlax", "gastly"]
   },
   { "type": "gym", "name": "Route 209", "value": "b3", "group": "rival", "boss": "Barry" },
-  { "type": "route", "name": "The Lost Tower", "encounters": ["zubat", "gastly", "duskull"] },
   { "type": "route", "name": "Solaceon Ruins", "encounters": ["unown"] },
   {
     "type": "route",

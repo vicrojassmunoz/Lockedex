@@ -38,7 +38,9 @@ export const CLASES = {
   e: { lider: [0x20], altoMando: [0x1f], campeon: [0x26], importante: [0x0b, 0x0d, 0x31, 0x32, 0x35] },
   frlg: { lider: [84], altoMando: [87], campeon: [90], importante: [81, 83, 89] },
   // Diamante y Perla (aleatorizarDS.js)
-  dp: { lider: [62, 64, 74, 75, 76, 77, 78, 79], altoMando: [65, 66, 67, 68], campeon: [69], importante: [63, 72, 86, 87, 88, 95, 96] }
+  dp: { lider: [62, 64, 74, 75, 76, 77, 78, 79], altoMando: [65, 66, 67, 68], campeon: [69], importante: [63, 72, 86, 87, 88, 95, 96] },
+  // Platino: los mismos números (pret/pokeplatinum, generated/trainer_classes.txt)
+  pt: { lider: [62, 64, 74, 75, 76, 77, 78, 79], altoMando: [65, 66, 67, 68], campeon: [69], importante: [63, 72, 86, 87, 88, 95, 96] }
 }
 
 // Especies internas: 1–251 como en la Pokédex nacional, 252–276 vacías y 277–411 las de Hoenn
@@ -122,3 +124,10 @@ export const OBJETO_DE_TIPO = {
 export const OBJETOS_BAYAS = [139, 142, 141, 133, 134, 135, 136, 137, 140, 143, 144, 145, 146, 147, 168, 169, 170, 171, 172]
 export const OBJETOS_COMBATE = [200, 142, 141, 219, 183, 187, 198, 179, 196, 180, 185, 186]
 export const CINTA_ELECCION = 186
+// Objetos para que los lleve un Pokémon (salvajes, tu inicial y los de regalo): los de combate (Restos, Zidra,
+// Ziuela, Campana Concha, Garra Rápida, Roca del Rey, Periscopio, Polvo Brillo, Cinta Focus, Hierbas Blanca y
+// Mental y Cinta Elegida) y el Vestidura, que estorba. Todos por debajo de 256: caben en un «movs» de Thumb
+export const OBJETOS_PARA_LLEVAR = [200, 142, 141, 219, 183, 187, 198, 179, 196, 180, 185, 186, 181]
+// Los objetos que dan los personajes conservan su clase: una MT, otra MT; una ball, otra ball distinta (Super,
+// Ultra, Poké y de Malla a Honor; la Master Ball se queda como está)
+export const BALLS_DE_REGALO = [2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
