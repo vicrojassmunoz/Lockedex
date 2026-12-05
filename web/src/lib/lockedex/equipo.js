@@ -198,20 +198,22 @@ const paresDeRun = (sav, datos, linea) => {
 // Qué Pokémon del .sav es cada entrada de la run (lugar → Pokémon del .sav)
 export const emparejarRun = (sav, datos = {}, linea = null) => new Map(paresDeRun(sav, datos, linea).map(([e, { s }]) => [e.lugar, s]))
 
-// Iniciales de Esmeralda sin aleatorizar, en el orden de sus Poké Balls (pret/pokeemerald, starter_choose.c)
-const INICIALES_ESMERALDA = ['treecko', 'torchic', 'mudkip']
+// Iniciales de la 3.ª gen sin aleatorizar, en el orden planta, fuego, agua (pret, starter_choose.c y el
+// laboratorio de Oak)
+const INICIALES_HOENN = ['treecko', 'torchic', 'mudkip']
+const INICIALES_KANTO = ['bulbasaur', 'charmander', 'squirtle']
 
 /**
  * El Pokémon concreto que es tu inicial, según lo que el juego apuntó al elegirlo (sav.inicial, de los
  * lectores). Es el de la línea de esa especie, con tu ID de entrenador, conocido a nivel 5 en el lugar donde
  * se recibe. Devuelve { pv, otid }, o null si no hay ninguno o hay más de uno (ante la duda no se marca).
  * iniciales: los del registro de la ROM aleatoria; solo hacen falta cuando el juego guarda la posición y no la
- * especie (Esmeralda). Las copias del .sav leídas por versiones anteriores no traen el dato
+ * especie (3.ª gen). Las copias del .sav leídas por versiones anteriores no traen el dato
  */
 export const inicialDelSav = (sav, linea = null, iniciales = []) => {
   const x = sav?.inicial
   if (!x) return null
-  const especie = x.indice === undefined ? x.especie : (iniciales?.length ? iniciales : INICIALES_ESMERALDA)[x.indice]
+  const especie = x.indice === undefined ? x.especie : (iniciales?.length ? iniciales : sav.juego === 'rfvh' ? INICIALES_KANTO : INICIALES_HOENN)[x.indice]
   if (!especie) return null
   const familia = linea?.(especie)
   const suyos = [...(sav.equipo || []), ...(sav.cajas || [])].filter(
