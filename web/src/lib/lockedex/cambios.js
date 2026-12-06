@@ -79,6 +79,16 @@ export const marcarCambiado = (idRun, lugar) => {
   return true
 }
 
+/** Variocolor intercambiable: el variocolor ocupa el sitio del normal de esa zona, que no puede haber muerto. El
+ *  encuentro pasa a ser variocolor (estado 6) y en «cambio» queda el normal («tuneado») y su estado, por si se
+ *  deshace. La especie se queda; si el variocolor es de otra, se cambia después en el encuentro */
+export const cambiarPorVariocolor = (idRun, lugar) => {
+  const e = leerPartida(idRun)?.datos?.[lugar]
+  if (!leerReglas(idRun).variocolorCambio || !e?.pokemon || e.cambio || ![1, 2, 3].includes(+e.status)) return false
+  getGameStore(idRun).update(patch({ [lugar]: { ...e, status: 6, cambio: { de: e.pokemon, tipo: 'variocolor', estado: +e.status, fecha: Date.now(), ...(e.pv !== undefined ? { pv: e.pv, otid: e.otid } : {}) } } }))
+  return true
+}
+
 /** Deshace el cambio: vuelve el Pokémon capturado (si solo estaba marcado, se queda el mismo) */
 export const deshacerCambio = (idRun, lugar) => {
   const e = leerPartida(idRun)?.datos?.[lugar]
@@ -87,6 +97,6 @@ export const deshacerCambio = (idRun, lugar) => {
   // vuelve quién era el capturado; si solo estaba marcado, es el mismo y se queda como estaba
   const quien = cambio.de ? (cambio.pv !== undefined ? { pv: cambio.pv, otid: cambio.otid } : {}) : pv !== undefined ? { pv, otid } : {}
   // «sinNacido»: que la partida no lo vuelva a dar por salido de un huevo ella sola
-  getGameStore(idRun).update(patch({ [lugar]: { ...resto, ...quien, pokemon: cambio.de || resto.pokemon, sinNacido: true } }))
+  getGameStore(idRun).update(patch({ [lugar]: { ...resto, ...quien, pokemon: cambio.de || resto.pokemon, ...(cambio.tipo === 'variocolor' ? { status: cambio.estado || 1 } : { sinNacido: true }) } }))
   return true
 }

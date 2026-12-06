@@ -603,7 +603,7 @@ export const buscarEvoNacional = (b) => {
 // Task_LearnedMove. Compilado es: la constante 338 (ITEM_HM01 - 1) como «movs 0xA9; lsls 1», una comparación, un
 // salto, «movs r1, #1» y el «bl». Tienen que salir justo tres y llamar a la misma rutina; si no, no se toca nada.
 // Devuelve dónde está cada «bl» (4 bytes) y si ya está quitado no se reconoce: la ROM tiene que ser la original
-export const buscarGastoMT = (b) => {
+export const buscarGastoMT = (b, sitios = 3) => {
   const out = []
   // destino de un «bl» (dos medias palabras) en p, o null
   const destino = (p) => {
@@ -625,7 +625,25 @@ export const buscarGastoMT = (b) => {
       break
     }
   }
-  return out.length === 3 && out.every((x) => x.rutina === out[0].rutina) ? out.map((x) => x.o) : null
+  return out.length === sitios && out.every((x) => x.rutina === out[0].rutina) ? out.map((x) => x.o) : null
+}
+
+// Dónde se decide si un Pokémon es variocolor. En pret (pokemon.c) es «(TID ^ SID ^ PIDalto ^ PIDbajo) < SHINY_ODDS»
+// con SHINY_ODDS = 8, y está compilado en cinco sitios (el reparto de la personalidad sin variocolor, la paleta de los
+// sprites y el brillo del combate). Cada uno es la cadena de tres «eors», un «cmp rX, #7» y un salto: «bls»
+// (variocolor si es menor) o «bhi» (lo contrario). Tienen que salir justo cinco; si no, no se toca nada.
+// Devuelve la posición de cada «cmp». Ya cambiado no se reconoce: la ROM tiene que ser la original
+export const buscarVariocolor = (b) => {
+  const out = []
+  for (let i = 8; i + 4 <= b.length; i += 2) {
+    const c = u16(b, i)
+    const r = (c >> 8) & 7
+    if ((c & 0xf8ff) !== 0x2807 || (b[i + 3] !== 0xd9 && b[i + 3] !== 0xd8)) continue
+    let eors = 0
+    for (let k = i - 2; k >= i - 16; k -= 2) if ((u16(b, k) & 0xffc0) === 0x4040) eors++
+    if (eors >= 3 && (u16(b, i - 2) & 0xffc0) === 0x4040 && (u16(b, i - 2) & 7) === r) out.push(i)
+  }
+  return out.length === 5 ? out : null
 }
 
 const buscarRegalos = (b) => {
@@ -757,8 +775,10 @@ export const analizarRom = (b) => {
     regalos: buscarRegalos(b),
     estaticos: buscarEstaticos(b),
     evoNacional: juego.familia === 'frlg' ? buscarEvoNacional(b) : null,
-    gastoMT: juego.familia === 'frlg' ? buscarGastoMT(b) : null,
-    textoGradual: juego.familia === 'frlg' ? buscarTextoGradual(b) : null,
+    // RojoFuego y VerdeHoja gastan la MT en tres sitios; Esmeralda (party_menu.c, Task_LearnedMove), en uno
+    gastoMT: juego.familia === 'frlg' ? buscarGastoMT(b) : juego.familia === 'e' ? buscarGastoMT(b, 1) : null,
+    textoGradual: juego.familia === 'frlg' || juego.familia === 'e' ? buscarTextoGradual(b) : null,
+    variocolor: juego.familia === 'frlg' || juego.familia === 'e' ? buscarVariocolor(b) : null,
     objetoPC: buscarObjetoPC(b),
     tiendas: buscarTiendas(b),
     libre: buscarEspacioLibre(b),

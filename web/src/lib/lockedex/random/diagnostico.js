@@ -92,6 +92,7 @@ export const diagnosticarRom = ({ original, aleatoria, registro, datos }) => {
   if (a.iniciales?.tipo === 'tabla') for (const o of a.iniciales.offsets) marcar(o, 6, C['iniciales'])
   for (const x of a.evoNacional || []) marcar(x.o - 1, 2, C['evolución sin Pokédex Nacional'])
   for (const o of a.gastoMT || []) marcar(o, 4, C['MT infinitas'])
+  for (const o of a.variocolor || []) marcar(o, 4, C['texto instantáneo'])
   if (a.textoGradual) marcar(a.textoGradual.o, a.textoGradual.n, C['texto instantáneo'])
   if (a.objetoPC && a.libre) {
     marcar(sitioTablaPC(a), 32, C['objetos del PC (mejora)'])

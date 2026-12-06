@@ -9,10 +9,16 @@
   import { idioma, traducirNombre } from './idioma.js'
   import ListaEvoIntercambio from './ListaEvoIntercambio.svelte'
   import Opcion from './random/Opcion.svelte'
+  import { leerRandom } from './random/registro.js'
 
   export let id = ''
   export let borrador = false
   export let reglas = borrador ? { ...PLANTILLAS.clasico.reglas, plantilla: 'clasico' } : leerReglas(id)
+  // Reglas que no se piden porque salen solas: al crear la ROM con Lockedex, el Randomizer las deja puestas según lo que
+  // se aleatorizó. En una run que ya tiene su ROM de Lockedex pasa lo mismo; con una ROM de otro randomizer, se ponen a mano
+  export let ocultas = []
+  const DE_LA_ROM = ['entrenadoresAleatorios', 'nivelesJefes', 'datosAleatorios']
+  $: sinPedir = borrador ? ocultas : !!id && leerRandom(id) ? DE_LA_ROM : []
 
   const dispatch = createEventDispatcher()
   const es = idioma() === 'es'
@@ -51,7 +57,7 @@
   const opcionesDe = (r) => (r.tipo === 'opciones' ? r.opciones.map(([v, oes, oen]) => [v, es ? oes : oen]) : r.tipo === 'tipo' ? OPCIONES_TIPO : SI_NO)
   const activa = (r) => (r.tipo === 'tipo' || r.tipo === 'opciones' ? !!reglas[r.id] : !!reglas[r.id])
 
-  $: grupos = Object.entries(GRUPOS_REGLAS).map(([g, nombre]) => [g, nombre, REGLAS.filter((r) => r.grupo === g)])
+  $: grupos = Object.entries(GRUPOS_REGLAS).map(([g, nombre]) => [g, nombre, REGLAS.filter((r) => r.grupo === g && !sinPedir.includes(r.id))])
   let grupo = Object.keys(GRUPOS_REGLAS)[0]
   $: actual = grupos.find(([g]) => g === grupo)
   const resumen = (lista, _r) => {

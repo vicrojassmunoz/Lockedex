@@ -17,6 +17,7 @@
   const abrev = (k) => t(...(ABREV[k] || [k, k]))
   import { leerReglas, avisosFila } from '$lib/lockedex/reglas.js'
   import { capturasAlEquipo } from '$lib/lockedex/ajustes.js'
+  import { cambiarPorVariocolor } from '$lib/lockedex/cambios.js'
   import { activeGame as runActivaSel } from '$lib/store'
   const reglasRun = typeof window !== 'undefined' ? leerReglas(localStorage.getItem('nuzlocke')) : {}
   // Lockedex: método, niveles y probabilidad de cada Pokémon en esta zona (juegos oficiales, de PokeAPI)
@@ -720,6 +721,14 @@
               <button on:click={onextra('extra')} title="Cláusula de regalos: el regalo no gasta el encuentro de la zona">
                 <Icon inline={true} icon={Add} class="mr-2 fill-current" />
                 Encuentro extra (regalo)
+              </button>
+            </li>
+          {/if}
+          {#if reglasRun.variocolorCambio && [1, 2, 3].includes(status?.id)}
+            <li data-lx-original>
+              <button on:click={() => cambiarPorVariocolor($runActivaSel, location)} title="Variocolor intercambiable: el shiny ocupa el sitio del normal, que no puede haber muerto">
+                <Icon inline={true} icon={Add} class="mr-2 fill-current" />
+                {t('Cambiar por variocolor', 'Swap for shiny')}
               </button>
             </li>
           {/if}

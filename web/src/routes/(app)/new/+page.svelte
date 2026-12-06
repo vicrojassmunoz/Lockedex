@@ -26,7 +26,11 @@
   let origenRom = 'lockedex'
   $: randomlocke = !!reglasNuevas.randomlocke
   $: juegoConRandomizer = !!selected && JUEGOS_RANDOM.includes(selected)
-  $: conRandomizer = randomlocke && juegoConRandomizer && origenRom === 'lockedex'
+  // Con Randomlocke se viene a aleatorizar; con cualquier otra plantilla, de entrada, a jugar con la ROM normal
+  // (o a personalizarla con Lockedex: mejoras de comodidad, y más adelante dificultad)
+  let eraRandomlocke = null
+  $: if (randomlocke !== eraRandomlocke) (origenRom = randomlocke ? 'lockedex' : 'normal'), (eraRandomlocke = randomlocke)
+  $: conRandomizer = juegoConRandomizer && origenRom === 'lockedex'
   const marcarRandomizer = () => {
     const id = get(activeGame)
     if (conRandomizer && id && JUEGOS_RANDOM.includes(selected)) localStorage.setItem('lockedex.abrirRandomizer', id)
@@ -283,11 +287,27 @@
       {/if}
     </section>
   {/if}
+  {#if !randomlocke && (!selected || juegoConRandomizer)}
+    <section class="lx-nuevo-random" data-lx-original aria-label={es ? 'ROM de tu partida' : 'Your run’s ROM'}>
+      <h3><span aria-hidden="true">🛠️</span> {es ? 'ROM de tu partida' : 'Your run’s ROM'}</h3>
+      <div class="lx-nr-opciones" role="radiogroup">
+        <button role="radio" aria-checked={origenRom === 'normal'} class:lx-on={origenRom === 'normal'} on:click={() => (origenRom = 'normal')}>
+          <b>{es ? 'Mi ROM tal cual' : 'My ROM as it is'}</b>
+          <small>{es ? 'Juegas con tu ROM sin tocarla.' : 'You play with your ROM untouched.'}</small>
+        </button>
+        <button role="radio" aria-checked={origenRom === 'lockedex'} class:lx-on={origenRom === 'lockedex'} on:click={() => (origenRom = 'lockedex')}>
+          <b>{es ? 'Personalizarla con Lockedex' : 'Customize it with Lockedex'}</b>
+          <small>{es ? 'Al crear la partida se abre «Personalizar partida»: mejoras de comodidad (MT infinitas, capturas más fáciles…) y, si quieres, aleatorizar. Tu ROM no se toca: sale una nueva al lado.' : '“Customize run” opens when the run is created: comfort improvements (infinite TMs, easier catching…) and, if you want, randomizing. Your ROM is untouched: a new one is made next to it.'}</small>
+        </button>
+      </div>
+    </section>
+  {/if}
   {#if personalizar}
     {#key reglasNuevas.plantilla}
       <div class="lx-reglas-editor">
         <Reglas
           borrador
+          ocultas={conRandomizer && randomlocke ? ['entrenadoresAleatorios', 'nivelesJefes', 'datosAleatorios'] : []}
           reglas={{ ...reglasNuevas }}
           on:cambio={(e) => (reglasNuevas = { ...e.detail })}
           on:ajuste={(e) => (ajustesExtra = { ...ajustesExtra, [e.detail.indice]: e.detail.valor })}

@@ -126,7 +126,10 @@ const leerPokemon = (v, o, completo, tablas, juego) => {
 
   const tid = idEntrenador & 0xffff
   const sid = idEntrenador >>> 16
-  const variocolor = (tid ^ sid ^ (personalidad >>> 16) ^ (personalidad & 0xffff)) < 8
+  // el valor que decide si es variocolor (menor que 8 en el juego original). Una ROM con «Más variocolores» usa un
+  // umbral mayor, y lo aplica equipo.js al leer la partida guardada
+  const valorVariocolor = tid ^ sid ^ (personalidad >>> 16) ^ (personalidad & 0xffff)
+  const variocolor = valorVariocolor < 8
   const lugares = juego === 'rfvh' ? tablas.lugaresRFVH : tablas.lugaresRSE
   const lugarCaptura = datos.getUint8(m + 1)
 
@@ -148,6 +151,7 @@ const leerPokemon = (v, o, completo, tablas, juego) => {
     evs,
     amistad: datos.getUint8(g + 9),
     variocolor,
+    valorVariocolor,
     nivelCaptura: origen & 0x7f,
     lugarCaptura: lugares[lugarCaptura] || null,
     idLugarCaptura: lugarCaptura

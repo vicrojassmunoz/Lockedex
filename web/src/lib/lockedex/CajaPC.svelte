@@ -296,11 +296,13 @@
             </dd>
           </div>
         {/if}
-        {#if cambio && elegido.cambio}
+        {#if (cambio || elegido.cambio?.tipo === 'variocolor') && elegido.cambio}
           <div>
-            <dt>{elegido.cambio.tipo === 'huevo' ? t('Huevo', 'Egg') : t('Intercambio', 'Trade')}</dt>
+            <dt>{elegido.cambio.tipo === 'huevo' ? t('Huevo', 'Egg') : elegido.cambio.tipo === 'variocolor' ? t('Variocolor', 'Shiny') : t('Intercambio', 'Trade')}</dt>
             <dd class="lx-det-cambio">
-              {#if !elegido.cambio.de}
+              {#if elegido.cambio.tipo === 'variocolor'}
+                {t(`Cambiado por un variocolor · el normal era ${traducirNombre(Pokemon[elegido.cambio.de]?.name || elegido.cambio.de.charAt(0).toUpperCase() + elegido.cambio.de.slice(1))}`, `Swapped for a shiny · the normal one was ${elegido.cambio.de}`)}
+              {:else if !elegido.cambio.de}
                 {elegido.cambio.tipo === 'huevo' ? t('Salió de un huevo', 'Hatched from an egg') : t('Llegó por Intercambio Prodigioso', 'Came via Wonder Trade')}
               {:else}
                 {elegido.cambio.tipo === 'huevo'

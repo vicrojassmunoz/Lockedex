@@ -56,7 +56,7 @@
       const suyos = ajustesDe(previo)
       // como abajo: una ROM sin ese dato se hizo antes de la 1.46.8
       suyos.iniciales = { ...suyos.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true }
-      const mejoras = Object.fromEntries(Object.entries(suyos.mejoras).map(([k, v]) => [k, v || !!ajustes.mejoras[k]]))
+      const mejoras = Object.fromEntries(Object.entries(suyos.mejoras).map(([k, v]) => [k, v || ajustes.mejoras[k]]))
       const capturas = ajustes.capturas.modo !== 'mantener' ? { ...ajustes.capturas } : suyos.capturas
       ajustes = { ...suyos, semilla: previo.semilla, mejoras, capturas }
     } else ajustes = { ...ajustes, semilla: previo.semilla, iniciales: { ...ajustes.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true } }
@@ -139,6 +139,7 @@
     pcObjetos: ['Repelentes y Ultra Balls en el PC', 'Repels and Ultra Balls in the PC'],
     pcCaramelos: ['Caramelos Raros en el PC', 'Rare Candies in the PC'],
     textoInstantaneo: ['texto instantáneo', 'instant text'],
+    variocolores: ['más variocolores', 'more shinies'],
     capturas: ['capturas más fáciles', 'easier catching']
   }
   const nombresMejoras = (claves) => claves.map((k) => t(...NOMBRE_MEJORA[k])).join(', ')
@@ -224,6 +225,7 @@
         })
       }
       if (coincide) relevarMejoras(w.nombre)
+      if (coincide) reglaVariocolor(registro.mejoras)
       resultado = { ...w, registro, guardadoEnRun: coincide }
       recordarUltimos()
       previo = coincide ? registro : previo
@@ -242,6 +244,11 @@
     borrarMejoras(id)
   }
 
+  // Con «Más variocolores», la cláusula variocolor (siempre capturable) se cambia por «Variocolor intercambiable»
+  const reglaVariocolor = (hechas) => {
+    if (hechas?.variocolores > 0) guardarReglas(id, { ...leerReglas(id), variocolor: false, variocolorCambio: true })
+  }
+
   // Solo mejoras de comodidad: la ROM original con esos cambios y nada más. No se guarda registro de ROM
   // aleatoria ni se tocan las reglas; la run solo apunta qué ROM es. Si la run ya tiene una ROM aleatoria, no se
   // toca nada de ella
@@ -257,6 +264,7 @@
     if (apuntar) {
       soltarSavViejo(leerMejoras(id)?.rom?.nombre || rom.nombre, w.nombre)
       guardarMejoras(id, { fecha: Date.now(), mejoras: hechas, rom: { original: rom.nombre, nombre: w.nombre, ruta: w.ruta } })
+      reglaVariocolor(hechas)
     }
     resultado = { ...w, registro: { avisos }, guardadoEnRun: apuntar, soloMejoras: true, hechas: Object.keys(hechas) }
     recordarUltimos()
@@ -696,7 +704,7 @@
 
   // todas las mejoras de golpe (las que la ROM no admite no cuentan) o ninguna
   const todasLasMejoras = (si) => {
-    ajustes = { ...ajustes, mejoras: Object.fromEntries(Object.keys(ajustes.mejoras).map((k) => [k, si])), capturas: { modo: si ? 'maximo' : 'mantener', legendarios: si } }
+    ajustes = { ...ajustes, mejoras: Object.fromEntries(Object.keys(ajustes.mejoras).map((k) => [k, k === 'variocolores' ? ajustes.mejoras[k] : si])), capturas: { modo: si ? 'maximo' : 'mantener', legendarios: si } }
   }
 
   const aplicarRapido = (r) => {
@@ -929,6 +937,23 @@
             bind:value={ajustes.mejoras.textoInstantaneo}
             disabled={!hayMejoras.textoInstantaneo}
             ayuda={hayMejoras.textoInstantaneo ? t('Con la velocidad del texto en «Rápido», cada caja sale de golpe. «Lento» y «Normal» siguen igual.', 'With text speed on “Fast”, each box appears at once. “Slow” and “Mid” are unchanged.') : noDisponible} />
+          <Opcion
+            etiqueta={t('Más variocolores', 'More shinies')}
+            opciones={[
+              [0, t('Como siempre', 'As usual'), t('1 de cada 8192.', '1 in 8192.')],
+              [1, '×2', '1/4096'],
+              [2, '×4', '1/2048'],
+              [3, '×8', '1/1024'],
+              [4, '×16', '1/512'],
+              [5, '×32', '1/256'],
+              [6, '×64', '1/128'],
+              [7, '×128', '1/64']
+            ]}
+            bind:value={ajustes.mejoras.variocolores}
+            disabled={!hayMejoras.variocolores}
+            ayuda={hayMejoras.variocolores
+              ? t('Sube la proporción de variocolores al buscar: ×2 es la mitad de difícil que siempre y ×64 sale 1 de cada 128. Con esto, en las reglas el variocolor pasa a «Variocolor intercambiable».', 'Raises how often shinies show up: ×2 is half as hard as usual and ×64 is 1 in 128. With this on, the shiny rule becomes “Swappable shiny”.')
+              : noDisponible} />
           <Opcion
             etiqueta={t('Lo difícil que es capturar', 'How hard it is to catch')}
             opciones={[

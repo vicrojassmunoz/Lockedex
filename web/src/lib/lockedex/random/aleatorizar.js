@@ -124,7 +124,7 @@ export const AJUSTES_POR_DEFECTO = {
   capturas: { modo: 'mantener', legendarios: false },
   estaticos: { modo: 'azar', legendarios: true },
   // Mejoras de comodidad: no aleatorizan nada ni tiran del azar
-  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false }
+  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false, variocolores: 0 }
 }
 
 // El rival coge el inicial del hueco siguiente al tuyo, y en el juego original ese le gana al tuyo (pret:
@@ -297,10 +297,16 @@ export const sitioTablaPC = (analisis) => (analisis.libre ? (analisis.libre.fin 
 const TAM_TABLA_PC = 32
 
 // Qué mejoras admite esta ROM
+// Más variocolores. Nivel 0: como siempre (8 de 65536, 1/8192). Del 1 al 7 se duplica la proporción cada vez: ×2
+// (1/4096) … ×128 (1/64). El juego cuenta variocolor lo que da «(TID ^ SID ^ PID alto ^ PID bajo) < 8»; en cada
+// sitio donde lo comprueba se cambia «cmp rX, #7» por «lsrs rX, rX, #(3 + nivel)»: el resultado es 0 (y el cero
+// activa la bandera Z) justo cuando el valor es menor que 8 << nivel. El salto «bls» pasa a «beq» y «bhi» a «bne»
+export const NIVELES_VARIOCOLOR = 7
+export const umbralVariocolor = (nivel) => 8 << Math.max(0, Math.min(NIVELES_VARIOCOLOR, nivel | 0))
 export const mejorasDisponibles = (analisis) => {
-  // (la tabla del PC es igual en toda la 3.ª gen, pero moverla solo está probado en RojoFuego)
-  const pc = !!(analisis?.juego?.familia === 'frlg' && analisis.objetoPC && analisis.libre)
-  return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, textoInstantaneo: !!analisis?.textoGradual }
+  // (la tabla del PC es igual en toda la 3.ª gen; moverla está probado en RojoFuego y Esmeralda, no aún en Rubí y Zafiro)
+  const pc = !!(['frlg', 'e'].includes(analisis?.juego?.familia) && analisis.objetoPC && analisis.libre)
+  return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, textoInstantaneo: !!analisis?.textoGradual, variocolores: !!analisis?.variocolor }
 }
 
 // La tabla del PC no tiene sitio para más: se escribe otra y se cambia la dirección que usa el juego. Se conserva
@@ -340,6 +346,18 @@ export const aplicarMejoras = (b, analisis, mejoras = {}) => {
       hechas.mtInfinitas = true
     } else avisos.push(tx('No encuentro en esta ROM dónde se gastan las MT: se gastarán como siempre.', 'Cannot find where TMs are used up in this ROM: they will be used up as usual.'))
   }
+  const nivelVario = Math.max(0, Math.min(NIVELES_VARIOCOLOR, Math.round(+mejoras.variocolores || 0)))
+  if (nivelVario) {
+    if (analisis.variocolor) {
+      for (const o of analisis.variocolor) {
+        const r = (b[o + 1] & 7)
+        const s = 3 + nivelVario
+        b.set([(r << 3) | r | ((s & 3) << 6), 0x08 | (s >> 2)], o) // lsrs rX, rX, #s
+        b[o + 3] = b[o + 3] === 0xd9 ? 0xd0 : 0xd1 // bls → beq, bhi → bne
+      }
+      hechas.variocolores = nivelVario
+    } else avisos.push(tx('No encuentro en esta ROM dónde se decide el variocolor: saldrán como siempre.', 'Cannot find where shininess is decided in this ROM: shinies will be as usual.'))
+  }
   const pedidos = Object.keys(EXTRAS_PC).filter((k) => mejoras[k])
   if (pedidos.length) {
     if (mejorasDisponibles(analisis).pcObjetos && ponerObjetosPC(b, analisis, pedidos.flatMap((k) => EXTRAS_PC[k]))) for (const k of pedidos) hechas[k] = true
@@ -358,7 +376,7 @@ export const aplicarMejoras = (b, analisis, mejoras = {}) => {
 // heredados de otra ROM no deben dar avisos ni quedar apuntados como puestos
 export const mejorasPosibles = (ajustes, analisis) => {
   const hay = mejorasDisponibles(analisis)
-  return { ...ajustes, mejoras: Object.fromEntries(Object.entries(completarAjustes(ajustes).mejoras).map(([k, v]) => [k, !!v && !!hay[k]])) }
+  return { ...ajustes, mejoras: Object.fromEntries(Object.entries(completarAjustes(ajustes).mejoras).map(([k, v]) => [k, hay[k] ? (typeof v === 'number' ? v : !!v) : typeof v === 'number' ? 0 : false])) }
 }
 
 // Capturas más fáciles: un ratio de captura mínimo (byte 8 de las estadísticas base; 255 es el de Zigzagoon o
@@ -1523,7 +1541,7 @@ const texto = (bytes, tabla) => {
   return s.trim()
 }
 
-const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', textoInstantaneo: 'texto instantáneo' }
+const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores' }
 
 // Registro en texto, para guardarlo junto a la ROM
 export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nombreMov = (id) => `#${id}`) => {
