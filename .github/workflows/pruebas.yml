@@ -1,0 +1,94 @@
+# Compila un instalador de PRUEBAS de Windows con lo que haya en la rama «pruebas».
+# No publica ninguna versión ni toca las descargas normales: el instalador queda como artefacto de esta
+# ejecución (Actions → la ejecución → Artifacts), o con «gh run download». Se instala aparte de Lockedex
+# («Lockedex Pruebas», otra carpeta de datos, sin actualizaciones automáticas): ver MODO_PRUEBAS en electron/main.mjs.
+name: Instalador de pruebas
+
+on:
+  push:
+    branches: [pruebas]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Versión de pruebas
+        id: version
+        shell: bash
+        run: |
+          v=$(node -p "require('./electron/package.json').version")
+          echo "numero=$v-pruebas.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Comprobar la base de datos (datos/)
+        shell: bash
+        run: node herramientas/datos.mjs comprobar
+
+      - name: Sprites de Pokémon (PokeAPI/sprites, solo los necesarios)
+        shell: bash
+        run: |
+          git clone --filter=blob:none --no-checkout --depth 1 https://github.com/PokeAPI/sprites.git sprites-src
+          cd sprites-src
+          git sparse-checkout init --no-cone
+          printf '/sprites/pokemon/*.png\n/sprites/pokemon/shiny/*.png\n' > .git/info/sparse-checkout
+          git checkout
+
+      - name: Compilar la app web
+        shell: bash
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          mkdir -p node_modules/pokemon-sprites/sprites/pokemon/shiny
+          cp ../sprites-src/sprites/pokemon/*.png node_modules/pokemon-sprites/sprites/pokemon/
+          cp ../sprites-src/sprites/pokemon/shiny/*.png node_modules/pokemon-sprites/sprites/pokemon/shiny/
+          echo '{"name":"pokemon-sprites","version":"1.0.0"}' > node_modules/pokemon-sprites/package.json
+          npm run build
+
+      - name: Preparar Electron
+        shell: bash
+        run: |
+          rm -rf electron/app
+          cp -r web/build electron/app
+          find electron/app -name '*.map' -delete
+          cd electron
+          npm ci --no-audit --no-fund
+
+      - name: Compilar el instalador de pruebas
+        working-directory: electron
+        shell: bash
+        run: |
+          npx electron-builder --win nsis --x64 --publish never \
+            -c.appId=app.lockedex.pruebas \
+            -c.productName="Lockedex Pruebas" \
+            -c.extraMetadata.version=${{ steps.version.outputs.numero }} \
+            -c.nsis.shortcutName="Lockedex Pruebas" \
+            -c.nsis.artifactName='Lockedex-Pruebas-${version}.exe'
+
+      - name: Probar que arranca en Windows
+        shell: pwsh
+        working-directory: electron
+        run: |
+          $p = Start-Process -FilePath ".\dist\win-unpacked\Lockedex Pruebas.exe" -ArgumentList "--prueba-arranque" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "Lockedex Pruebas no arrancó bien (código $($p.ExitCode))"; exit 1 }
+          Write-Host "Lockedex Pruebas arranca bien en Windows"
+
+      - name: Guardar el instalador como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lockedex-Pruebas-Windows
+          retention-days: 14
+          path: electron/dist/Lockedex-Pruebas-*.exe

@@ -11,7 +11,11 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const NOMBRE = 'Lockedex'
+// Build de pruebas (rama «pruebas», .github/workflows/pruebas.yml): la CI le pone a la versión el sufijo
+// «-pruebas». Así se instala aparte, usa otra carpeta de datos (Documentos\Lockedex Pruebas) y otra
+// ventana, y nunca toca las partidas reales ni se actualiza a la versión estable.
+const MODO_PRUEBAS = app.getVersion().includes('-pruebas')
+const NOMBRE = MODO_PRUEBAS ? 'Lockedex Pruebas' : 'Lockedex'
 const NOMBRE_ANTERIOR = 'Nuzlocke Tracker'
 const WEB_ORIGINAL = 'https://nuzlocke-redux.vercel.app/'
 const PUERTO_PREFERIDO = 47135
@@ -44,6 +48,7 @@ const asegurarCarpetas = () => {
 
 // Trae las partidas de la versión anterior (Documentos\Nuzlocke Tracker)
 const migrarDatosAnteriores = () => {
+  if (MODO_PRUEBAS) return // no se tocan datos de otras versiones
   const antigua = path.join(app.getPath('documents'), NOMBRE_ANTERIOR)
   const archivoAntiguo = path.join(antigua, 'partidas.json')
   if (fs.existsSync(archivoPartidas()) || !fs.existsSync(archivoAntiguo)) return
@@ -785,6 +790,7 @@ const avisarActualizacion = (estado) => {
 const mb = (bytes) => `${(bytes / 1048576).toFixed(0)} MB`
 
 const prepararActualizaciones = async () => {
+  if (MODO_PRUEBAS) return // el build de pruebas no se actualiza solo
   if (!app.isPackaged || !fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return
   try {
     const { default: eu } = await import('electron-updater')
