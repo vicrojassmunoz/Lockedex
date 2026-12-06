@@ -25,6 +25,7 @@ import {
   especieValida
 } from './constantes.js'
 import { t } from '../idioma.js'
+import { buscarTextoGradual } from './textoInstantaneo.js'
 
 export const BASE_ROM = 0x08000000
 export const u16 = (b, o) => b[o] | (b[o + 1] << 8)
@@ -597,6 +598,36 @@ export const buscarEvoNacional = (b) => {
   return out
 }
 
+// Dónde se gasta una MT al enseñarla (RojoFuego y VerdeHoja). En pret/pokefirered, party_menu.c hace
+// «if (item < ITEM_HM01) RemoveBagItem(item, 1)» en tres sitios: CB2_UseItem, CB2_UseTMHMAfterForgettingMove y
+// Task_LearnedMove. Compilado es: la constante 338 (ITEM_HM01 - 1) como «movs 0xA9; lsls 1», una comparación, un
+// salto, «movs r1, #1» y el «bl». Tienen que salir justo tres y llamar a la misma rutina; si no, no se toca nada.
+// Devuelve dónde está cada «bl» (4 bytes) y si ya está quitado no se reconoce: la ROM tiene que ser la original
+export const buscarGastoMT = (b) => {
+  const out = []
+  // destino de un «bl» (dos medias palabras) en p, o null
+  const destino = (p) => {
+    const x = u16(b, p)
+    const y = u16(b, p + 2)
+    if ((x & 0xf800) !== 0xf000 || (y & 0xf800) !== 0xf800) return null
+    let d = ((x & 0x7ff) << 12) | ((y & 0x7ff) << 1)
+    if (d & 0x400000) d -= 0x800000
+    return p + 4 + d
+  }
+  for (let i = b.indexOf(0xa9); i !== -1 && i + 24 < b.length; i = b.indexOf(0xa9, i + 1)) {
+    if (i % 2 || (b[i + 1] & 0xf8) !== 0x20 || (u16(b, i + 2) & 0xffc0) !== 0x0040) continue
+    // comparación entre registros y salto «si es mayor» (bhi) o «mayor con signo» (bgt)
+    if ((u16(b, i + 4) & 0xffc0) !== 0x4280 || (b[i + 7] !== 0xd8 && b[i + 7] !== 0xdc)) continue
+    for (let p = i + 8; p <= i + 16; p += 2) {
+      if (u16(b, p) !== 0x2101) continue
+      const rutina = destino(p + 2)
+      if (rutina !== null) out.push({ o: p + 2, rutina })
+      break
+    }
+  }
+  return out.length === 3 && out.every((x) => x.rutina === out[0].rutina) ? out.map((x) => x.o) : null
+}
+
 const buscarRegalos = (b) => {
   const todos = [...(buscarItemsDeGuion(b, 0, 0) || []), ...buscarRegalosAdditem(b)]
   return todos.length >= 10 ? todos : null
@@ -726,6 +757,8 @@ export const analizarRom = (b) => {
     regalos: buscarRegalos(b),
     estaticos: buscarEstaticos(b),
     evoNacional: juego.familia === 'frlg' ? buscarEvoNacional(b) : null,
+    gastoMT: juego.familia === 'frlg' ? buscarGastoMT(b) : null,
+    textoGradual: juego.familia === 'frlg' ? buscarTextoGradual(b) : null,
     objetoPC: buscarObjetoPC(b),
     tiendas: buscarTiendas(b),
     libre: buscarEspacioLibre(b),

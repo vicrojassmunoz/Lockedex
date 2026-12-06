@@ -1,3 +1,13 @@
+## Novedades de la 1.54.0
+
+- **«Personalizar partida».** La ventana del Randomizer se llama ahora así y se abre con el botón **«Personalizar»** de la partida. Tiene dos bloques, **«Mejoras»** y **«Aleatorizar»**, que acaban en una sola ROM nueva (la tuya no se toca). Con «Aleatorizar: No», la run no se marca como aleatorizada.
+- **MT infinitas** (RojoFuego y VerdeHoja): enseñar una MT no la gasta. Venderla o tirarla sí la quita.
+- **Objetos en el PC** (RojoFuego y VerdeHoja): 99 Repelentes Máximos y 99 Ultra Balls, y 999 Caramelos Raros. Solo aparecen **al empezar una partida nueva**.
+- **Texto instantáneo** (RojoFuego y VerdeHoja): pon la velocidad del texto en **«Rápido»** en las opciones del juego y cada caja saldrá de golpe.
+- **Capturas más fáciles sin aleatorizar** en toda la 3.ª generación. Están en «Mejoras»; con «Todas» van al máximo, legendarios incluidos.
+- **Si ya tienes una ROM aleatoria** y quieres añadirle mejoras: pulsa «Usar su semilla», enciende las mejoras y crea la ROM. Lo sorteado sale igual; después te ofrezco copiar tu partida para la ROM nueva.
+- En DS, de momento, de las mejoras solo están las capturas, y la ROM se crea aleatorizada.
+
 ## Novedades de la 1.53.0
 
 - **Marca de inicial también en Rubí, Zafiro, RojoFuego y VerdeHoja.** Con eso la tienes en todos los juegos que Lockedex lee. Para verla, guarda en el emulador o pulsa «Recargar .sav».

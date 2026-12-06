@@ -5,6 +5,7 @@
 // El informe es texto, sin la ROM: solo trocitos de bytes alrededor de cada cambio.
 import { analizarRom, u16, u32, BASE_ROM, TAM_OBJETO } from './rom.js'
 import { NUM_ESPECIES, TAM_BASE, TAM_EVOLUCIONES, TAM_MIEMBRO, TAM_ENTRENADOR, NUM_MT, NUM_MO } from './constantes.js'
+import { sitioTablaPC } from './aleatorizar.js'
 
 const CATEGORIAS = [
   '',
@@ -27,7 +28,10 @@ const CATEGORIAS = [
   'evolución sin Pokédex Nacional',
   'espacio libre',
   'puntero al espacio libre',
-  'texto de un diálogo'
+  'texto de un diálogo',
+  'MT infinitas',
+  'objetos del PC (mejora)',
+  'texto instantáneo'
 ]
 const C = Object.fromEntries(CATEGORIAS.map((c, i) => [c, i]))
 // los que salen de buscar patrones de guion por toda la ROM: si alguno no era de verdad, rompe algo
@@ -87,6 +91,15 @@ export const diagnosticarRom = ({ original, aleatoria, registro, datos }) => {
   if (a.iniciales?.tipo === 'guion') for (const x of a.iniciales.casos) marcar(x.o, 10, C['iniciales'])
   if (a.iniciales?.tipo === 'tabla') for (const o of a.iniciales.offsets) marcar(o, 6, C['iniciales'])
   for (const x of a.evoNacional || []) marcar(x.o - 1, 2, C['evolución sin Pokédex Nacional'])
+  for (const o of a.gastoMT || []) marcar(o, 4, C['MT infinitas'])
+  if (a.textoGradual) marcar(a.textoGradual.o, a.textoGradual.n, C['texto instantáneo'])
+  if (a.objetoPC && a.libre) {
+    marcar(sitioTablaPC(a), 32, C['objetos del PC (mejora)'])
+    for (let o = 0; o + 4 <= original.length; o += 4) {
+      const d = u32(original, o) - BASE_ROM - a.objetoPC.o
+      if (d === 0 || d === 2) marcar(o, 4, C['objetos del PC (mejora)'])
+    }
+  }
   marcar(a.base, NUM_ESPECIES * TAM_BASE, C['estadísticas base'])
   marcar(a.evoluciones, NUM_ESPECIES * TAM_EVOLUCIONES, C['evoluciones'])
   if (Number.isInteger(a.aprendizaje)) {

@@ -31,6 +31,7 @@
     ['lockedex.reglas.<id>', 'Reglas de cada partida', 'Rules of each run'],
     ['lockedex.sav.<id>', 'Última partida .sav importada', 'Last imported .sav'],
     ['lockedex.savdueno.<id>', 'De quién es el .sav de cada partida (juego, número y nombre de entrenador)', 'Who each run’s .sav belongs to (game, trainer ID and name)'],
+    ['lockedex.mejoras.<id>', 'La ROM con mejoras de comodidad creada para una partida (nombre y ruta del archivo)', 'The ROM with comfort improvements created for a run (file name and path)'],
     ['lockedex.perfil', 'Tu perfil (nombre y avatar)', 'Your profile (name and avatar)'],
     ['lockedex.analista.*', 'Equipos guardados en el Analista', 'Teams saved in the Analyst']
   ]

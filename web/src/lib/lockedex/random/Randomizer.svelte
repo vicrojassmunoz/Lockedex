@@ -4,11 +4,11 @@
   // y el registro se quedan en la run: las rutas, los iniciales y los jefes los usan.
   import { onMount, getContext } from 'svelte'
   import { analizarRom, leerEntrenadores } from './rom.js'
-  import { aleatorizar, registroEnTexto, completarAjustes, arreglarRom, necesitaArreglo as faltaArreglo } from './aleatorizar.js'
+  import { aleatorizar, crearRomMejoras, mejorasDisponibles, soloMejoras, sinAleatorizar, mejorasPosibles, registroEnTexto, completarAjustes, arreglarRom, necesitaArreglo as faltaArreglo } from './aleatorizar.js'
   import { nivelSpoilers } from '../spoilers.js'
   let verIniciales = !nivelSpoilers()
   import { semillaNueva } from './azar.js'
-  import { leerRandom, guardarRandom, borrarRandom, emparejarJefes } from './registro.js'
+  import { leerRandom, guardarRandom, borrarRandom, emparejarJefes, leerMejoras, guardarMejoras, borrarMejoras } from './registro.js'
   import { esRomDS, analizarDS, aleatorizarDS, entrenadoresOriginalesDS, usarZonasDeLaApp, registroEnTextoDS } from './aleatorizarDS.js'
   import { zonaDeLaLista } from '../lugares.js'
   import { leerPartida, cargarLiga, cargarRutas } from '../partida.js'
@@ -36,16 +36,39 @@
   const copia = (o) => JSON.parse(JSON.stringify(o))
   let ajustes = { ...completarAjustes(), semilla: semillaNueva() }
   let nombreArchivo = '' // vacío: «<tu ROM> (Lockedex SEMILLA)»
+  // Dos bloques que acaban en la misma ROM. Sin aleatorizar, los ajustes de «Aleatorizar» se guardan pero no cuentan
+  // abierta para aleatorizar (run recién creada); fuera se llama «aleatorizar», que aquí ya es el motor
+  let paraAzar = false
+  export { paraAzar as aleatorizar }
+  let bloque = 'mejoras'
+  let conAzar = false
+
+  const ajustesDe = (registro) => {
+    const prev = copia(registro.ajustes)
+    // una ROM de antes de la 1.33.3 eligió los movimientos sin estas dos opciones: así «Usar su semilla» la repite
+    if (prev.movimientos && prev.movimientos.danino === undefined) prev.movimientos = { ...prev.movimientos, danino: 0, sinMalos: false }
+    return completarAjustes(prev)
+  }
+  // Tras «Solo mejoras» los ajustes de la ventana ya no son los de la ROM aleatoria: se reponen los suyos y se les
+  // suman las mejoras (y las capturas) que haya puestas, que no mueven nada de lo sorteado
+  const usarSemilla = () => {
+    if ((!conAzar || soloMejoras(ajustes)) && previo.ajustes) {
+      const suyos = ajustesDe(previo)
+      // como abajo: una ROM sin ese dato se hizo antes de la 1.46.8
+      suyos.iniciales = { ...suyos.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true }
+      const mejoras = Object.fromEntries(Object.entries(suyos.mejoras).map(([k, v]) => [k, v || !!ajustes.mejoras[k]]))
+      const capturas = ajustes.capturas.modo !== 'mantener' ? { ...ajustes.capturas } : suyos.capturas
+      ajustes = { ...suyos, semilla: previo.semilla, mejoras, capturas }
+    } else ajustes = { ...ajustes, semilla: previo.semilla, iniciales: { ...ajustes.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true } }
+    conAzar = true
+  }
 
   onMount(async () => {
     partida = leerPartida(id)
     previo = leerRandom(id)
-    if (previo?.ajustes) {
-      const prev = copia(previo.ajustes)
-      // una ROM de antes de la 1.33.3 eligió los movimientos sin estas dos opciones: así «Usar su semilla» la repite
-      if (prev.movimientos && prev.movimientos.danino === undefined) prev.movimientos = { ...prev.movimientos, danino: 0, sinMalos: false }
-      ajustes = { ...completarAjustes(prev), semilla: semillaNueva() }
-    }
+    if (previo?.ajustes) ajustes = { ...ajustesDe(previo), semilla: semillaNueva() }
+    // una run que es Randomlocke viene a aleatorizar; las demás, de entrada, solo a mejorar su ROM
+    if (paraAzar || previo || leerReglas(id).randomlocke) (conAzar = true), (bloque = 'aleatorizar')
     try {
       const esp = await cargar('especies.json')
       nombres = Object.fromEntries(Object.entries(esp || {}).map(([k, v]) => [k, es ? v.es : v.en]))
@@ -82,6 +105,7 @@
     ...aj,
     tutores: { ...aj.tutores, modo: 'mantener' },
     objetosSuelo: { ...aj.objetosSuelo, pc: false },
+    mejoras: Object.fromEntries(Object.keys(aj.mejoras).map((k) => [k, false])),
     entrenadores: { ...aj.entrenadores }
   })
   $: esDS = analisis?.formato === 'nds'
@@ -96,7 +120,29 @@
   $: coincide = !!(analisis?.juego?.clave && juegoRun && analisis.juego.clave === juegoRun)
   $: criticos = analisis && analisis.base !== null && analisis.evoluciones !== null && analisis.aprendizaje !== null
   $: sePuede = esDS ? !!analisis?.juego?.compatible : analisis?.juego?.compatible && criticos && (analisis.salvajes || analisis.entrenadores || analisis.iniciales)
-  $: cambiaDatos = ajustes.tipos.modo !== 'mantener' || ajustes.habilidades.modo !== 'mantener' || ajustes.movimientos.modo !== 'mantener'
+  // Solo mejoras de comodidad: la ROM no está aleatorizada y la run no se marca
+  // lo que de verdad se va a crear
+  $: efectivos = conAzar ? ajustes : sinAleatorizar(ajustes)
+  $: sinAzar = !esDS && soloMejoras(efectivos)
+  // DS aún no crea ROM sin aleatorizar: la run se marcaría igual
+  // lo que había antes de forzarlo, para dejarlo como estaba al volver a una ROM de GBA
+  let antesDeDS = null
+  $: if (esDS && !conAzar) (antesDeDS = { bloque }), (conAzar = true), (bloque = 'aleatorizar')
+  $: if (analisis && !esDS && antesDeDS) (conAzar = false), (bloque = antesDeDS.bloque), (antesDeDS = null)
+  // sin nada que sortear y sin ninguna mejora que esta ROM admita, no habría nada que cambiar
+  $: nada = !!analisis && sinSorteo(esDS ? soloDS(efectivos) : efectivos) && !soloMejoras(esDS ? soloDS(efectivos) : mejorasPosibles(efectivos, analisis))
+  // (con una mejora puesta a propósito, «solo mejoras» quiere decir que lo demás está quieto)
+  const sinSorteo = (aj) => soloMejoras({ ...aj, mejoras: { mtInfinitas: true } })
+  $: hayMejoras = analisis && !esDS ? mejorasDisponibles(analisis) : {}
+  const NOMBRE_MEJORA = {
+    mtInfinitas: ['MT infinitas', 'infinite TMs'],
+    pcObjetos: ['Repelentes y Ultra Balls en el PC', 'Repels and Ultra Balls in the PC'],
+    pcCaramelos: ['Caramelos Raros en el PC', 'Rare Candies in the PC'],
+    textoInstantaneo: ['texto instantáneo', 'instant text'],
+    capturas: ['capturas más fáciles', 'easier catching']
+  }
+  const nombresMejoras = (claves) => claves.map((k) => t(...NOMBRE_MEJORA[k])).join(', ')
+  $: cambiaDatos = ['tipos', 'habilidades', 'movimientos'].some((k) => efectivos[k].modo !== 'mantener')
 
   const ENCONTRADO = [
     ['salvajes', 'Pokémon salvajes', 'Wild Pokémon', (a) => (a.salvajes ? `${a.salvajes.cabeceras.length} ${t('zonas', 'areas')}` : null)],
@@ -146,13 +192,14 @@
 
   const crear = async () => {
     error = ''
-    if (!sePuede) return
+    if (!sePuede || nada) return
     estado = 'creando'
     await new Promise((ok) => setTimeout(ok, 30))
     try {
       if (esDS) return await crearDS()
+      if (soloMejoras(efectivos)) return await crearMejoras()
       const datos = await datosMotor()
-      const { rom: nueva, registro } = aleatorizar(rom.datos, analisis, ajustes, datos)
+      const { rom: nueva, registro } = aleatorizar(rom.datos, analisis, mejorasPosibles(efectivos, analisis), datos)
       // Qué entrenador de la ROM es cada jefe de Lockedex, para cada inicial (el rival cambia con él)
       if (analisis.entrenadores && coincide) registro.jefes = await mapaJefes(rom.datos, analisis, datos, registro)
       // En el registro de texto, cada mapa con el nombre de su zona
@@ -160,7 +207,7 @@
       const mapas = zonas[{ ruby: 'rz', saph: 'rz', em: 'esmeralda', fr: 'rfvh', lg: 'rfvh' }[analisis.juego.clave]] || {}
       const nombreMapa = (m) => (mapas[m] ? `${traducirNombre(mapas[m])} (${m})` : m)
       const nombreMov = (id) => (es ? datos.movimientos[id]?.es : datos.movimientos[id]?.en) || `#${id}`
-      const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: ajustes.semilla, nombre: nombreArchivo.trim(), registroTexto: registroEnTexto(registro, nombre, nombreMapa, nombreMov) })
+      const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: efectivos.semilla, nombre: nombreArchivo.trim(), registroTexto: registroEnTexto(registro, nombre, nombreMapa, nombreMov) })
       if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
       registro.rom = { original: rom.nombre, nombre: w.nombre, ruta: w.ruta, registro: w.registro }
       if (coincide) {
@@ -170,13 +217,13 @@
         guardarReglas(id, {
           ...reglas,
           randomlocke: true,
-          entrenadoresAleatorios: ajustes.entrenadores.modo !== 'mantener' || ajustes.iniciales.modo !== 'mantener',
+          entrenadoresAleatorios: efectivos.entrenadores.modo !== 'mantener' || efectivos.iniciales.modo !== 'mantener',
           datosAleatorios: cambiaDatos,
           // el nivel máximo, la barra de EXP y el riesgo usan el nivel subido
-          nivelesJefes: +ajustes.entrenadores.subirNivel ? String(ajustes.entrenadores.subirNivel) : ''
+          nivelesJefes: +efectivos.entrenadores.subirNivel ? String(efectivos.entrenadores.subirNivel) : ''
         })
       }
-      if (coincide) soltarSavViejo(previo?.rom?.nombre, w.nombre)
+      if (coincide) relevarMejoras(w.nombre)
       resultado = { ...w, registro, guardadoEnRun: coincide }
       recordarUltimos()
       previo = coincide ? registro : previo
@@ -186,6 +233,34 @@
       error = String(e?.message || e)
       estado = 'listo'
     }
+  }
+
+  // La run pasa a una ROM aleatoria: la partida que se suelta es la de la ROM anterior, aleatoria o solo con
+  // mejoras, y el apunte de las mejoras sueltas ya no vale
+  const relevarMejoras = (romNueva) => {
+    soltarSavViejo(previo?.rom?.nombre || leerMejoras(id)?.rom?.nombre, romNueva)
+    borrarMejoras(id)
+  }
+
+  // Solo mejoras de comodidad: la ROM original con esos cambios y nada más. No se guarda registro de ROM
+  // aleatoria ni se tocan las reglas; la run solo apunta qué ROM es. Si la run ya tiene una ROM aleatoria, no se
+  // toca nada de ella
+  const crearMejoras = async () => {
+    const datos = await datosMotor()
+    const { rom: nueva, hechas, avisos } = crearRomMejoras(rom.datos, analisis, efectivos, datos)
+    if (!Object.keys(hechas).length) throw new Error(avisos.join(' ') || t('Esta ROM no admite las mejoras elegidas.', 'This ROM does not support the chosen improvements.'))
+    const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: t('mejoras', 'improved'), nombre: nombreArchivo.trim() })
+    if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
+    const apuntar = coincide && !previo
+    savDesvinculado = ''
+    savAnterior = null
+    if (apuntar) {
+      soltarSavViejo(leerMejoras(id)?.rom?.nombre || rom.nombre, w.nombre)
+      guardarMejoras(id, { fecha: Date.now(), mejoras: hechas, rom: { original: rom.nombre, nombre: w.nombre, ruta: w.ruta } })
+    }
+    resultado = { ...w, registro: { avisos }, guardadoEnRun: apuntar, soloMejoras: true, hechas: Object.keys(hechas) }
+    recordarUltimos()
+    estado = 'hecho'
   }
 
   // DS: el motor de aleatorizarDS.js; lo demás (guardar la ROM, el registro en la run, las reglas), como en GBA
@@ -209,7 +284,7 @@
       movimientos: Object.fromEntries(Object.values(movs || {}).map((m) => [m.id, m])),
       zonasApp: coincide ? zonasApp : []
     }
-    const { rom: nueva, registro } = aleatorizarDS(rom.datos, analisis, soloDS(ajustes), datos)
+    const { rom: nueva, registro } = aleatorizarDS(rom.datos, analisis, soloDS(efectivos), datos)
     if (coincide) {
       const originales = entrenadoresOriginalesDS(rom.datos, analisis, datos)
       const grupos = Object.fromEntries((Array.isArray(rutas) ? rutas : []).filter((r) => r.type === 'gym').map((r) => [String(r.value), r.group]))
@@ -221,7 +296,7 @@
     const nombreMov = (i) => (es ? porId[i]?.es : porId[i]?.en) || `#${i}`
     const objs = (await cargar('objetos.json')) || {}
     const texto = registroEnTextoDS(registro, nombre, (z) => traducirNombre(z), nombreMov, (c) => (es ? objs[c]?.es : objs[c]?.en) || c)
-    const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: ajustes.semilla, nombre: nombreArchivo.trim(), registroTexto: texto })
+    const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: efectivos.semilla, nombre: nombreArchivo.trim(), registroTexto: texto })
     if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
     registro.rom = { original: rom.nombre, nombre: w.nombre, ruta: w.ruta, registro: w.registro }
     if (coincide) {
@@ -230,12 +305,12 @@
       guardarReglas(id, {
         ...reglas,
         randomlocke: true,
-        entrenadoresAleatorios: ajustes.entrenadores.modo !== 'mantener' || ajustes.iniciales.modo !== 'mantener',
+        entrenadoresAleatorios: efectivos.entrenadores.modo !== 'mantener' || efectivos.iniciales.modo !== 'mantener',
         datosAleatorios: cambiaDatos,
-        nivelesJefes: +ajustes.entrenadores.subirNivel ? String(ajustes.entrenadores.subirNivel) : ''
+        nivelesJefes: +efectivos.entrenadores.subirNivel ? String(efectivos.entrenadores.subirNivel) : ''
       })
     }
-    if (coincide) soltarSavViejo(previo?.rom?.nombre, w.nombre)
+    if (coincide) relevarMejoras(w.nombre)
     resultado = { ...w, registro, guardadoEnRun: coincide }
     recordarUltimos()
     previo = coincide ? registro : previo
@@ -433,11 +508,13 @@
           hay: !!(analisis.objetosSuelo || analisis.objetosOcultos || analisis.regalos || analisis.tiendas),
           cambia: a.objetosSuelo.modo !== 'mantener' || a.tiendas.modo !== 'mantener',
           resumen: juntar(a.objetosSuelo.modo === 'azar' ? t('al azar', 'random') : a.objetosSuelo.modo === 'mezclar' ? t('mezclados', 'shuffled') : '', a.tiendas.modo !== 'mantener' && t('tiendas', 'shops')) || IGUAL
-        },
-        { id: 'capturas', nombre: t('Capturas', 'Catching'), hay: analisis.base !== null, cambia: a.capturas.modo !== 'mantener', resumen: ({ mantener: t('Normales', 'Normal'), facil: t('Más fáciles', 'Easier'), muyFacil: t('Mucho más fáciles', 'Much easier'), maximo: t('Al máximo', 'Maximum') })[a.capturas.modo] }
+        }
       ]
     : []
   $: actual = secciones.find((x) => x.id === seccion)
+  // por qué una mejora está apagada: otro juego o, en RojoFuego y VerdeHoja, una ROM que no es la de siempre
+  $: noDisponible = analisis?.juego?.familia === 'frlg' ? t('No la puedo poner en esta ROM: puede que ya la lleve. Elige tu ROM original.', 'I cannot add it to this ROM: it may already have it. Choose your original ROM.') : t('De momento, solo en RojoFuego y VerdeHoja.', 'FireRed and LeafGreen only for now.')
+  $: puestas = [...Object.keys(ajustes.mejoras).filter((k) => ajustes.mejoras[k] && hayMejoras[k]), ...(ajustes.capturas.modo !== 'mantener' ? ['capturas'] : [])]
 
   // Ajustes rápidos: puntos de partida que luego se pueden retocar
   const RAPIDOS = [
@@ -458,7 +535,7 @@
         objetosSuelo: { modo: 'mantener' },
         tiendas: { modo: 'mantener' },
         evoluciones: { imposibles: true },
-        capturas: { modo: 'facil' },
+        capturas: { modo: 'facil', legendarios: false },
         estaticos: { modo: 'azar', legendarios: true }
       }
     },
@@ -479,7 +556,6 @@
         objetosSuelo: { modo: 'azar', ocultos: true, regalos: true, pc: true },
         tiendas: { modo: 'azar', basicos: true },
         evoluciones: { imposibles: true },
-        capturas: { modo: 'mantener' },
         estaticos: { modo: 'azar', legendarios: true }
       }
     },
@@ -500,7 +576,6 @@
         objetosSuelo: { modo: 'azar', ocultos: true, regalos: true, pc: true },
         tiendas: { modo: 'azar' },
         evoluciones: { imposibles: true },
-        capturas: { modo: 'mantener' },
         estaticos: { modo: 'azar', legendarios: false }
       }
     }
@@ -542,13 +617,14 @@
   }
   const ponerAjustes = (guardados) => {
     ajustes = completarAjustes({ ...copia(guardados), semilla: ajustes.semilla })
+    conAzar = !soloMejoras(ajustes)
   }
   let guardando = false
   let nombreMio = ''
   const guardarMio = () => {
     const nombre = nombreMio.trim().slice(0, 30)
     if (!nombre) return
-    mios = [...mios.filter((m) => m.nombre !== nombre), { id: `m${Date.now()}`, nombre, ajustes: sinSemilla(ajustes) }]
+    mios = [...mios.filter((m) => m.nombre !== nombre), { id: `m${Date.now()}`, nombre, ajustes: sinSemilla(efectivos) }]
     escribirLS(CLAVE_MIOS, mios)
     guardando = false
     nombreMio = ''
@@ -567,7 +643,7 @@
     avisar('ultimos', t('Puestos los ajustes de tu última ROM.', 'Your last ROM settings applied.'))
   }
   const recordarUltimos = () => {
-    ultimos = sinSemilla(ajustes)
+    ultimos = sinSemilla(efectivos)
     escribirLS(CLAVE_ULTIMOS, ultimos)
   }
   // Con una ROM nueva, el emulador guarda en otro archivo (DeSmuME y mGBA lo llaman como la ROM): si la run
@@ -618,10 +694,17 @@
     }
   }
 
+  // todas las mejoras de golpe (las que la ROM no admite no cuentan) o ninguna
+  const todasLasMejoras = (si) => {
+    ajustes = { ...ajustes, mejoras: Object.fromEntries(Object.keys(ajustes.mejoras).map((k) => [k, si])), capturas: { modo: si ? 'maximo' : 'mantener', legendarios: si } }
+  }
+
   const aplicarRapido = (r) => {
     const nuevo = copia(ajustes)
     for (const [k, v] of Object.entries(r.aplicar)) nuevo[k] = { ...nuevo[k], ...v }
     ajustes = nuevo
+    conAzar = true
+    antesDeDS = null
     avisar(r.id, t(`Puesto «${r.nombre}»: retócalo a tu gusto.`, `«${r.nombre}» applied: tweak it as you like.`))
   }
   $: encontrados = analisis ? listaEncontrado.filter(([, , , f]) => f(analisis)).length : 0
@@ -629,7 +712,7 @@
 
 <section class="lx-rnd" data-lx-original>
   <header>
-    <h2>{t('RANDOMIZER', 'RANDOMIZER')} <small>{titulo}</small></h2>
+    <h2>{t('PERSONALIZAR PARTIDA', 'CUSTOMIZE RUN')} <small>{titulo}</small></h2>
     <button class="lx-rnd-x" on:click={close} aria-label={t('Cerrar', 'Close')}>✕</button>
   </header>
 
@@ -640,7 +723,7 @@
       <span class="lx-rnd-fila">
         {#if previo.rom?.ruta && lx?.mostrarArchivo}<button on:click={() => lx.mostrarArchivo(previo.rom.ruta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
         <button
-          on:click={() => (ajustes = { ...ajustes, semilla: previo.semilla, iniciales: { ...ajustes.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true } })}
+          on:click={usarSemilla}
           title={t('Para rehacer la misma ROM con lo que haya mejorado Lockedex: con la misma ROM original y los mismos ajustes, sale igual hasta donde no ha cambiado nada. Tu partida sigue valiendo: al terminar te ofrezco copiarla con el nombre de la ROM nueva.', 'To redo the same ROM with Lockedex’s improvements: with the same original ROM and settings, it comes out the same wherever nothing changed. Your save still works: when done, I offer to copy it under the new ROM’s name.')}>{t('Usar su semilla', 'Use its seed')}</button>
         {#if previo.formato !== 'nds'}<button on:click={reemparejar} title={t('Si el equipo de algún jefe no era el que te tocó, vuelve a mirarlo con tu ROM original', 'If a boss team was not the one you faced, check again with your original ROM')}>{t('Volver a emparejar los jefes', 'Match bosses again')}</button>
         <button on:click={comprobar} title={t('Compara tu ROM aleatoria con la original y guarda un informe para mandar si algo del juego falla', 'Compares your random ROM with the original and saves a report to send if something in the game breaks')}>{t('Comprobar mi ROM', 'Check my ROM')}</button>{/if}
@@ -673,11 +756,15 @@
       <b>✓ {t('¡ROM creada!', 'ROM created!')}</b>
       <p>{resultado.nombre}{resultado.registro?.rom?.registro ? ` + ${resultado.registro.rom.registro}` : ''}</p>
       <p>{t('Está en la misma carpeta que tu ROM. La original no se ha tocado.', 'It is in the same folder as your ROM. The original is untouched.')}</p>
-      {#if verIniciales}
+      {#if resultado.soloMejoras}
+        <p>{t('Puesto:', 'Added:')} {nombresMejoras(resultado.hechas)}. {t('No se ha aleatorizado nada.', 'Nothing was randomized.')}</p>
+      {:else if verIniciales}
         <p>{t('Iniciales:', 'Starters:')} <b>{resultado.registro.iniciales.map(nombre).join(', ')}</b></p>
       {:else}
         <p>{t('Iniciales: ocultos por el modo sin spoilers (los verás en el juego).', 'Starters: hidden by spoiler-free mode (you will see them in the game).')} <button class="lx-rnd-mini" on:click={() => (verIniciales = true)}>{t('Ver', 'Show')}</button></p>
       {/if}
+      {#if resultado.registro.mejoras?.pcObjetos || resultado.registro.mejoras?.pcCaramelos || resultado.hechas?.some((k) => k.startsWith('pc'))}<p>{t('Lo del PC solo aparece al empezar una partida nueva.', 'The PC items only appear when you start a new game.')}</p>{/if}
+      {#if resultado.registro.mejoras?.textoInstantaneo || resultado.hechas?.includes('textoInstantaneo')}<p>{t('Para el texto instantáneo, pon la velocidad del texto en «Rápido» en las opciones del juego.', 'For instant text, set the text speed to “Fast” in the game options.')}</p>{/if}
       {#each resultado.registro.avisos || [] as aviso}<p class="lx-rnd-aviso">⚠ {aviso}</p>{/each}
       {#if savAnterior}
         <div class="lx-rnd-aviso lx-rnd-copiar">
@@ -693,7 +780,15 @@
       {:else if savDesvinculado}
         <p class="lx-rnd-aviso">⚠ {t(`La run tenía vinculada ${savDesvinculado}, la partida de la ROM anterior: la he desvinculado. Cuando guardes en el emulador con la ROM nueva, pulsa «Vincular .sav» en la partida y elige su archivo nuevo.`, `The run had ${savDesvinculado} linked, the previous ROM’s save: I unlinked it. Once you save in the emulator with the new ROM, press «Link .sav» in the run and choose its new file.`)}</p>
       {/if}
-      {#if resultado.guardadoEnRun}
+      {#if resultado.soloMejoras}
+        {#if !coincide}
+          <p class="lx-rnd-aviso">⚠ {t('La ROM no es del juego de esta run: no se ha guardado nada en la run.', 'The ROM is not this run’s game: nothing was saved in the run.')}</p>
+        {:else if previo}
+          <p class="lx-rnd-aviso">⚠ {t('Tu run sigue con su ROM aleatoria: no la he tocado. Para tener las mejoras en ella, pulsa «Hacer otra», «Usar su semilla» y vuelve a crearla: repone sus ajustes y les suma estas mejoras.', 'Your run keeps its random ROM: I did not touch it. To add the improvements to it, press «Make another», «Use its seed» and create it again: it restores its settings and adds these improvements.')}</p>
+        {:else}
+          <p>{t('La run sigue como una partida normal.', 'The run stays a normal one.')}</p>
+        {/if}
+      {:else if resultado.guardadoEnRun}
         <p>{t('La run ya sabe qué sale en cada zona, cuáles son los iniciales y qué llevan los jefes.', 'The run now knows what appears in each area, the starters and the boss teams.')}{cambiaDatos ? t(' El riesgo, el asistente de combate y la Caja usan los tipos, habilidades y movimientos de la ROM nueva.', ' Risk, the battle assistant and the Box use the types, abilities and moves of the new ROM.') : ''}</p>
       {:else}
         <p class="lx-rnd-aviso">⚠ {t('La ROM no es del juego de esta run: no se ha guardado nada en la run.', 'The ROM is not this run’s game: nothing was saved in the run.')}</p>
@@ -766,11 +861,25 @@
       <p class="lx-rnd-aviso lx-rnd-margen">⚠ {t('Esta run es de otro juego: puedes crear la ROM, pero la run no podrá usar su registro.', 'This run is for another game: you can create the ROM, but the run will not use its log.')}</p>
     {/if}
 
+    <div class="lx-rnd-bloques" role="tablist" aria-label={t('Qué personalizar', 'What to customize')}>
+      <button role="tab" aria-selected={bloque === 'mejoras'} class:lx-on={bloque === 'mejoras'} on:click={() => (bloque = 'mejoras')}>
+        {t('Mejoras', 'Improvements')} <small>{puestas.length || t('ninguna', 'none')}</small>
+      </button>
+      <button role="tab" aria-selected={bloque === 'aleatorizar'} class:lx-on={bloque === 'aleatorizar'} on:click={() => (bloque = 'aleatorizar')}>
+        {t('Aleatorizar', 'Randomize')} <small>{conAzar ? t('sí', 'yes') : t('no', 'no')}</small>
+      </button>
+    </div>
+
     <div class="lx-rnd-rapidos">
       <span>{t('Empezar desde', 'Start from')}</span>
-      {#each RAPIDOS as r}
-        <button class:lx-on={rapido === r.id} title={r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
-      {/each}
+      {#if bloque === 'aleatorizar'}
+        {#each RAPIDOS as r}
+          <button class:lx-on={rapido === r.id} title={r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
+        {/each}
+      {:else}
+        <button on:click={() => todasLasMejoras(true)}>{t('Todas', 'All')}</button>
+        <button on:click={() => todasLasMejoras(false)}>{t('Ninguna', 'None')}</button>
+      {/if}
       {#if ultimos}<button class="lx-rnd-mio" class:lx-on={rapido === 'ultimos'} title={t('Los que usaste para tu última ROM', 'The ones you used for your last ROM')} on:click={aplicarUltimos}>{t('Mi última ROM', 'My last ROM')}</button>{/if}
       {#each mios as m (m.id)}
         <span class="lx-rnd-mio-par">
@@ -792,12 +901,68 @@
 
     </div>
 
+    {#if bloque === 'mejoras'}
+      <div class="lx-rnd-editor lx-rnd-solo">
+        <div class="lx-rnd-panel">
+          <h3>{t('Mejoras de comodidad', 'Comfort improvements')}</h3>
+          <Opcion
+            etiqueta={t('MT infinitas', 'Infinite TMs')}
+            opciones={SI_NO}
+            bind:value={ajustes.mejoras.mtInfinitas}
+            disabled={!hayMejoras.mtInfinitas}
+            ayuda={hayMejoras.mtInfinitas ? t('Enseñar una MT no la gasta, como desde Blanco y Negro. Venderla o tirarla sí la quita.', 'Teaching a TM does not use it up, as since Black and White. Selling or tossing it still removes it.') : noDisponible} />
+          <Opcion
+            etiqueta={t('Repelentes y bolas en el PC', 'Repels and balls in the PC')}
+            opciones={SI_NO}
+            bind:value={ajustes.mejoras.pcObjetos}
+            disabled={!hayMejoras.pcObjetos}
+            ayuda={!hayMejoras.pcObjetos ? noDisponible : t('99 Repelentes Máximos y 99 Ultra Balls en tu PC al empezar una partida nueva.', '99 Max Repels and 99 Ultra Balls in your PC when you start a new game.')} />
+          <Opcion
+            etiqueta={t('Caramelos Raros en el PC', 'Rare Candies in the PC')}
+            opciones={SI_NO}
+            bind:value={ajustes.mejoras.pcCaramelos}
+            disabled={!hayMejoras.pcCaramelos}
+            ayuda={!hayMejoras.pcCaramelos ? noDisponible : t('999 en tu PC al empezar una partida nueva.', '999 in your PC when you start a new game.')} />
+          <Opcion
+            etiqueta={t('Texto instantáneo', 'Instant text')}
+            opciones={SI_NO}
+            bind:value={ajustes.mejoras.textoInstantaneo}
+            disabled={!hayMejoras.textoInstantaneo}
+            ayuda={hayMejoras.textoInstantaneo ? t('Con la velocidad del texto en «Rápido», cada caja sale de golpe. «Lento» y «Normal» siguen igual.', 'With text speed on “Fast”, each box appears at once. “Slow” and “Mid” are unchanged.') : noDisponible} />
+          <Opcion
+            etiqueta={t('Lo difícil que es capturar', 'How hard it is to catch')}
+            opciones={[
+              ['mantener', t('Como siempre', 'As usual')],
+              ['facil', t('Más fácil', 'Easier'), t('Ninguno por debajo de 120 de ratio de captura (un inicial tiene 45; un Zigzagoon, 255).', 'None below a 120 catch rate (a starter has 45; a Zigzagoon, 255).')],
+              ['muyFacil', t('Mucho más fácil', 'Much easier'), t('Ninguno por debajo de 200.', 'None below 200.')],
+              ['maximo', t('Al máximo', 'Maximum'), t('Todos a 255, como un Zigzagoon.', 'All at 255, like a Zigzagoon.')]
+            ]}
+            bind:value={ajustes.capturas.modo}
+            disabled={analisis.base === null} />
+          <Opcion etiqueta={t('También los legendarios', 'Legendaries too')} opciones={SI_NO} bind:value={ajustes.capturas.legendarios} disabled={ajustes.capturas.modo === 'mantener'} />
+          <p class="lx-rnd-nota">{t('Solo sube los que están por debajo; con los PS bajos y un estado sigue siendo más fácil, como siempre.', 'It only raises those below; low HP and a status still help, as usual.')}</p>
+          <p class="lx-rnd-nota">
+            {esDS
+              ? t('En DS solo hay capturas, y la ROM se crea aleatorizada.', 'On DS there is only catch rate, and the ROM is created randomized.')
+              : conAzar
+              ? t('Se suman a lo que cambies en «Aleatorizar».', 'They add to whatever you change under “Randomize”.')
+              : t('Sin aleatorizar, la run no se marca como aleatorizada.', 'Without randomizing, the run is not marked as randomized.')}
+          </p>
+        </div>
+      </div>
+    {:else if !esDS}
+      <div class="lx-rnd-azar">
+        <Opcion etiqueta={t('Aleatorizar la ROM', 'Randomize the ROM')} opciones={SI_NO} bind:value={conAzar} ayuda={conAzar ? '' : t('La ROM será la de siempre, con lo que elijas en «Mejoras».', 'The ROM will be the usual one, with what you choose under “Improvements”.')} />
+      </div>
+    {/if}
+
+    {#if bloque === 'aleatorizar' && conAzar}
     <div class="lx-rnd-editor">
       <nav class="lx-rnd-menu" aria-label={t('Qué cambiar', 'What to change')}>
         {#each secciones as sec}
           <button class:lx-sel={seccion === sec.id} class:lx-cambia={sec.hay && sec.cambia} disabled={!sec.hay} aria-current={seccion === sec.id ? 'true' : undefined} on:click={() => (seccion = sec.id)}>
             <span>{sec.nombre}</span>
-            <small>{sec.hay ? sec.resumen : esPt ? t('Todavía no en Platino', 'Not on Platinum yet') : esDS ? t('Aún no en DS', 'Not on DS yet') : t('No está en la ROM', 'Not in this ROM')}</small>
+            <small>{sec.hay ? sec.resumen : sec.falta ? sec.falta : esPt ? t('Todavía no en Platino', 'Not on Platinum yet') : esDS ? t('Aún no en DS', 'Not on DS yet') : t('No está en la ROM', 'Not in this ROM')}</small>
           </button>
         {/each}
       </nav>
@@ -1054,35 +1219,23 @@
             disabled={!analisis.tiendas} />
           <Opcion etiqueta={t('Siguen vendiendo lo básico', 'Keep the basics')} opciones={SI_NO} bind:value={ajustes.tiendas.basicos} disabled={ajustes.tiendas.modo === 'mantener'} ayuda={t('Poké Balls y Pociones.', 'Poké Balls and Potions.')} />
           <p class="lx-rnd-nota">{t('Los objetos clave y las MO no se tocan nunca.', 'Key items and HMs are never touched.')}</p>
-        {:else if seccion === 'capturas'}
-          <h3>{t('Capturas', 'Catching')}</h3>
-          <Opcion
-            etiqueta={t('Lo difícil que es capturar', 'How hard it is to catch')}
-            opciones={[
-              ['mantener', t('Como siempre', 'As usual')],
-              ['facil', t('Más fácil', 'Easier'), t('Ninguno por debajo de 120 de ratio de captura (un inicial tiene 45; un Zigzagoon, 255).', 'None below a 120 catch rate (a starter has 45; a Zigzagoon, 255).')],
-              ['muyFacil', t('Mucho más fácil', 'Much easier'), t('Ninguno por debajo de 200.', 'None below 200.')],
-              ['maximo', t('Al máximo', 'Maximum'), t('Todos a 255, como un Zigzagoon.', 'All at 255, like a Zigzagoon.')]
-            ]}
-            bind:value={ajustes.capturas.modo} />
-          <Opcion etiqueta={t('También los legendarios', 'Legendaries too')} opciones={SI_NO} bind:value={ajustes.capturas.legendarios} disabled={ajustes.capturas.modo === 'mantener'} />
-          <p class="lx-rnd-nota">{t('Solo sube los que están por debajo; con los PS bajos y un estado sigue siendo más fácil, como siempre.', 'It only raises those below; low HP and a status still help, as usual.')}</p>
         {/if}
       </div>
     </div>
+    {/if}
 
     <footer class="lx-rnd-pie">
-      <label title={t('Misma semilla y mismos ajustes = misma ROM.', 'Same seed and settings = same ROM.')}>
+      <label class:lx-rnd-oculto={!conAzar} title={t('Misma semilla y mismos ajustes = misma ROM.', 'Same seed and settings = same ROM.')}>
         <span>{t('Semilla', 'Seed')}</span>
         <input class="lx-rnd-semilla" bind:value={ajustes.semilla} maxlength="24" />
         <button on:click={() => (ajustes = { ...ajustes, semilla: semillaNueva() })} title={t('Otra semilla', 'New seed')} aria-label={t('Otra semilla', 'New seed')}>🎲</button>
       </label>
       <label class="lx-rnd-nombre" title={t('Se guarda en la carpeta de tu ROM, sin tocar la original. El .sav del emulador suele llevar el mismo nombre que la ROM.', 'Saved next to your ROM, without touching the original. Emulator saves usually share the ROM name.')}>
         <span>{t('Archivo', 'File')}</span>
-        <input bind:value={nombreArchivo} placeholder={rom ? `${rom.nombre.replace(/\.[^.]+$/, '')} (Lockedex ${ajustes.semilla})` : ''} maxlength="120" /><small>{esDS ? '.nds' : '.gba'}</small>
+        <input bind:value={nombreArchivo} placeholder={rom ? `${rom.nombre.replace(/\.[^.]+$/, '')} (Lockedex ${sinAzar ? t('mejoras', 'improved') : ajustes.semilla})` : ''} maxlength="120" /><small>{esDS ? '.nds' : '.gba'}</small>
       </label>
-      <button class="lx-rnd-principal lx-rnd-crear" disabled={estado === 'creando' || !ajustes.semilla} on:click={crear}>
-        {estado === 'creando' ? t('Creando…', 'Creating…') : t('Crear ROM aleatoria', 'Create random ROM')}
+      <button class="lx-rnd-principal lx-rnd-crear" disabled={estado === 'creando' || !ajustes.semilla || nada} on:click={crear}>
+        {estado === 'creando' ? t('Creando…', 'Creating…') : nada ? t('Elige algo que cambiar', 'Choose something to change') : !conAzar || sinAzar ? t('Crear ROM con mejoras', 'Create improved ROM') : t('Crear ROM aleatoria', 'Create random ROM')}
       </button>
     </footer>
   {/if}
@@ -1306,6 +1459,36 @@
   }
 
   /* Empezar desde: puntos de partida */
+  .lx-rnd-bloques {
+    display: flex;
+    gap: 8px;
+    margin: 0 14px 10px;
+  }
+  .lx-rnd-bloques button {
+    flex: 1;
+    padding: 8px 12px;
+    border: 3px solid var(--tinta);
+    border-radius: 10px;
+    font-size: 18px;
+  }
+  .lx-rnd-bloques button small {
+    opacity: 0.7;
+    font-size: 13px;
+  }
+  /* con !important: la regla de los botones en oscuro pesa más que esta */
+  .lx-rnd-bloques button.lx-on {
+    background: #c04870 !important;
+    color: #fff !important;
+  }
+  .lx-rnd-azar {
+    margin: 0 14px;
+  }
+  .lx-rnd-editor.lx-rnd-solo {
+    display: block;
+  }
+  .lx-rnd-oculto {
+    visibility: hidden;
+  }
   .lx-rnd-rapidos {
     display: flex;
     align-items: center;
