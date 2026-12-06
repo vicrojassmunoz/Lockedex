@@ -1,3 +1,10 @@
+## Novedades de la 1.56.0
+
+- **Nuevo bloque «Dificultad»** en «Personalizar partida», entre «Mejoras» y «Aleatorizar». Ahí están: subir el nivel de los entrenadores y de los Pokémon salvajes, «Totalmente evolucionados desde», los objetos equipados y los Pokémon de más. Antes estaban dentro de «Aleatorizar»; ahora puedes usarlos **sin aleatorizar nada**, y la run no se marca como Randomlocke.
+- **Evolucionar con el nivel** (nuevo, apagado por defecto): al subir el nivel, cada Pokémon del entrenador ya va evolucionado por nivel. Un Mudkip que llega al 20 es un Marshtomp. Las evoluciones por piedra, intercambio o amistad no cuentan (para eso, «Totalmente evolucionados desde»). Solo en 3.ª generación de momento.
+- Con una ROM de dificultad, el **riesgo, el Analista, el nivel máximo y la barra de EXP** usan los equipos y niveles nuevos de los jefes, aunque la run no sea un Randomlocke.
+- Si cambias después a una ROM sin dificultad, el nivel de los jefes vuelve a ser el de siempre.
+
 ## Novedades de la 1.55.0
 
 - **Esmeralda** ya tiene las mejoras de comodidad: **MT infinitas**, **objetos en el PC** (99 Repelentes Máximos, 99 Ultra Balls y 999 Caramelos Raros al empezar partida nueva) y **texto instantáneo** (con la velocidad del texto en «Rápido»). Rubí y Zafiro, de momento no.
