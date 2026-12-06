@@ -1,3 +1,15 @@
+## Novedades de la 1.60.0
+
+- **Todas las mejoras de comodidad, ya en Diamante, Perla y Platino.** En «Personalizar partida» salen los mismos bloques que en GBA: «Mejoras», «Dificultad» y «Aleatorizar». Con «Aleatorizar» en **No** puedes usar las mejoras y la dificultad sin aleatorizar nada, y la run no se marca como Randomlocke.
+- **MT infinitas:** las MT no se gastan al usarlas (las MO ya no se gastaban).
+- **Más variocolores:** tú eliges cuánto sube la proporción, igual que en GBA. Se ven bien en el juego y en Lockedex, y la regla «variocolor intercambiable» también funciona en DS.
+- **Objetos al empezar, en la mochila:** 99 Repelentes Máximos, 99 Ultra Balls y 999 Caramelos Raros al empezar una partida nueva (en DS van a la mochila, no al PC).
+- **Texto instantáneo:** pon la velocidad del texto en **«Rápido»** y las cajas de texto salen de golpe. Los textos de algunos combates pueden seguir saliendo letra a letra.
+- **Actualizar movimientos:** pasa los ataques a su potencia actual, o potencia, precisión y PP. En 4.ª gen el tipo físico o especial ya va por movimiento, así que no hay nada más que tocar.
+- **Dificultad en DS:** evolucionar con el nivel y mejor moveset de los jefes (con tope por medallas o sin tope, a todos los entrenadores o solo a los jefes, y de todo lo que aprende o solo por nivel). El mejor moveset de DS no cuenta tutores ni movimientos huevo.
+- **Qué tienes que hacer:** para estrenarlas, pulsa «Usar su semilla», enciende lo que quieras y crea la ROM de nuevo (la partida se conserva). Con las mejoras apagadas, la ROM sale igual que antes.
+- **Ojo con la ROM:** las MT, la mochila y los variocolores dependen de la versión de la ROM. Están probadas en Perla (EE. UU.), Diamante (rev. 5, español) y Platino (español). En otra versión, esa mejora no se aplica y la ventana te avisa. Hasta que lo pruebes en el emulador, cuéntame si algo no sale como dice aquí.
+
 ## Novedades de la 1.59.0
 
 - **Texto instantáneo en Rubí y Zafiro:** ya está. Pon la velocidad del texto en **«Rápido»** en las opciones del juego y cada caja saldrá de golpe. Si ya tienes una ROM de Rubí o Zafiro hecha con Lockedex, pulsa «Usar su semilla», enciende el texto instantáneo y crea la ROM de nuevo (tu partida se conserva).
