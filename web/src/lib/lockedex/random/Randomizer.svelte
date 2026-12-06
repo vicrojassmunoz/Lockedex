@@ -302,6 +302,7 @@
     usarZonasDeLaApp(zonaDeLaLista)
     const datos = {
       especies: g4.especies,
+      caracteres: g4.caracteres, // para el mensaje de la mochila inicial (mochilaDS.js)
       legendarios: new Set(Object.entries(esp || {}).filter(([, e]) => e.l).map(([k]) => k)),
       objetosGen4: objs4,
       // por número, con el nombre como los del GBA («speed-boost»), que es como los lee el riesgo
