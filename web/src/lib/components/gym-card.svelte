@@ -11,6 +11,7 @@
     reader = false
 
   // Core leaader data
+  let equipoRom = null // el equipo de la ROM de la run (jefes.js), si la ROM cambia los equipos
   let pokemon = [],
     name = '',
     speciality = '',
@@ -62,6 +63,7 @@
   // Lockedex: Randomlocke (equipos de jefes aleatorizados, apuntados a mano)
   import { leerReglas, ajustarEquipoJefe, sinCalculos, capDelCombate } from '$lib/lockedex/reglas.js'
   import { leerEquiposJefes, leerTiposJefes, apuntadoAMano, jefeParaCalculo } from '$lib/lockedex/jefes.js'
+  import { leerMejoras } from '$lib/lockedex/random/registro.js'
   import { datosRun, jefeConDatosRun } from '$lib/lockedex/random/datosRun.js'
   import { urlSprite, cargarPokedex } from '$lib/lockedex/analista.js'
   import { infoJuego } from '$lib/lockedex/datos.js'
@@ -189,6 +191,14 @@
       // Randomlocke con los niveles de los jefes subidos: el equipo ya con el nivel ajustado; con una ROM
       // aleatoria de Lockedex que cambia tipos o habilidades, los de cada especie en la ROM
       pokemon = jefeConDatosRun(datosRun($activeGame), { pokemon: ajustarEquipoJefe(data.pokemon, leerReglas($activeGame)) }).pokemon
+      // Con una ROM de Lockedex que cambia los equipos (evoluciones, Pokémon de más…), los iconos y la cuenta («Max»)
+      // son los del equipo de la ROM, el mismo con el que se calcula el riesgo. Las fichas con todos los datos siguen
+      // siendo las de la liga. Con los entrenadores aleatorizados y ocultos no: ahí el equipo es el que apuntas tú
+      equipoRom = null
+      if (!(reglasRun.randomlocke && reglasRun.entrenadoresAleatorios) && leerEquiposJefes($activeGame)[id]?.length && (datosRun($activeGame) || leerMejoras($activeGame)?.dificultad)) {
+        const deLaRom = await jefeParaRiesgo()
+        if (deLaRom?.pokemon?.length) equipoRom = deLaRom.pokemon
+      }
       name = data.name
       speciality = data.speciality
 
@@ -333,7 +343,7 @@
               class:grayscale={defeated}
               class="hidden items-center gap-x-2 lg:inline-flex"
             >
-              {#each pokemon as p, i (p.name + i)}
+              {#each equipoRom || pokemon as p, i (p.name + i)}
                 <PIcon
                   name={p.icon || p.name}
                   className="-m-4 z-10 relative"
@@ -346,7 +356,7 @@
             <Label
               heading="Max"
               className="-mr-4"
-              body={Math.min(6, pokemon.length)}
+              body={Math.min(6, (equipoRom || pokemon).length)}
             />
           </SettingWrapper>
 

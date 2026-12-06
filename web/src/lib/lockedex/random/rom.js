@@ -824,9 +824,9 @@ export const analizarRom = (b) => {
     estaticos: buscarEstaticos(b),
     evoNacional: juego.familia === 'frlg' ? buscarEvoNacional(b) : null,
     // RojoFuego y VerdeHoja gastan la MT en tres sitios; Esmeralda (party_menu.c, Task_LearnedMove), en uno
-    gastoMT: juego.familia === 'frlg' ? buscarGastoMT(b) : juego.familia === 'e' ? buscarGastoMT(b, 1) : null,
+    gastoMT: juego.familia === 'frlg' ? buscarGastoMT(b) : juego.familia === 'e' || juego.familia === 'rs' ? buscarGastoMT(b, 1) : null,
     textoGradual: juego.familia === 'frlg' || juego.familia === 'e' ? buscarTextoGradual(b) : null,
-    variocolor: juego.familia === 'frlg' || juego.familia === 'e' ? buscarVariocolor(b) : null,
+    variocolor: juego.familia === 'frlg' || juego.familia === 'e' || juego.familia === 'rs' ? buscarVariocolor(b) : null,
     movsHuevo: buscarMovsHuevo(b),
     tablaMovs: buscarTablaMovs(b),
     objetoPC: buscarObjetoPC(b),

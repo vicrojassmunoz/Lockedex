@@ -56,11 +56,11 @@
       const suyos = ajustesDe(previo)
       // como abajo: una ROM sin ese dato se hizo antes de la 1.46.8
       suyos.iniciales = { ...suyos.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true }
-      const mejoras = Object.fromEntries(Object.entries(suyos.mejoras).map(([k, v]) => [k, v || ajustes.mejoras[k]]))
+      const mejoras = Object.fromEntries(Object.entries(suyos.mejoras).map(([k, v]) => [k, typeof v === 'number' ? Math.max(v, ajustes.mejoras[k] || 0) : v || ajustes.mejoras[k]]))
       const capturas = ajustes.capturas.modo !== 'mantener' ? { ...ajustes.capturas } : suyos.capturas
       // la dificultad puesta ahora se suma también (no mueve nada de lo sorteado)
       const d = ajustes.entrenadores
-      const dificultad = { subirNivel: d.subirNivel, evolucionados: d.evolucionados, evoNivel: d.evoNivel, mejorMoveset: d.mejorMoveset, extraJefes: d.extraJefes, extraResto: d.extraResto, objetos: d.objetos, objetosClase: d.objetosClase }
+      const dificultad = { subirNivel: d.subirNivel, evolucionados: d.evolucionados, evoNivel: d.evoNivel, mejorMoveset: d.mejorMoveset, mejorMovsTodos: d.mejorMovsTodos, mejorMovsSoloNivel: d.mejorMovsSoloNivel, extraJefes: d.extraJefes, extraResto: d.extraResto, objetos: d.objetos, objetosClase: d.objetosClase }
       const hay = hayDificultad(ajustes)
       ajustes = { ...suyos, semilla: previo.semilla, mejoras, capturas, ...(hay ? { entrenadores: { ...suyos.entrenadores, ...dificultad }, salvajes: { ...suyos.salvajes, subirNivel: ajustes.salvajes.subirNivel } } : {}) }
     } else ajustes = { ...ajustes, semilla: previo.semilla, iniciales: { ...ajustes.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true } }
@@ -110,7 +110,7 @@
     tutores: { ...aj.tutores, modo: 'mantener' },
     objetosSuelo: { ...aj.objetosSuelo, pc: false },
     mejoras: Object.fromEntries(Object.keys(aj.mejoras).map((k) => [k, false])),
-    entrenadores: { ...aj.entrenadores, evoNivel: false, mejorMoveset: 'no' }
+    entrenadores: { ...aj.entrenadores, evoNivel: false, mejorMoveset: 'no', mejorMovsTodos: false, mejorMovsSoloNivel: false }
   })
   $: esDS = analisis?.formato === 'nds'
   $: esPt = analisis?.juego?.familia === 'pt'
@@ -144,6 +144,7 @@
     pcCaramelos: ['Caramelos Raros en el PC', 'Rare Candies in the PC'],
     textoInstantaneo: ['texto instantáneo', 'instant text'],
     variocolores: ['más variocolores', 'more shinies'],
+    movimientos: ['movimientos actualizados', 'updated moves'],
     dificultad: ['dificultad', 'difficulty'],
     capturas: ['capturas más fáciles', 'easier catching']
   }
@@ -542,7 +543,7 @@
       aplicar: {
         salvajes: { modo: 'unoAuno', mismaEtapa: true, objeto: false },
         iniciales: { modo: 'tresEtapas', triangulo: 'clasico', objeto: false, objetoRegalos: false },
-        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 0, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', objetos: 'mantener', extraJefes: 0, extraResto: 0 },
+        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 0, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', mejorMovsTodos: false, mejorMovsSoloNivel: false, objetos: 'mantener', extraJefes: 0, extraResto: 0 },
         tipos: { modo: 'mantener' },
         habilidades: { modo: 'mantener' },
         movimientos: { modo: 'mantener' },
@@ -563,7 +564,7 @@
       aplicar: {
         salvajes: { modo: 'unoAuno', mismaEtapa: true, objeto: true },
         iniciales: { modo: 'tresEtapas', triangulo: 'clasico', objeto: true, objetoRegalos: true },
-        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 10, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', objetos: 'jefes', extraJefes: 0, extraResto: 0 },
+        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 10, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', mejorMovsTodos: false, mejorMovsSoloNivel: false, objetos: 'jefes', extraJefes: 0, extraResto: 0 },
         tipos: { modo: 'mantener' },
         habilidades: { modo: 'azar', sinMalas: true, sinSuperguarda: true },
         movimientos: { modo: 'azar', danino: 60, sinMalos: true },
@@ -583,7 +584,7 @@
       aplicar: {
         salvajes: { modo: 'zona', mismaEtapa: false, objeto: true },
         iniciales: { modo: 'azar', triangulo: 'no', objeto: true, objetoRegalos: true },
-        entrenadores: { modo: 'azar', jefes: 'azar', tema: 'azar', mismaEtapa: false, rivalInicial: true, subirNivel: 10, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', objetos: 'importantes', extraJefes: 1, extraResto: 0 },
+        entrenadores: { modo: 'azar', jefes: 'azar', tema: 'azar', mismaEtapa: false, rivalInicial: true, subirNivel: 10, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', mejorMovsTodos: false, mejorMovsSoloNivel: false, objetos: 'importantes', extraJefes: 1, extraResto: 0 },
         tipos: { modo: 'azar' },
         habilidades: { modo: 'azar', sinMalas: true, sinSuperguarda: true },
         movimientos: { modo: 'azar', danino: 50, sinMalos: true },
@@ -713,12 +714,12 @@
 
   // la dificultad toda a su valor de siempre
   const quitarDificultad = () => {
-    ajustes = { ...ajustes, salvajes: { ...ajustes.salvajes, subirNivel: 0 }, entrenadores: { ...ajustes.entrenadores, subirNivel: 0, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', objetos: 'mantener', extraJefes: 0, extraResto: 0 } }
+    ajustes = { ...ajustes, salvajes: { ...ajustes.salvajes, subirNivel: 0 }, entrenadores: { ...ajustes.entrenadores, subirNivel: 0, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', mejorMovsTodos: false, mejorMovsSoloNivel: false, objetos: 'mantener', extraJefes: 0, extraResto: 0 } }
   }
 
   // todas las mejoras de golpe (las que la ROM no admite no cuentan) o ninguna
   const todasLasMejoras = (si) => {
-    ajustes = { ...ajustes, mejoras: Object.fromEntries(Object.keys(ajustes.mejoras).map((k) => [k, k === 'variocolores' ? ajustes.mejoras[k] : si])), capturas: { modo: si ? 'maximo' : 'mantener', legendarios: si } }
+    ajustes = { ...ajustes, mejoras: Object.fromEntries(Object.keys(ajustes.mejoras).map((k) => [k, k === 'movimientos' ? (si ? ajustes.mejoras[k] : 0) : typeof ajustes.mejoras[k] === 'number' ? ajustes.mejoras[k] : si])), capturas: { modo: si ? 'maximo' : 'mantener', legendarios: si } }
   }
 
   const aplicarRapido = (r) => {
@@ -974,6 +975,16 @@
               ? t('Sube la proporción de variocolores al buscar: ×2 es la mitad de difícil que siempre y ×64 sale 1 de cada 128. Con esto, en las reglas el variocolor pasa a «Variocolor intercambiable».', 'Raises how often shinies show up: ×2 is half as hard as usual and ×64 is 1 in 128. With this on, the shiny rule becomes “Swappable shiny”.')
               : noDisponible} />
           <Opcion
+            etiqueta={t('Actualizar movimientos', 'Update moves')}
+            opciones={[
+              [0, t('No', 'No')],
+              [1, t('Potencia', 'Power'), t('La potencia de los ataques de daño pasa a la actual: Rayo 90, Terremoto 100, Lanzallamas 90, Danza Pétalo 120…', 'Damaging move power becomes the current one: Thunderbolt 90, Earthquake 100, Flamethrower 90, Petal Dance 120…')],
+              [2, t('Potencia, precisión y PP', 'Power, accuracy and PP'), t('Además, la precisión y los PP actuales. Los movimientos de daño fijo, de un golpe o de potencia variable no se tocan.', 'Also current accuracy and PP. Fixed-damage, one-hit KO and variable-power moves are left alone.')]
+            ]}
+            bind:value={ajustes.mejoras.movimientos}
+            disabled={!hayMejoras.movimientos}
+            ayuda={hayMejoras.movimientos ? t('Los ataques tienen la potencia de generaciones posteriores, también los tuyos. El tipo no cambia, y en esta generación la clase (físico o especial) sigue yendo por el tipo. El riesgo de Lockedex ya usa estos valores.', 'Moves get later-generation values, yours included. Type does not change, and in this generation the class (physical or special) still follows the type. Lockedex risk already uses these values.') : noDisponible} />
+          <Opcion
             etiqueta={t('Lo difícil que es capturar', 'How hard it is to catch')}
             opciones={[
               ['mantener', t('Como siempre', 'As usual')],
@@ -1017,6 +1028,18 @@
             bind:value={ajustes.entrenadores.mejorMoveset}
             disabled={!analisis?.entrenadores || !analisis?.libre || esDS}
             ayuda={esDS ? t('De momento, solo en la 3.ª generación.', 'Gen 3 only for now.') : t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. Los equipos se copian al espacio libre de la ROM.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. Teams are copied to the ROM free space.')} />
+          <Opcion
+            etiqueta={t('Mejor moveset: a quién', 'Best moveset: who')}
+            opciones={[[false, t('Solo los jefes', 'Bosses only')], [true, t('Todos los entrenadores', 'All trainers')]]}
+            bind:value={ajustes.entrenadores.mejorMovsTodos}
+            disabled={!analisis?.entrenadores || !analisis?.libre || esDS || ajustes.entrenadores.mejorMoveset === 'no'}
+            ayuda={t('Con «Todos», cada entrenador de la ROM lleva sus mejores ataques (con el tope de las medallas, si lo elegiste). Ocupa más espacio libre de la ROM.', 'With “All”, every trainer in the ROM gets their best moves (with the badge cap, if chosen). Uses more free ROM space.')} />
+          <Opcion
+            etiqueta={t('Mejor moveset: de dónde', 'Best moveset: from')}
+            opciones={[[false, t('Todo lo que aprende', 'Everything it learns')], [true, t('Solo por nivel', 'Level-up only')]]}
+            bind:value={ajustes.entrenadores.mejorMovsSoloNivel}
+            disabled={!analisis?.entrenadores || !analisis?.libre || esDS || ajustes.entrenadores.mejorMoveset === 'no'}
+            ayuda={t('«Solo por nivel» elige entre los movimientos que aprende subiendo de nivel, como en el juego original, sin MT, tutor ni huevo.', '“Level-up only” picks among the moves it learns by levelling up, as in the original game, without TMs, tutors or egg moves.')} />
           <Opcion
             etiqueta={t('Objetos equipados', 'Held items')}
             opciones={[

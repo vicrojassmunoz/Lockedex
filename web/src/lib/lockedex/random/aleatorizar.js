@@ -112,6 +112,8 @@ export const AJUSTES_POR_DEFECTO = {
     evolucionados: 0,
     evoNivel: false,
     mejorMoveset: 'no',
+    mejorMovsTodos: false,
+    mejorMovsSoloNivel: false,
     objetos: 'mantener',
     objetosClase: 'sensatos',
     extraJefes: 0,
@@ -130,7 +132,7 @@ export const AJUSTES_POR_DEFECTO = {
   capturas: { modo: 'mantener', legendarios: false },
   estaticos: { modo: 'azar', legendarios: true },
   // Mejoras de comodidad: no aleatorizan nada ni tiran del azar
-  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false, variocolores: 0 }
+  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false, variocolores: 0, movimientos: 0 }
 }
 
 // El rival coge el inicial del hueco siguiente al tuyo, y en el juego original ese le gana al tuyo (pret:
@@ -317,9 +319,10 @@ const TAM_TABLA_PC = 32
 export const NIVELES_VARIOCOLOR = 7
 export const umbralVariocolor = (nivel) => 8 << Math.max(0, Math.min(NIVELES_VARIOCOLOR, nivel | 0))
 export const mejorasDisponibles = (analisis) => {
-  // (la tabla del PC es igual en toda la 3.ª gen; moverla está probado en RojoFuego y Esmeralda, no aún en Rubí y Zafiro)
-  const pc = !!(['frlg', 'e'].includes(analisis?.juego?.familia) && analisis.objetoPC && analisis.libre)
-  return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, textoInstantaneo: !!analisis?.textoGradual, variocolores: !!analisis?.variocolor }
+  // (la tabla del PC es igual en toda la 3.ª gen; en Rubí y Zafiro, como en Esmeralda: el gasto de MT y el variocolor
+  // salen con el mismo código compilado, pero el texto instantáneo no: su rutina es otra y no hay firma)
+  const pc = !!(['frlg', 'e', 'rs'].includes(analisis?.juego?.familia) && analisis.objetoPC && analisis.libre)
+  return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, textoInstantaneo: !!analisis?.textoGradual, variocolores: !!analisis?.variocolor, movimientos: analisis?.tablaMovs !== null && analisis?.tablaMovs !== undefined }
 }
 
 // La tabla del PC no tiene sitio para más: se escribe otra y se cambia la dirección que usa el juego. Se conserva
@@ -347,11 +350,45 @@ const ponerObjetosPC = (b, analisis, extras) => {
   return true
 }
 
+// Actualizar movimientos: potencia (nivel 1) y también precisión y PP (nivel 2) de la tabla de movimientos de la ROM
+// (12 bytes cada uno: efecto, potencia, tipo, precisión, PP…) a los valores actuales de movimientos.json (PokéAPI).
+// Solo los ataques de daño normal: los de potencia 0 o 1 en la ROM (daño fijo, KO de un golpe, potencia variable:
+// Gancho Alto, Retribución, Latigazo…) no se tocan. El tipo tampoco, y los 3.ª gen siguen sin la división físico/especial.
+// Es idempotente (escribe lo mismo cada vez). Devuelve cuántos movimientos han cambiado
+export const actualizarMovimientos = (b, analisis, movimientos, nivel) => {
+  if (!nivel || analisis?.tablaMovs === null || analisis?.tablaMovs === undefined || !movimientos) return 0
+  let n = 0
+  for (const m of Object.values(movimientos)) {
+    // (Corte Furia, 210, duplica su potencia en cada golpe seguido: con 40 en vez de 10 llegaría a 640)
+    if (!m || m.id < 1 || m.id > 354 || m.id === 210) continue
+    const o = analisis.tablaMovs + (m.id - 1) * 12
+    const pot = +m.potencia
+    if (b[o + 1] <= 1 || !(pot > 1) || pot > 255) continue
+    let cambia = b[o + 1] !== pot
+    b[o + 1] = pot
+    if (nivel >= 2) {
+      const prec = m.precision === null || m.precision === undefined ? null : +m.precision
+      const pp = +m.pp
+      if (prec !== null && prec >= 1 && prec <= 100) (cambia ||= b[o + 3] !== prec), (b[o + 3] = prec)
+      if (pp >= 1 && pp <= 64) (cambia ||= b[o + 4] !== pp), (b[o + 4] = pp)
+    }
+    if (cambia) n++
+  }
+  return n
+}
+
 // Pone en `b` (la ROM, que se cambia en su sitio) las mejoras pedidas. Devuelve las que ha podido poner y los
 // avisos de las que no
-export const aplicarMejoras = (b, analisis, mejoras = {}) => {
+export const aplicarMejoras = (b, analisis, mejoras = {}, datos = null) => {
   const hechas = {}
   const avisos = []
+  const nivelMovs = Math.max(0, Math.min(2, Math.round(+mejoras.movimientos || 0)))
+  if (nivelMovs) {
+    if (datos?.movimientos && analisis.tablaMovs !== null && analisis.tablaMovs !== undefined) {
+      actualizarMovimientos(b, analisis, datos.movimientos, nivelMovs)
+      hechas.movimientos = nivelMovs
+    } else avisos.push(tx('No encuentro en esta ROM la tabla de movimientos: irán como siempre.', 'Cannot find the move table in this ROM: moves will be as usual.'))
+  }
   if (mejoras.mtInfinitas) {
     if (analisis.gastoMT) {
       // se quita el «bl» que la saca de la mochila: dos «nop» (mov r8, r8)
@@ -421,7 +458,7 @@ export const crearRomMejoras = (rom, analisis, ajustesEntrada, datos) => {
     const esLegendario = (i) => datos.legendarios.has(datos.especies?.[i]?.p || `#${i}`)
     capturas = subirCapturas(b, leerBase(b, analisis.base), Array.from({ length: NUM_ESPECIES }, (_, i) => i).filter(especieValida), esLegendario, ajustes.capturas)
   }
-  const { hechas, avisos } = aplicarMejoras(b, analisis, mejorasPosibles(ajustes, analisis).mejoras)
+  const { hechas, avisos } = aplicarMejoras(b, analisis, mejorasPosibles(ajustes, analisis).mejoras, datos)
   return { rom: b, hechas: { ...hechas, ...(capturas ? { capturas } : {}) }, avisos }
 }
 
@@ -1152,6 +1189,10 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     }
   }
 
+  // Los movimientos actualizados antes de nada que lea sus potencias (el mejor moveset de los jefes); aplicarMejoras
+  // vuelve a ponerlos al final, que da lo mismo
+  actualizarMovimientos(b, analisis, datos.movimientos, mejorasPosibles(ajustes, analisis).mejoras.movimientos)
+
   // --- 7. MT, tutores y compatibilidad ---
   const movPorId = new Map(movs.map((m) => [m.id, m]))
   const leer16s = (o, n) => Array.from({ length: n }, (_, k) => u16(b, o + k * 2))
@@ -1357,7 +1398,9 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     const clasesJ = CLASES[familia]
     const lideres = new Set(clasesJ.lider)
     const sinTope = new Set([...clasesJ.altoMando, ...clasesJ.campeon])
-    const esDeJefes = (c) => lideres.has(c) || sinTope.has(c) || (clasesJ.importante || []).includes(c)
+    const todosLosEntrenadores = !!ajustes.entrenadores.mejorMovsTodos
+    const soloNivel = !!ajustes.entrenadores.mejorMovsSoloNivel
+    const esDeJefes = (c) => todosLosEntrenadores || lideres.has(c) || sinTope.has(c) || (clasesJ.importante || []).includes(c)
     const aprFinal = leerAprendizaje(b, analisis.aprendizaje)
     const infoMov = new Map()
     for (const [id, m] of Object.entries(datos.movimientos || {})) {
@@ -1380,6 +1423,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     const poolDe = (esp, nivel) => {
       const ids = new Set()
       for (const [n, id] of aprFinal[esp]?.lista || []) if (n <= nivel) ids.add(id)
+      if (soloNivel) return [...ids].map((id) => infoMov.get(id)).filter(Boolean)
       if (bitsMT) bitsMT[esp].forEach((si, k) => si && ids.add(mtMovs[k]))
       if (bitsTut) bitsTut[esp].forEach((si, k) => si && ids.add(tutMovs[k]))
       for (const id of analisis.movsHuevo?.[raiz(esp)] || []) ids.add(id)
@@ -1607,7 +1651,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   }
 
   // --- Mejoras de comodidad ---
-  const mejoras = aplicarMejoras(b, analisis, ajustes.mejoras)
+  const mejoras = aplicarMejoras(b, analisis, ajustes.mejoras, datos)
   avisos.push(...mejoras.avisos)
 
   // --- Registro ---
@@ -1671,7 +1715,7 @@ const texto = (bytes, tabla) => {
   return s.trim()
 }
 
-const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores' }
+const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores', movimientos: 'movimientos actualizados' }
 
 // Registro en texto, para guardarlo junto a la ROM
 export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nombreMov = (id) => `#${id}`) => {
