@@ -1,3 +1,10 @@
+## Novedades de la 1.58.0
+
+- **Mejoras en Rubí y Zafiro:** MT infinitas, 99 Repelentes Máximos, Ultra Balls y Caramelos Raros en el PC, y más variocolores ya funcionan también en Rubí y Zafiro. El **texto instantáneo** todavía no (su rutina es distinta): en esas ROM la opción sale apagada.
+- **Actualizar movimientos** (pestaña «Mejoras», nuevo): pasa los ataques de daño a la potencia actual (Rayo 90, Terremoto 100, Danza Pétalo 120…). La opción «Potencia, precisión y PP» cambia también esos dos datos. Los movimientos de daño fijo, de un golpe o de potencia variable no se tocan, y el tipo tampoco. Vale para tus Pokémon y para los rivales.
+- **Arreglo en las tarjetas de los jefes:** el «Máx.» (cuántos Pokémon lleva) y los iconos salían de los equipos originales aunque tu ROM tuviera Pokémon de más o evoluciones por nivel (May salía con 1 cuando iba a llevar 3). Ahora salen los de tu ROM.
+- **Mejor moveset, dos opciones nuevas** (pestaña «Dificultad»): «a quién» (solo los jefes o **todos los entrenadores**) y «de dónde» (todo lo que aprende o **solo por nivel**, como en el juego original, sin MT, tutor ni huevo).
+
 ## Novedades de la 1.57.0
 
 - **Mejor moveset en los jefes** (pestaña «Dificultad» de «Personalizar partida»): líderes, Alto Mando, Campeón, rival y jefe del equipo malo llevan, en cada Pokémon, **los cuatro ataques de daño que más pegan** de los que puede aprender hasta su nivel: por nivel, MT, tutor y movimiento huevo. Cuenta la potencia y la precisión que tienen en tu ROM, el STAB y el Ataque o Ataque Especial del Pokémon, y se busca algo de variedad de tipos.
