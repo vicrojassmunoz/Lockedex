@@ -13,6 +13,8 @@
 //                   tema: 'no' | 'clase' | 'azar' (un tipo por entrenador), jefes: 'original' | 'azar' | 'no' (tipo de
 //                   líderes, Alto Mando y campeón), evolucionados (nivel desde el que van totalmente evolucionados; 0 = no),
 //                   evoNivel (evolucionan por nivel: un Mudkip que llega al 20 ya es Marshtomp),
+//                   mejorMoveset: 'no' | 'tope' | 'mejor' (los jefes, rivales y villanos llevan sus mejores movimientos de daño;
+//                   'tope' limita la potencia según las medallas que se llevan; mejorMovesetRelleno no se usa),
 //                   objetos: 'mantener' | 'jefes' | 'importantes' | 'todos', objetosClase: 'bayas' | 'sensatos',
 //                   extraJefes, extraResto (Pokémon de más), nombres (mezclar los nombres) },
 //   tipos:        { modo: 'mantener' | 'linea' | 'azar' },
@@ -70,6 +72,7 @@ import {
 } from './constantes.js'
 import { leerBase, leerEvoluciones, leerAprendizaje, leerEntrenadores, leerEntrenador, pon16, pon32, u16, u32, BASE_ROM, TAM_OBJETO, buscarTodas } from './rom.js'
 import { rutinaNueva } from './textoInstantaneo.js'
+import { elegirMoveset, topeDeMedallas } from './mejorMoveset.js'
 
 // Tabla de tipos de la 3.ª gen: a quién pega fuerte cada tipo (para el triángulo de iniciales)
 const FUERTE = {
@@ -108,6 +111,7 @@ export const AJUSTES_POR_DEFECTO = {
     subirNivel: 0,
     evolucionados: 0,
     evoNivel: false,
+    mejorMoveset: 'no',
     objetos: 'mantener',
     objetosClase: 'sensatos',
     extraJefes: 0,
@@ -269,7 +273,7 @@ export const sinAleatorizar = (ajustesEntrada) => {
 export const hayDificultad = (ajustesEntrada) => {
   const a = completarAjustes(ajustesEntrada)
   const e = a.entrenadores
-  return !!(+a.salvajes.subirNivel || +e.subirNivel || +e.evolucionados || e.evoNivel || +e.extraJefes || +e.extraResto || e.objetos !== 'mantener')
+  return !!(+a.salvajes.subirNivel || +e.subirNivel || +e.evolucionados || e.evoNivel || (e.mejorMoveset && e.mejorMoveset !== 'no') || +e.extraJefes || +e.extraResto || e.objetos !== 'mantener')
 }
 
 // ¿Sortea algo? Todo lo que cambia qué sale o qué lleva: especies, tipos, habilidades, movimientos, MT, objetos,
@@ -805,8 +809,10 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
 
   // Espacio libre del final de la ROM: para los equipos con Pokémon de más y los textos que crecen
   const libre = analisis.libre ? { ...analisis.libre } : null
+  // (sin llegar a la tabla del PC de las mejoras, que va cerca del final: libre.fin - 0x120)
+  const topeLibre = libre ? Math.min(libre.fin, sitioTablaPC(analisis)) : 0
   const reservar = (n) => {
-    if (!libre || libre.inicio + n > libre.fin) return null
+    if (!libre || libre.inicio + n > topeLibre) return null
     const o = libre.inicio
     libre.inicio = (libre.inicio + n + 3) & ~3
     return o
@@ -814,6 +820,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
 
   // --- 6. Entrenadores ---
   const registroEntrenadores = []
+  let nivelOriginalEnt = []
   const nombresObjetos = {}
   if (analisis.entrenadores) {
     const cfg = ajustes.entrenadores
@@ -827,6 +834,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     const extraDe = (e) => Math.max(0, Math.min(6 - e.tam, esImportante(e) ? +cfg.extraJefes || 0 : +cfg.extraResto || 0))
     const originales = leerEntrenadores(b, tabla, nEnt) // antes de tocar nada (para los tipos de cada uno)
     const tamOriginal = originales.map((e) => e.tam || 0)
+    nivelOriginalEnt = originales.map((e) => Math.max(0, ...(e.miembros || []).map((m) => m.nivel)))
 
     // 6a. Pokémon extra y hueco para el objeto. Un equipo con objeto ocupa lo mismo que sin él (el objeto
     // va en el relleno), así que eso se cambia en su sitio; con Pokémon de más, el equipo se copia al
@@ -1338,6 +1346,91 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     if (sinSitio) avisos.push(tx(`No hay espacio libre para ${sinSitio} diálogos de MT o tutores con el nombre del movimiento nuevo (más largo): nombran el de antes.`, `No free space for ${sinSitio} TM or tutor dialogues with the new (longer) move name: they mention the old one.`))
   }
 
+
+  // --- 7b. Mejor moveset de los jefes (sin azar) ---
+  // Ya con las MT, los tutores y quién aprende qué como van a quedar. «Jefes» = líderes, Alto Mando, Campeón, el rival y
+  // el jefe del equipo malo. Un equipo sin movimientos propios ocupa 8 bytes por Pokémon y con ellos 16: se copia al
+  // espacio libre. Los movimientos nuevos se apuntan también en el registro, que es lo que lee el riesgo
+  const modoMoveset = ajustes.entrenadores.mejorMoveset
+  if (analisis.entrenadores && (modoMoveset === 'tope' || modoMoveset === 'mejor')) {
+    const { tabla, n: nEnt } = analisis.entrenadores
+    const clasesJ = CLASES[familia]
+    const lideres = new Set(clasesJ.lider)
+    const sinTope = new Set([...clasesJ.altoMando, ...clasesJ.campeon])
+    const esDeJefes = (c) => lideres.has(c) || sinTope.has(c) || (clasesJ.importante || []).includes(c)
+    const aprFinal = leerAprendizaje(b, analisis.aprendizaje)
+    const infoMov = new Map()
+    for (const [id, m] of Object.entries(datos.movimientos || {})) {
+      // potencia y precisión de la ROM (las de la 3.ª gen), si se encuentra su tabla
+      const oM = analisis.tablaMovs !== null && analisis.tablaMovs !== undefined && +id >= 1 && +id < 355 ? analisis.tablaMovs + (+id - 1) * 12 : null
+      infoMov.set(+id, { id: +id, en: m.en, tipo: m.tipo === 'fairy' ? 'normal' : m.tipo, potencia: oM !== null ? b[oM + 1] : +m.potencia || 0, precision: oM !== null ? b[oM + 3] || 100 : +m.precision || 100 })
+    }
+    // medallas que se llevan: los líderes originales (uno por nombre) con menos nivel que este entrenador
+    const nivelesLideres = new Map()
+    for (let i = 0; i < nEnt; i++) {
+      const e = leerEntrenador(b, tabla + i * TAM_ENTRENADOR)
+      if (e?.miembros?.length && lideres.has(b[e.o + 1])) {
+        // las revanchas (Esmeralda) comparten nombre y clase: vale la primera, la de menos nivel
+        const nombre = Array.from(b.slice(e.o + 4, e.o + 16)).join(',')
+        nivelesLideres.set(nombre, Math.min(nivelesLideres.get(nombre) ?? 999, nivelOriginalEnt[i] || 999))
+      }
+    }
+    const lideresOrdenados = [...nivelesLideres.values()].sort((x, y) => x - y)
+    const medallasDe = (i, clase) => (sinTope.has(clase) ? 8 : Math.min(8, lideresOrdenados.filter((n) => n < (nivelOriginalEnt[i] || 0)).length))
+    const poolDe = (esp, nivel) => {
+      const ids = new Set()
+      for (const [n, id] of aprFinal[esp]?.lista || []) if (n <= nivel) ids.add(id)
+      if (bitsMT) bitsMT[esp].forEach((si, k) => si && ids.add(mtMovs[k]))
+      if (bitsTut) bitsTut[esp].forEach((si, k) => si && ids.add(tutMovs[k]))
+      for (const id of analisis.movsHuevo?.[raiz(esp)] || []) ids.add(id)
+      return [...ids].map((id) => infoMov.get(id)).filter(Boolean)
+    }
+    const comparten = new Map()
+    for (let i = 0; i < nEnt; i++) {
+      const p = u32(b, tabla + i * TAM_ENTRENADOR + 0x24)
+      comparten.set(p, (comparten.get(p) || 0) + 1)
+    }
+    let sinSitio = 0
+    for (let i = 0; i < nEnt; i++) {
+      const e = leerEntrenador(b, tabla + i * TAM_ENTRENADOR)
+      if (!e?.miembros?.length || !esDeJefes(b[e.o + 1])) continue
+      const clase = b[e.o + 1]
+      const tope = modoMoveset === 'tope' ? topeDeMedallas(medallasDe(i, clase)) : Infinity
+      const datosEq = e.miembros.map((m) => {
+        const tipos = base[m.esp].tipos.map(nombreTipo)
+        const nuevo = elegirMoveset({ pool: poolDe(m.esp, m.nivel), tipos, atq: base[m.esp].stats[1], aep: base[m.esp].stats[4], tope, relleno: m.movs || movimientosA(m.esp, m.nivel) })
+        return { iv: u16(b, m.o), nivel: m.nivel, esp: m.esp, objeto: m.objeto, movs: nuevo }
+      })
+      const flags = e.flags | 1
+      const p = u32(b, e.o + 0x24)
+      let destino = p - BASE_ROM
+      // con movimientos propios y un equipo que no comparte nadie se cambia en su sitio; si no, se copia
+      if (!(e.flags & 1) || comparten.get(p) > 1) {
+        destino = reservar(e.tam * TAM_MIEMBRO[flags])
+        if (destino === null) {
+          sinSitio++
+          continue
+        }
+        pon32(b, e.o + 0x24, BASE_ROM + destino)
+        comparten.set(p, comparten.get(p) - 1)
+      }
+      b[e.o] = flags
+      datosEq.forEach((d, k) => {
+        const o = destino + k * TAM_MIEMBRO[flags]
+        pon16(b, o, d.iv)
+        b[o + 2] = d.nivel
+        b[o + 3] = 0
+        pon16(b, o + 4, d.esp)
+        pon16(b, o + 6, flags & 2 ? d.objeto || 0 : 0)
+        const m0 = flags & 2 ? 8 : 6
+        d.movs.forEach((id, j) => pon16(b, o + m0 + j * 2, id))
+        if (!(flags & 2)) pon16(b, o + 14, 0)
+      })
+      const r = registroEntrenadores[i]
+      if (r?.equipo) datosEq.forEach((d, k) => r.equipo[k] && (r.equipo[k].movimientos = d.movs.filter(Boolean)))
+    }
+    if (sinSitio) avisos.push(tx(`No hay espacio libre en la ROM para el mejor moveset de ${sinSitio} entrenadores: llevan los de siempre.`, `Not enough free space in the ROM for the best moveset of ${sinSitio} trainers: they keep their usual moves.`))
+  }
 
   // --- 8. Objetos del suelo ---
   const objetoAlAzar = (pesos) => {

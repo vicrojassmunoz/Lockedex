@@ -646,6 +646,54 @@ export const buscarVariocolor = (b) => {
   return out.length === 5 ? out : null
 }
 
+// Movimientos huevo (pret/pokeemerald, egg_moves.h): una lista de u16 donde cada especie va marcada como
+// 20000 + su número (EGG_MOVES_SPECIES_OFFSET) y le siguen sus movimientos; termina en 0xFFFF
+// (EGG_MOVES_TERMINATOR). Se busca la tirada más larga bien formada (con 100 especies o más, en orden); si no
+// sale, null. Devuelve { especie: [movimientos] } con el número interno de la especie
+export const buscarMovsHuevo = (b) => {
+  let mejor = null
+  for (let o = 0; o + 4 <= b.length; o += 2) {
+    const v = u16(b, o)
+    if (v < 20001 || v > 20411 || u16(b, o + 2) >= 600) continue
+    // solo el principio de una tirada: lo anterior no es parte de ella
+    const antes = o >= 2 ? u16(b, o - 2) : 0
+    if ((antes >= 20001 && antes <= 20411) || (antes > 0 && antes < 600 && o >= 4 && u16(b, o - 4) >= 20001)) continue
+    const tabla = {}
+    let esp = 0
+    let ultima = 0
+    let n = 0
+    let p = o
+    for (; p + 2 <= b.length; p += 2) {
+      const x = u16(b, p)
+      if (x >= 20001 && x <= 20411) {
+        esp = x - 20000
+        if (esp <= ultima) break
+        ultima = esp
+        tabla[esp] = []
+        n++
+      } else if (x > 0 && x < 600 && esp) tabla[esp].push(x)
+      else break
+    }
+    if (n >= 100 && u16(b, p) === 0xffff && (!mejor || n > mejor.n)) mejor = { n, tabla }
+  }
+  return mejor?.tabla || null
+}
+
+// Tabla de datos de los movimientos (pret/pokeemerald, battle_moves.h): 12 bytes por movimiento (efecto, potencia, tipo,
+// precisión, PP…), el 0 vacío. Se busca por Destructor (40, normal, 100, 35 PP) seguido de Golpe Kárate (50, lucha, 100,
+// 25 PP) tras 12 ceros. Devuelve el offset del movimiento 1, o null. Las potencias de la 3.ª gen no son las de hoy
+// (Rayo 95, Danza Pétalo 70…), así que el mejor moveset las lee de aquí
+export const buscarTablaMovs = (b) => {
+  for (let o = 12; o + 40 < b.length; o += 4) {
+    if (b[o] === 0 && b[o + 1] === 40 && b[o + 2] === 0 && b[o + 3] === 100 && b[o + 4] === 35 && b[o + 13] === 50 && b[o + 14] === 1 && b[o + 15] === 100 && b[o + 16] === 25) {
+      let ceros = true
+      for (let k = o - 12; k < o; k++) if (b[k]) ceros = false
+      if (ceros) return o
+    }
+  }
+  return null
+}
+
 const buscarRegalos = (b) => {
   const todos = [...(buscarItemsDeGuion(b, 0, 0) || []), ...buscarRegalosAdditem(b)]
   return todos.length >= 10 ? todos : null
@@ -779,6 +827,8 @@ export const analizarRom = (b) => {
     gastoMT: juego.familia === 'frlg' ? buscarGastoMT(b) : juego.familia === 'e' ? buscarGastoMT(b, 1) : null,
     textoGradual: juego.familia === 'frlg' || juego.familia === 'e' ? buscarTextoGradual(b) : null,
     variocolor: juego.familia === 'frlg' || juego.familia === 'e' ? buscarVariocolor(b) : null,
+    movsHuevo: buscarMovsHuevo(b),
+    tablaMovs: buscarTablaMovs(b),
     objetoPC: buscarObjetoPC(b),
     tiendas: buscarTiendas(b),
     libre: buscarEspacioLibre(b),

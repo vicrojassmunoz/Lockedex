@@ -1,3 +1,10 @@
+## Novedades de la 1.57.0
+
+- **Mejor moveset en los jefes** (pestaña «Dificultad» de «Personalizar partida»): líderes, Alto Mando, Campeón, rival y jefe del equipo malo llevan, en cada Pokémon, **los cuatro ataques de daño que más pegan** de los que puede aprender hasta su nivel: por nivel, MT, tutor y movimiento huevo. Cuenta la potencia y la precisión que tienen en tu ROM, el STAB y el Ataque o Ataque Especial del Pokémon, y se busca algo de variedad de tipos.
+- Dos modos: **«Con tope»**, con un límite de potencia que sube con las medallas (60 al principio, luego 70, 75, 80, 90, 100, 110 y 120; sin límite con las ocho; Alto Mando y Campeón, sin límite), y **«Lo mejor»**, sin límite en ninguno.
+- No usa el azar: con la misma ROM sale siempre lo mismo. Funciona sin aleatorizar nada, y el riesgo y el Analista usan los movimientos nuevos. Solo en 3.ª generación de momento.
+- Los equipos de la ROM que no tenían movimientos propios se copian al espacio libre de la ROM.
+
 ## Novedades de la 1.56.0
 
 - **Nuevo bloque «Dificultad»** en «Personalizar partida», entre «Mejoras» y «Aleatorizar». Ahí están: subir el nivel de los entrenadores y de los Pokémon salvajes, «Totalmente evolucionados desde», los objetos equipados y los Pokémon de más. Antes estaban dentro de «Aleatorizar»; ahora puedes usarlos **sin aleatorizar nada**, y la run no se marca como Randomlocke.

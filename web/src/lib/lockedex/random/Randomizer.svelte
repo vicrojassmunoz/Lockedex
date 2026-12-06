@@ -60,7 +60,7 @@
       const capturas = ajustes.capturas.modo !== 'mantener' ? { ...ajustes.capturas } : suyos.capturas
       // la dificultad puesta ahora se suma también (no mueve nada de lo sorteado)
       const d = ajustes.entrenadores
-      const dificultad = { subirNivel: d.subirNivel, evolucionados: d.evolucionados, evoNivel: d.evoNivel, extraJefes: d.extraJefes, extraResto: d.extraResto, objetos: d.objetos, objetosClase: d.objetosClase }
+      const dificultad = { subirNivel: d.subirNivel, evolucionados: d.evolucionados, evoNivel: d.evoNivel, mejorMoveset: d.mejorMoveset, extraJefes: d.extraJefes, extraResto: d.extraResto, objetos: d.objetos, objetosClase: d.objetosClase }
       const hay = hayDificultad(ajustes)
       ajustes = { ...suyos, semilla: previo.semilla, mejoras, capturas, ...(hay ? { entrenadores: { ...suyos.entrenadores, ...dificultad }, salvajes: { ...suyos.salvajes, subirNivel: ajustes.salvajes.subirNivel } } : {}) }
     } else ajustes = { ...ajustes, semilla: previo.semilla, iniciales: { ...ajustes.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true } }
@@ -110,7 +110,7 @@
     tutores: { ...aj.tutores, modo: 'mantener' },
     objetosSuelo: { ...aj.objetosSuelo, pc: false },
     mejoras: Object.fromEntries(Object.keys(aj.mejoras).map((k) => [k, false])),
-    entrenadores: { ...aj.entrenadores, evoNivel: false }
+    entrenadores: { ...aj.entrenadores, evoNivel: false, mejorMoveset: 'no' }
   })
   $: esDS = analisis?.formato === 'nds'
   $: esPt = analisis?.juego?.familia === 'pt'
@@ -542,7 +542,7 @@
       aplicar: {
         salvajes: { modo: 'unoAuno', mismaEtapa: true, objeto: false },
         iniciales: { modo: 'tresEtapas', triangulo: 'clasico', objeto: false, objetoRegalos: false },
-        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 0, evolucionados: 0, evoNivel: false, objetos: 'mantener', extraJefes: 0, extraResto: 0 },
+        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 0, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', objetos: 'mantener', extraJefes: 0, extraResto: 0 },
         tipos: { modo: 'mantener' },
         habilidades: { modo: 'mantener' },
         movimientos: { modo: 'mantener' },
@@ -563,7 +563,7 @@
       aplicar: {
         salvajes: { modo: 'unoAuno', mismaEtapa: true, objeto: true },
         iniciales: { modo: 'tresEtapas', triangulo: 'clasico', objeto: true, objetoRegalos: true },
-        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 10, evolucionados: 0, evoNivel: false, objetos: 'jefes', extraJefes: 0, extraResto: 0 },
+        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 10, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', objetos: 'jefes', extraJefes: 0, extraResto: 0 },
         tipos: { modo: 'mantener' },
         habilidades: { modo: 'azar', sinMalas: true, sinSuperguarda: true },
         movimientos: { modo: 'azar', danino: 60, sinMalos: true },
@@ -583,7 +583,7 @@
       aplicar: {
         salvajes: { modo: 'zona', mismaEtapa: false, objeto: true },
         iniciales: { modo: 'azar', triangulo: 'no', objeto: true, objetoRegalos: true },
-        entrenadores: { modo: 'azar', jefes: 'azar', tema: 'azar', mismaEtapa: false, rivalInicial: true, subirNivel: 10, evolucionados: 0, evoNivel: false, objetos: 'importantes', extraJefes: 1, extraResto: 0 },
+        entrenadores: { modo: 'azar', jefes: 'azar', tema: 'azar', mismaEtapa: false, rivalInicial: true, subirNivel: 10, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', objetos: 'importantes', extraJefes: 1, extraResto: 0 },
         tipos: { modo: 'azar' },
         habilidades: { modo: 'azar', sinMalas: true, sinSuperguarda: true },
         movimientos: { modo: 'azar', danino: 50, sinMalos: true },
@@ -713,7 +713,7 @@
 
   // la dificultad toda a su valor de siempre
   const quitarDificultad = () => {
-    ajustes = { ...ajustes, salvajes: { ...ajustes.salvajes, subirNivel: 0 }, entrenadores: { ...ajustes.entrenadores, subirNivel: 0, evolucionados: 0, evoNivel: false, objetos: 'mantener', extraJefes: 0, extraResto: 0 } }
+    ajustes = { ...ajustes, salvajes: { ...ajustes.salvajes, subirNivel: 0 }, entrenadores: { ...ajustes.entrenadores, subirNivel: 0, evolucionados: 0, evoNivel: false, mejorMoveset: 'no', objetos: 'mantener', extraJefes: 0, extraResto: 0 } }
   }
 
   // todas las mejoras de golpe (las que la ROM no admite no cuentan) o ninguna
@@ -1007,6 +1007,16 @@
             disabled={!analisis?.entrenadores || !analisis?.evoluciones || esDS}
             ayuda={esDS ? t('De momento, solo en la 3.ª generación.', 'Gen 3 only for now.') : t('Con el nivel nuevo, cada Pokémon ya va evolucionado: un Mudkip que llega al 20 es un Marshtomp. Las evoluciones por piedra, intercambio o amistad no cuentan (para eso, «Totalmente evolucionados»).', 'At the new level, each Pokémon is already evolved: a Mudkip at level 20 is a Marshtomp. Stone, trade and friendship evolutions do not count (use “Fully evolved” for those).')} />
           <Opcion etiqueta={t('Totalmente evolucionados desde', 'Fully evolved from')} opciones={[[0, t('No', 'No')], ...[25, 30, 35, 40, 45, 50].map((n) => [n, t(`Nv. ${n}`, `Lv. ${n}`)])]} bind:value={ajustes.entrenadores.evolucionados} disabled={!analisis?.entrenadores} />
+          <Opcion
+            etiqueta={t('Mejor moveset en los jefes', 'Best moveset for bosses')}
+            opciones={[
+              ['no', t('No', 'No')],
+              ['tope', t('Con tope', 'Capped'), t('Los cuatro ataques que más pegan de los que puede aprender hasta su nivel (por nivel, MT, tutor y huevo), pero con un tope de potencia que sube con las medallas: 60 al principio, 70, 75, 80, 90, 100, 110, 120 y sin tope con las ocho. La Liga y el Campeón, sin tope.', 'The four hardest-hitting moves it can learn up to its level (level-up, TM, tutor and egg), with a power cap that grows with badges: 60 at first, then 70, 75, 80, 90, 100, 110, 120 and uncapped with all eight. Elite Four and Champion, uncapped.')],
+              ['mejor', t('Lo mejor', 'The best'), t('Lo mismo, sin tope de potencia en ningún jefe.', 'The same, with no power cap for any boss.')]
+            ]}
+            bind:value={ajustes.entrenadores.mejorMoveset}
+            disabled={!analisis?.entrenadores || !analisis?.libre || esDS}
+            ayuda={esDS ? t('De momento, solo en la 3.ª generación.', 'Gen 3 only for now.') : t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. Los equipos se copian al espacio libre de la ROM.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. Teams are copied to the ROM free space.')} />
           <Opcion
             etiqueta={t('Objetos equipados', 'Held items')}
             opciones={[
