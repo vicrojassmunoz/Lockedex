@@ -37,6 +37,12 @@ export const leerMejoras = (id) => {
     return null
   }
 }
+// Nivel de «Más variocolores» de la ROM de esta run (0 = como siempre): lo apunta tanto la ROM aleatoria como la de
+// solo mejoras. Con el nivel n, es variocolor lo que da menos de 8 << n
+export const nivelVariocolor = (id) => {
+  const n = +(leerMejoras(id)?.mejoras?.variocolores ?? leerRandom(id)?.mejoras?.variocolores ?? 0)
+  return n > 0 && n <= 7 ? n : 0
+}
 export const guardarMejoras = (id, m) => localStorage.setItem(claveMejoras(id), JSON.stringify(m))
 export const borrarMejoras = (id) => localStorage.removeItem(claveMejoras(id))
 export const idActivo = () => (typeof localStorage === 'undefined' ? null : localStorage.getItem('nuzlocke'))

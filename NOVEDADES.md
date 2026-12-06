@@ -1,3 +1,12 @@
+## Novedades de la 1.55.0
+
+- **Esmeralda** ya tiene las mejoras de comodidad: **MT infinitas**, **objetos en el PC** (99 Repelentes Máximos, 99 Ultra Balls y 999 Caramelos Raros al empezar partida nueva) y **texto instantáneo** (con la velocidad del texto en «Rápido»). Rubí y Zafiro, de momento no.
+- **Más variocolores** (RojoFuego, VerdeHoja y Esmeralda), en «Mejoras»: tú eliges cuánto sube la proporción, desde **×2** (la mitad de difícil que siempre) hasta **×128** (1 de cada 64). Los variocolores se ven bien en el juego y en Lockedex.
+- **Variocolor intercambiable.** Al activar «Más variocolores», la cláusula variocolor se cambia sola por esta regla: el shiny no es un encuentro extra, pero puedes **cambiarlo por el Pokémon normal de esa zona mientras no haya muerto** (menú ⋮ del encuentro → «Cambiar por variocolor»). El normal queda como «cambiado» y puedes deshacerlo.
+- **Nueva partida:** la opción **«ROM de tu partida»** sale con cualquier plantilla, no solo con Randomlocke. Puedes jugar con tu ROM tal cual o **personalizarla con Lockedex** (mejoras de comodidad, capturas…) sin aleatorizar.
+- Con «Crearla con Lockedex», las reglas de entrenadores, niveles de jefes y datos aleatorios **ya no se piden**: las pone el Randomizer según lo que aleatorizas. Con una ROM de otro randomizer se siguen poniendo a mano.
+- **Primer combate del rival libre:** nueva regla (activada en las plantillas). Si cae tu inicial y todavía no has apuntado ninguna otra captura, no cuenta como baja. Es una aproximación: la partida guardada no dice contra quién se luchó.
+
 ## Novedades de la 1.54.0
 
 - **«Personalizar partida».** La ventana del Randomizer se llama ahora así y se abre con el botón **«Personalizar»** de la partida. Tiene dos bloques, **«Mejoras»** y **«Aleatorizar»**, que acaban en una sola ROM nueva (la tuya no se toca). Con «Aleatorizar: No», la run no se marca como aleatorizada.

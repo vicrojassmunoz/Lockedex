@@ -1,4 +1,4 @@
-// Texto instantáneo en RojoFuego y VerdeHoja.
+// Texto instantáneo en RojoFuego, VerdeHoja y Esmeralda.
 //
 // El juego pinta el texto en RunTextPrinters (pret/pokefirered, text_printer.c): una letra por fotograma como
 // mucho, aun en «Rápido». Poner la velocidad a 0 no sirve: AddTextPrinter pinta entonces todo de golpe y apaga la
@@ -7,16 +7,24 @@
 // pinta a esa velocidad) y sin función de aviso, siga pidiendo letras mientras RenderFont devuelva «he pintado»
 // (0). Las pausas, las pulsaciones y el desplazamiento devuelven otra cosa y esperan como siempre. Con «Lento»,
 // «Normal» o un texto con función de aviso, hace lo mismo que la rutina original.
+// Esmeralda (pret/pokeemerald) es igual, salvo que RunTextPrinters mira antes gDisableTextPrinters y, si está
+// activo, no hace nada: la rutina nueva conserva esa guarda.
 
-// RunTextPrinters compilada: 124 bytes. null = lo que cambia de una ROM a otra (llamadas y direcciones)
-const RUTINA = 'f0 b5 47 46 80 b4 0a 48 00 26 05 1d 80 46 1f 27 e8 7d 00 28 26 d0 40 46 .. .. .. .. 00 04 04 0c 01 2c 1d d0 01 2c 05 dc 00 2c 06 d0 1a e0 00 00 .. .. .. .. 03 2c 04 d0 14 e0 28 78 02 21 .. .. .. .. 06 49 08 1c 10 30 30 18 02 68 00 2a 09 d0 70 18 21 1c .. .. .. .. 04 e0 00 00 .. .. .. .. 00 20 e8 75 24 36 24 35 24 20 80 44 01 3f 00 2f ce da 08 bc 98 46 f0 bc 01 bc 00 47'
-  .split(' ')
-  .map((x) => (x === '..' ? null : parseInt(x, 16)))
-// dónde están, dentro de ella, las llamadas a RenderFont, CopyWindowToVram y «bx r2», y la dirección de las impresoras
-const LLAMA_PINTAR = 0x18
-const LLAMA_COPIAR = 0x3e
-const LLAMA_AVISO = 0x54
-const IMPRESORAS = [0x30, 0x5c]
+// RunTextPrinters compilada. null = lo que cambia de una ROM a otra (llamadas y direcciones)
+const hex = (t) => t.split(' ').map((x) => (x === '..' ? null : parseInt(x, 16)))
+const VARIANTES = [
+  {
+    // RojoFuego y VerdeHoja: 124 bytes. Dentro de ella: las llamadas a RenderFont, CopyWindowToVram y «bx r2», y la
+    // dirección de las impresoras (dos veces)
+    firma: hex('f0 b5 47 46 80 b4 0a 48 00 26 05 1d 80 46 1f 27 e8 7d 00 28 26 d0 40 46 .. .. .. .. 00 04 04 0c 01 2c 1d d0 01 2c 05 dc 00 2c 06 d0 1a e0 00 00 .. .. .. .. 03 2c 04 d0 14 e0 28 78 02 21 .. .. .. .. 06 49 08 1c 10 30 30 18 02 68 00 2a 09 d0 70 18 21 1c .. .. .. .. 04 e0 00 00 .. .. .. .. 00 20 e8 75 24 36 24 35 24 20 80 44 01 3f 00 2f ce da 08 bc 98 46 f0 bc 01 bc 00 47'),
+    pintar: 0x18, copiar: 0x3e, aviso: 0x54, impresoras: [0x30, 0x5c], guardia: null
+  },
+  {
+    // Esmeralda: 136 bytes, con la guarda gDisableTextPrinters (su dirección está en +0x38)
+    firma: hex('f0 b5 47 46 80 b4 0c 48 00 78 00 28 37 d1 0b 48 00 26 05 1d 80 46 1f 27 e8 7d 00 28 28 d0 40 46 .. .. .. .. 00 04 04 0c 01 2c 1f d0 01 2c 07 dc 00 2c 08 d0 1c e0 00 00 .. .. .. .. .. .. .. .. 03 2c 04 d0 14 e0 28 78 02 21 .. .. .. .. 06 49 08 1c 10 30 30 18 02 68 00 2a 09 d0 70 18 21 1c .. .. .. .. 04 e0 00 00 .. .. .. .. 00 20 e8 75 24 36 24 35 24 20 80 44 01 3f 00 2f cc da 08 bc 98 46 f0 bc 01 bc 00 47'),
+    pintar: 0x20, copiar: 0x4a, aviso: 0x60, impresoras: [0x3c, 0x68], guardia: 0x38
+  }
+]
 
 const u16 = (b, o) => b[o] | (b[o + 1] << 8)
 const u32 = (b, o) => (u16(b, o) | (u16(b, o + 2) << 16)) >>> 0
@@ -32,21 +40,23 @@ const destinoBl = (b, p) => {
 // La rutina original, si sale una sola vez; ya cambiada no se reconoce (la ROM tiene que ser la de siempre)
 export const buscarTextoGradual = (b) => {
   const out = []
-  for (let i = b.indexOf(RUTINA[0]); i !== -1 && i + RUTINA.length <= b.length; i = b.indexOf(RUTINA[0], i + 1)) {
-    if (i % 4 || !RUTINA.every((x, k) => x === null || b[i + k] === x)) continue
-    const pintar = destinoBl(b, i + LLAMA_PINTAR)
-    const copiar = destinoBl(b, i + LLAMA_COPIAR)
-    const aviso = destinoBl(b, i + LLAMA_AVISO)
-    const impresoras = u32(b, i + IMPRESORAS[0])
-    if (pintar === null || copiar === null || aviso === null || impresoras !== u32(b, i + IMPRESORAS[1])) continue
-    out.push({ o: i, n: RUTINA.length, pintar, copiar, aviso, impresoras })
+  for (const v of VARIANTES) {
+    for (let i = b.indexOf(v.firma[0]); i !== -1 && i + v.firma.length <= b.length; i = b.indexOf(v.firma[0], i + 1)) {
+      if (i % 4 || !v.firma.every((x, k) => x === null || b[i + k] === x)) continue
+      const pintar = destinoBl(b, i + v.pintar)
+      const copiar = destinoBl(b, i + v.copiar)
+      const aviso = destinoBl(b, i + v.aviso)
+      const impresoras = u32(b, i + v.impresoras[0])
+      if (pintar === null || copiar === null || aviso === null || impresoras !== u32(b, i + v.impresoras[1])) continue
+      out.push({ o: i, n: v.firma.length, pintar, copiar, aviso, impresoras, guardia: v.guardia === null ? null : u32(b, i + v.guardia) })
+    }
   }
   return out.length === 1 ? out[0] : null
 }
 
 // La rutina nueva (Thumb). struct TextPrinter, 0x24 bytes: +0x04 ventana, +0x10 función de aviso, +0x1B activa,
 // +0x1D velocidad. r4 = impresora, r5 = las que quedan, r6 = ¿ha pintado algo?, r7 = tope de letras por fotograma
-export const rutinaNueva = ({ o, n, pintar, copiar, aviso, impresoras }) => {
+export const rutinaNueva = ({ o, n, pintar, copiar, aviso, impresoras, guardia = null }) => {
   const codigo = [] // medias palabras
   const etiquetas = {}
   const saltos = []
@@ -70,6 +80,15 @@ export const rutinaNueva = ({ o, n, pintar, copiar, aviso, impresoras }) => {
   const R0_ES_R4 = 0x1c20
 
   op(0xb5f0) // push {r4-r7, lr}
+  let cargaGuardia = -1
+  if (guardia !== null) {
+    // Esmeralda: con gDisableTextPrinters distinto de 0, no se pinta nada
+    cargaGuardia = codigo.length
+    op(0x4800) // ldr r0, =gDisableTextPrinters
+    ldrb(0, 0, 0)
+    cmp(0, 0)
+    salto(si.distinto, 'fin')
+  }
   const cargaImpresoras = codigo.length
   op(0x4c00) // ldr r4, =sTextPrinters
   movs(5, 32)
@@ -122,6 +141,7 @@ export const rutinaNueva = ({ o, n, pintar, copiar, aviso, impresoras }) => {
   adds(4, 0x24)
   subs(5, 1)
   salto(si.distinto, 'impresora')
+  aqui('fin')
   op(0xbcf0) // pop {r4-r7}
   op(0xbc01) // pop {r0}
   op(0x4700) // bx r0
@@ -131,6 +151,11 @@ export const rutinaNueva = ({ o, n, pintar, copiar, aviso, impresoras }) => {
   op(impresoras & 0xffff)
   op(impresoras >>> 16)
   codigo[cargaImpresoras] |= (o + literal * 2 - ((o + cargaImpresoras * 2 + 4) & ~3)) / 4
+  if (guardia !== null) {
+    op(guardia & 0xffff)
+    op(guardia >>> 16)
+    codigo[cargaGuardia] |= (o + (literal + 2) * 2 - ((o + cargaGuardia * 2 + 4) & ~3)) / 4
+  }
 
   for (const s of saltos) {
     const d = etiquetas[s.e] - (s.k + 2) // en medias palabras desde pc

@@ -25,6 +25,7 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   const info = (especie) => pkdx?.aliasMap?.[norm(especie)] || pkdx?.nameMap?.[norm(especie)]
   const linea = (especie) => info(especie)?.evoline || null
   const egglocke = !!leerReglas(partida.id)?.egglocke
+  const primerRival = !!leerReglas(partida.id)?.primerRival
   const sinMote = (s) => !s.mote || norm(s.mote) === norm(s.especie) || norm(s.mote) === norm(info(s.especie)?.name)
   const usados = new Set()
   const lista = []
@@ -46,7 +47,9 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
     if (egglocke && +s.nivelCaptura === 0 && !e.cambio && [1, 6].includes(+e.status) && e.lugar !== 'Starter')
       parche.cambio = { de: null, tipo: 'huevo', fecha: Date.now() }
     if (Object.keys(parche).length) lista.push({ tipo: 'actualizar', lugar: e.lugar, antes: e, s, parche, dudoso })
-    if (s.enEquipo && s.debilitado && VIVOS.includes(+e.status))
+    // Primer combate del rival (regla «primerRival»): si cae el inicial y no hay apuntada ninguna otra captura, no es una baja
+    const primerCombate = primerRival && e.lugar === 'Starter' && !resumen.encuentros.some((x) => x !== e && x.pokemon && ([...VIVOS, 5].includes(+x.status)))
+    if (s.enEquipo && s.debilitado && VIVOS.includes(+e.status) && !primerCombate)
       lista.push({ tipo: 'caido', lugar: e.lugar, antes: e, s, parche: { status: 5 }, dudoso })
   }
 

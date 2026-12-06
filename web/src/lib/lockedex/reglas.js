@@ -19,8 +19,10 @@ export const avisosFila = writable({})
 export const REGLAS = [
   { id: 'regalos', grupo: 'clausulas', es: 'Cláusula de regalos', en: 'Gift clause', desc: ['Los Pokémon de regalo no gastan el encuentro de la zona: puedes añadir un encuentro extra desde el menú ⋮ de esa zona.', 'Gift Pokémon do not use up the area encounter: add an extra encounter from that area’s ⋮ menu.'] },
   { id: 'variocolor', grupo: 'clausulas', es: 'Cláusula variocolor', en: 'Shiny clause', desc: ['Un shiny siempre se puede capturar, aunque ya tuvieras encuentro en esa zona (menú ⋮ → variocolor extra).', 'A shiny can always be caught, even if you already had an encounter there (⋮ menu → extra shiny).'] },
+  { id: 'variocolorCambio', grupo: 'clausulas', es: 'Variocolor intercambiable', en: 'Swappable shiny', desc: ['Para ROM con más variocolores, en lugar de la cláusula variocolor: un shiny no es un encuentro extra, pero puedes cambiarlo por el Pokémon normal de esa zona mientras no haya muerto (menú ⋮ → «Cambiar por variocolor»). El normal queda como «cambiado».', 'For ROMs with more shinies, instead of the shiny clause: a shiny is not an extra encounter, but you may swap it for the normal Pokémon of that area as long as it has not died (⋮ menu → “Swap for shiny”). The normal one is marked as swapped.'] },
   { id: 'huevosRegalo', grupo: 'clausulas', tipo: 'opciones', opciones: [['', 'Donde te lo dan', 'Where you get it'], ['eclosion', 'Donde nace', 'Where it hatches'], ['no', 'No cuentan', 'They do not count']], es: 'Huevos de regalo', en: 'Gift eggs', desc: ['Dónde cuenta el encuentro de un huevo regalado (el Riolu de Riley en la Isla Hierro…) al leer el .sav: en la zona donde te lo dan, en la que nace, o en ninguna (como los de la Guardería; en Egglocke, eliges en la Caja de qué huevo salió). Se apunta como regalo. Por ahora en Diamante, Perla y Platino: el .sav de GBA no guarda de dónde es el huevo.', 'Where a gifted egg (Riley’s Riolu on Iron Island…) counts when reading the .sav: in the area where you get it, where it hatches, or nowhere (like Day Care eggs; in Egglocke, pick in the Box which egg it came from). It is logged as a gift. For now in Diamond, Pearl and Platinum: GBA saves do not store where the egg came from.'] },
   { id: 'estaticos', grupo: 'clausulas', es: 'Estáticos aparte', en: 'Static clause', desc: ['Los encuentros estáticos y legendarios no gastan el encuentro de la zona.', 'Static and legendary encounters do not use up the area encounter.'] },
+  { id: 'primerRival', grupo: 'clausulas', es: 'Primer combate del rival libre', en: 'First rival battle is free', desc: ['Si tu inicial cae antes de que hayas apuntado otra captura, se entiende que fue el primer combate contra el rival (obligatorio) y no cuenta como baja.', 'If your starter faints before you have logged another catch, it is taken as the first rival battle (forced) and does not count as a death.'] },
   { id: 'especie', grupo: 'clausulas', es: 'Cláusula de especie', en: 'Species clause', desc: ['Una captura por línea evolutiva: en el buscador se marcan como «repetido» los Pokémon cuya línea ya tienes, y avisa si capturas uno.', 'One catch per evolution line: the search marks Pokémon whose line you already have as «dupe», and warns if you catch one.'] },
   { id: 'revivir', grupo: 'clausulas', tipo: 'opciones', opciones: [['', 'No', 'Off'], ['medalla', '1 por medalla', '1 per badge'], ['1', '1 en toda la run', '1 per run'], ['3', '3 en toda la run', '3 per run']], es: 'Cláusula de revivir', en: 'Revive clause', desc: ['Permite revivir Pokémon caídos desde el cementerio (botón «Revivir»): uno por cada medalla o un número fijo en toda la run.', 'Fainted Pokémon can be revived from the graveyard («Revive» button): one per badge or a fixed number per run.'] },
   { id: 'vidas', grupo: 'dificultad', tipo: 'opciones', opciones: [['', 'No', 'Off'], ['3', '3 vidas', '3 lives'], ['5', '5 vidas', '5 lives'], ['10', '10 vidas', '10 lives'], ['20', '20 vidas', '20 lives']], es: 'Modo con vidas', en: 'Lives mode', desc: ['Cada Pokémon caído, cada derrota contra un jefe y cada revivido gastan una vida; sin vidas, game over.', 'Each fainted Pokémon, boss defeat and revive costs a life; out of lives, game over.'] },
@@ -130,26 +132,26 @@ export const PLANTILLAS = {
   clasico: {
     es: 'Nuzlocke clásico',
     en: 'Classic Nuzlocke',
-    reglas: { regalos: true, variocolor: true, estaticos: true, gameover: true },
+    reglas: { regalos: true, variocolor: true, estaticos: true, gameover: true, primerRival: true },
     // Ajustes de la app: índice → valor (1 sugerencias, 2 repetidos, 3 niveles máx., 0 muerte permanente)
     ajustes: { 2: '1' }
   },
   hardcore: {
     es: 'Hardcore',
     en: 'Hardcore',
-    reglas: { regalos: false, variocolor: true, estaticos: false, nivelMax: true, sinObjetos: '0', set: true, gameover: true },
+    reglas: { regalos: false, variocolor: true, estaticos: false, nivelMax: true, sinObjetos: '0', set: true, gameover: true, primerRival: true },
     ajustes: { 0: '1', 2: '2', 3: '3', 6: '1' }
   },
   extremo: {
     es: 'Extremo (10 vidas)',
     en: 'Extreme (10 lives)',
-    reglas: { regalos: true, variocolor: true, vidas: '10', nivelMax: true, sinObjetos: '0' },
+    reglas: { regalos: true, variocolor: true, vidas: '10', nivelMax: true, sinObjetos: '0', primerRival: true },
     ajustes: { 2: '1', 3: '3' }
   },
   randomlocke: {
     es: 'Randomlocke',
     en: 'Randomlocke',
-    reglas: { regalos: true, variocolor: true, gameover: true, randomlocke: true, entrenadoresAleatorios: true },
+    reglas: { regalos: true, variocolor: true, gameover: true, randomlocke: true, entrenadoresAleatorios: true, primerRival: true },
     ajustes: { 1: '0', 3: '3' }
   },
   libre: {

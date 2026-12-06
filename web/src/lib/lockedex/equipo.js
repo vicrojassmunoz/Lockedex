@@ -5,6 +5,7 @@ import { mismoLugar, lugarDeEncuentro } from './lugares.js'
 import { cargarObjetosJuego } from './objetosJuego.js'
 import { partidaActiva, cargarRutas, resumirPartida, SAV_DE_JUEGO } from './partida.js'
 import { t } from './idioma.js'
+import { nivelVariocolor } from './random/registro.js'
 
 export const claveSav = (idPartida) => `lockedex.sav.${idPartida}`
 export const claveRutaSav = (idPartida) => `lockedex.savruta.${idPartida}`
@@ -66,10 +67,18 @@ Is it the new save of this run (for example, from a new ROM)? If you accept, the
 
 export const leerSavGuardado = (idPartida) => {
   try {
-    return conHabilidadesRandom(idPartida, JSON.parse(localStorage.getItem(claveSav(idPartida)) || 'null'))
+    return conVariocolorDeLaRom(idPartida, conHabilidadesRandom(idPartida, JSON.parse(localStorage.getItem(claveSav(idPartida)) || 'null')))
   } catch {
     return null
   }
+}
+
+// Con «Más variocolores» la ROM da variocolor a más personalidades: se vuelve a decidir con su umbral
+const conVariocolorDeLaRom = (idPartida, sav) => {
+  const nivel = nivelVariocolor(idPartida)
+  if (!sav || !nivel) return sav
+  const ajustar = (p) => (p && p.valorVariocolor !== undefined ? { ...p, variocolor: p.valorVariocolor < 8 << nivel } : p)
+  return { ...sav, equipo: (sav.equipo || []).map(ajustar), cajas: Array.isArray(sav.cajas) ? sav.cajas.map((c) => (Array.isArray(c) ? c.map(ajustar) : ajustar(c))) : sav.cajas }
 }
 
 // En una ROM aleatoria de Lockedex con las habilidades cambiadas, la habilidad de cada Pokémon es la de su

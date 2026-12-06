@@ -79,8 +79,8 @@
   $: conRandomizer = !!(gameKey && JUEGOS_RANDOM.includes(gameKey))
   $: randomRun = ($activeGame, gameData, $activeGame ? leerRandom($activeGame) : null)
   const abrirRandomizer = () => abrirVentana(Randomizer, { id: $activeGame })
-  // al crear una run con «Aleatorizar mi ROM», la ventana se abre ya para aleatorizar
-  const abrirParaAleatorizar = () => abrirVentana(Randomizer, { id: $activeGame, aleatorizar: true })
+  // al crear una run con «Crearla con Lockedex», la ventana se abre sola: para aleatorizar si es Randomlocke y, si no, en «Mejoras»
+  const abrirParaAleatorizar = () => abrirVentana(Randomizer, { id: $activeGame, aleatorizar: !!leerReglas($activeGame).randomlocke })
   onMount(() => {
     if (localStorage.getItem('lockedex.abrirRandomizer') === localStorage.getItem('nuzlocke')) {
       localStorage.removeItem('lockedex.abrirRandomizer')
