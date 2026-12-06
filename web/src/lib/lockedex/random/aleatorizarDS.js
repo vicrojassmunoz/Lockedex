@@ -28,10 +28,16 @@
 // el mismo código que el maletín de Perla) y las tablas del ARM9 (MT, objetos ocultos, tiendas y fósiles; tampoco
 // va comprimido). Los que vagan (Mesprit, Cresselia, las aves) salen del código: todavía no.
 import { crearAzar } from './azar.js'
-import { ordenDelRival, especieDelRival, otraQueNoSea, sinInicialRepetido, sinRepetirAlRival, exigirDatos } from './aleatorizar.js'
+import { ordenDelRival, especieDelRival, otraQueNoSea, sinInicialRepetido, sinRepetirAlRival, exigirDatos, completarAjustes, sinAleatorizar, hayDificultad } from './aleatorizar.js'
 import { t as tx } from '../idioma.js'
 import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
 import { leerTextos, escribirTextos, cambiarNombres } from './textoDS.js'
+import { elegirMoveset, topeDeMedallas } from './mejorMoveset.js'
+import { buscarVariocolorDS, aplicarVariocolorDS } from './variocolorDS.js'
+import { buscarTextoDS, aplicarTextoInstantaneoDS } from './textoInstantaneoDS.js'
+import { buscarGastoMTDS, aplicarMTInfinitasDS } from './mtDS.js'
+import { buscarMochilaInicialDS, aplicarMochilaInicialDS, OBJETOS_MOCHILA_DS } from './mochilaDS.js'
+import { actualizarMovimientosDS, RUTA_WAZA } from './movimientosDS.js'
 import { SUPERGUARDA, HABILIDADES_MALAS, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
 
 const NUM_ESPECIES = 494 // 1–493
@@ -496,6 +502,21 @@ export const analizarDS = (datosRom, datos = {}) => {
       tiendas = { normal: { o: normal, n }, especiales }
     }
   }
+  // Mejoras de comodidad: cada una se busca por su forma y, si no sale exacta, queda en null (la ventana la apaga y
+  // el motor avisa; nunca falla el análisis por esto)
+  const buscar = (f) => {
+    try {
+      return f() || null
+    } catch {
+      return null
+    }
+  }
+  const variocolor = buscar(() => buscarVariocolorDS(nds, { guiones: idGuiones }))
+  const mtInfinitas = buscar(() => buscarGastoMTDS(nds, { guiones: idGuiones }))
+  const mochila = buscar(() => buscarMochilaInicialDS(nds, { guiones: idGuiones ?? null }))
+  const tablaMovs = nds.porRuta(RUTA_WAZA)
+  // Texto instantáneo (textoInstantaneoDS.js): null = «no disponible» y la ventana lo deja apagado
+  const textoGradual = buscar(() => buscarTextoDS(nds, { guiones: idGuiones }))
   const nSalvajes = leerNARC(nds.leer(archivos.salvajes)).archivos.length
   const nEntrenadores = leerNARC(nds.leer(archivos.trdata)).archivos.length
   return {
@@ -505,6 +526,11 @@ export const analizarDS = (datosRom, datos = {}) => {
     iniciales: iniciales.length ? iniciales : null,
     maletin,
     mt,
+    variocolor,
+    mtInfinitas,
+    mochila,
+    tablaMovs,
+    textoGradual,
     objetosSuelo,
     tiendas,
     textos: nds.archivos.find((x) => x.ruta === F.textos)?.id ?? null,
@@ -600,6 +626,27 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   const avisos = []
   const cambiados = new Map() // archivo → datos nuevos
   const { base, evos } = d
+
+  // --- Mejoras de comodidad (sin azar: no tocan el azar principal, así que apagadas la ROM sale igual que siempre) ---
+  const mej = completarAjustes(ajustes).mejoras
+  const nivelMovs = Math.max(0, Math.min(2, Math.round(+mej.movimientos || 0)))
+  const nivelVario = Math.max(0, Math.min(7, Math.round(+mej.variocolores || 0)))
+  const mejorasHechas = {}
+  // Movimientos actualizados: antes de nada que lea potencias (los movimientos al azar y el mejor moveset). `datos` pasa
+  // a ser una copia con los valores de la ROM de lo que cambia (la de la app no se toca)
+  if (nivelMovs) {
+    const r = an.tablaMovs !== null && an.tablaMovs !== undefined ? actualizarMovimientosDS(nds, datos.movimientos, nivelMovs, cambiados) : null
+    // (una tabla con otro formato devuelve «vacío»: no se ha cambiado nada, así que no cuenta como hecha)
+    if (r && r.archivo !== null) {
+      const movimientos = { ...datos.movimientos }
+      for (const [id, c] of Object.entries(r.cambios)) {
+        const m = movimientos[id]
+        if (m) movimientos[id] = { ...m, potencia: c.potencia, ...(nivelMovs >= 2 ? { precision: c.precision || m.precision, pp: c.pp } : {}) }
+      }
+      datos = { ...datos, movimientos }
+      mejorasHechas.movimientos = nivelMovs
+    } else avisos.push(tx('No encuentro en esta ROM la tabla de movimientos: irán como siempre.', 'Cannot find the move table in this ROM: moves will be as usual.'))
+  }
   const todas = Array.from({ length: NUM_ESPECIES - 1 }, (_, i) => i + 1).filter((i) => base[i])
   const TOTAL = (i) => base[i].stats.reduce((s, x) => s + x, 0)
   const nombreTipo = (t) => TIPOS_DS[t] || 'normal'
@@ -675,6 +722,32 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   // Las estadísticas base se vuelven a montar al final de cada parte que las toca
   const guardarPersonal = () => cambiados.set(an.archivos.personal, escribirNARC(d.personal))
   const arm9 = [] // [desplazamiento en el ARM9, bytes]
+  // Variocolores y MT infinitas: dos cambios en el ARM9 que se buscan por su forma (variocolorDS.js, mtDS.js)
+  if (nivelVario) {
+    if (an.variocolor) {
+      arm9.push(...aplicarVariocolorDS(nds, an, an.variocolor, nivelVario))
+      mejorasHechas.variocolores = nivelVario
+    } else avisos.push(tx('No encuentro en esta ROM dónde se decide el variocolor: saldrán como siempre.', 'Cannot find where shininess is decided in this ROM: shinies will be as usual.'))
+  }
+  if (mej.mtInfinitas) {
+    try {
+      if (!an.mtInfinitas) throw new Error('sin hallazgo')
+      arm9.push(...aplicarMTInfinitasDS(nds, an, an.mtInfinitas))
+      mejorasHechas.mtInfinitas = true
+    } catch {
+      avisos.push(tx('No encuentro en esta ROM dónde se gastan las MT: se gastarán como siempre.', 'Cannot find where TMs are used up in this ROM: they will be used up as usual.'))
+    }
+  }
+  // Texto instantáneo: reescribe en su sitio la tarea que pinta el texto (textoInstantaneoDS.js, solo ARM9)
+  if (mej.textoInstantaneo) {
+    try {
+      if (!an.textoGradual) throw new Error('sin hallazgo')
+      arm9.push(...aplicarTextoInstantaneoDS(nds, an, an.textoGradual))
+      mejorasHechas.textoInstantaneo = true
+    } catch {
+      avisos.push(tx('No encuentro en esta ROM dónde se pinta el texto: saldrá como siempre.', 'Cannot find where text is printed in this ROM: it will work as usual.'))
+    }
+  }
 
   // --- Tipos (bytes 6 y 7): al azar o por líneas evolutivas, como en GBA ---
   if (ajustes.tipos?.modo && ajustes.tipos.modo !== 'mantener') {
@@ -1316,6 +1389,51 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const raicesIni = INICIALES_DP.map(raiz)
     const mult = 1 + Math.max(0, +subirNivel || 0) / 100
     const evolucionados = +cfg.evolucionados || 0
+    // Evolución con el nivel (pret/pokeplatinum, include/constants/pokemon.h: EVO_LEVEL 4; Tyrogue según Ataque y Defensa
+    // 8, 9 y 10 (mayor, igual, menor); Wurmple a Silcoon 11 o a Cascoon 12; Nincada a Ninjask 13; Burmy a Wormadam o
+    // Mothim 22 y 23 (según el sexo), Combee a Vespiquen 23). El 14 (Shedinja) es un extra de la de Nincada: no se usa.
+    // Se repite mientras el nivel llegue a la siguiente. Si hay varias, Tyrogue va por sus estadísticas y el resto se
+    // sortea con un azar propio (`|evoNivel`): el principal no se toca
+    const METODOS_NIVEL = [4, 8, 9, 10, 11, 12, 13, 22, 23]
+    const evoPorNivel = (esp, nivel, clave, tema = null) => {
+      for (let paso = 0; paso < 4; paso++) {
+        const c = (evos[esp] || []).filter((x) => METODOS_NIVEL.includes(x.metodo) && x.param > 0 && x.param <= nivel && base[x.destino] && (tema === null || base[x.destino].tipos.includes(tema)))
+        if (!c.length) break
+        let x = c[0]
+        if (c.length > 1) {
+          const [, atq, def] = base[esp].stats
+          const metodo = atq > def ? 8 : atq < def ? 10 : 9
+          x = c.find((y) => y.metodo === metodo) || crearAzar(`${ajustes.semilla}|evoNivel|${clave}|${paso}`).elegir(c)
+        }
+        esp = x.destino
+      }
+      return esp
+    }
+    // El nivel de cada equipo antes de subirlo: las medallas del mejor moveset se cuentan con el original
+    const nivelOriginal = d.entrenadores.map((e) => (e.miembros.length ? Math.max(...e.miembros.map((m) => m.nivel)) : 0))
+    // Un equipo entero en su formato (tipo de equipo: bit 0 movimientos propios, bit 1 objeto; en Platino, el sello al final)
+    const montarEquipo = (e, tipo) => {
+      const tam = F.tamMiembro[tipo]
+      const out = new Uint8Array(e.miembros.length * tam)
+      e.miembros.forEach((m, k) => {
+        const o = k * tam
+        pon16(out, o, m.dificultad)
+        pon16(out, o + 2, m.nivel)
+        pon16(out, o + 4, m.esp | ((m.esp === m.esp0 ? m.forma : 0) << 10))
+        let q = o + 6
+        if (tipo & 2) {
+          pon16(out, q, m.objeto || 0)
+          q += 2
+        }
+        if (tipo & 1) (m.movs || movimientosA(m.esp, m.nivel)).forEach((id, j) => pon16(out, q + j * 2, id || 0))
+        if (F.sello) pon16(out, o + tam - 2, m.sello || 0)
+      })
+      d.trpoke.archivos[e.i] = out
+      d.trdata.archivos[e.i][0] = tipo
+      d.trdata.archivos[e.i][3] = e.miembros.length
+      e.tipo = tipo
+      return out
+    }
     const gemelos = new Map()
     let cambiaAlguno = false
     for (const e of d.entrenadores) {
@@ -1340,9 +1458,10 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         }
       e.miembros.forEach((m, k) => {
         let n = m.esp
+        const kIniM = delInicial(m)
         if (gemelo) n = gemelo[k].esp
         else {
-          const kIni = delInicial(m)
+          const kIni = kIniM
           if (kIni >= 0) n = inicialDe(m, kIni)
           else if (modo !== 'mantener' && kIni < 0) {
             let lista = destino
@@ -1358,6 +1477,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         }
         let nivel = m.nivel
         if (mult > 1) nivel = Math.min(100, Math.round(m.nivel * mult))
+        if (!gemelo && cfg.evoNivel) n = evoPorNivel(n, nivel, `${e.i}|${k}`, kIniM < 0 && modo !== 'mantener' ? tema : null)
         if (!gemelo && evolucionados && nivel >= evolucionados) {
           let f = final(n)
           if (tema !== null && !base[f].tipos.includes(tema)) {
@@ -1405,6 +1525,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
             if (delTipo.length) lista = delTipo
           }
           let n = azar.elegir(lista.length ? lista : destino)
+          if (cfg.evoNivel) n = evoPorNivel(n, nivelMax, `${e.i}|extra${e.miembros.length}`, tema)
           if (evolucionados && nivelMax >= evolucionados) n = final(n)
           enEquipo.add(n)
           e.miembros.push({ dificultad: dif, nivel: nivelMax, esp: n, esp0: -1, forma: 0, objeto: 0, movs: e.tipo & 1 ? movimientosA(n, nivelMax) : null })
@@ -1416,26 +1537,8 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
             usados.add(m.objeto)
           }
         }
-        const tipo = e.tipo | (conObjetos ? 2 : 0)
-        const tam = F.tamMiembro[tipo]
-        const out = new Uint8Array(e.miembros.length * tam)
-        e.miembros.forEach((m, k) => {
-          const o = k * tam
-          pon16(out, o, m.dificultad)
-          pon16(out, o + 2, m.nivel)
-          pon16(out, o + 4, m.esp | ((m.esp === m.esp0 ? m.forma : 0) << 10))
-          let q = o + 6
-          if (tipo & 2) {
-            pon16(out, q, m.objeto || 0)
-            q += 2
-          }
-          if (tipo & 1) (m.movs || movimientosA(m.esp, m.nivel)).forEach((id, j) => pon16(out, q + j * 2, id || 0))
-          if (F.sello) pon16(out, o + tam - 2, m.sello || 0)
-        })
-        d.trpoke.archivos[e.i] = out
-        d.trdata.archivos[e.i][0] = tipo
-        d.trdata.archivos[e.i][3] = e.miembros.length
-        e.tipo = tipo
+        const out = montarEquipo(e, e.tipo | (conObjetos ? 2 : 0))
+        const tipo = e.tipo
         if (firma) gemelosEquipo.set(firma, { bytes: out, tipo, miembros: e.miembros.map((m) => ({ ...m })) })
         trdataCambiado = cambiaAlguno = true
       }
@@ -1461,6 +1564,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
           const m = e.miembros[k]
           const viejo = m.esp
           m.esp = especieDelRival({ semilla: ajustes.semilla, inicial: iniciales[kIni], pasos: etapa(esp) - etapa(INICIALES_DP[kIni]), evolucionar: !!evolucionados && m.nivel >= evolucionados, tema, hijos, tiposDe: (i) => base[i].tipos })
+          if (cfg.evoNivel) m.esp = evoPorNivel(m.esp, m.nivel, `${e.i}|${k}|rival`)
           // el objeto de su tipo, por el del tipo nuevo
           if (d.trdata.archivos[e.i][0] & 2 && m.objeto && base[viejo].tipos.some((x) => idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(x)]) === m.objeto)) {
             const llevaba = m.objeto
@@ -1491,8 +1595,9 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
               }
               if (!extra && mismaEtapa) lista = deSuEtapa(antes[k].esp, lista)
               if (!extra && modo === 'fuerza') lista = parecidas(antes[k].esp, lista)
-              if (!evolucionados || nivel < evolucionados) return lista
-              return lista.map((x) => especieDelRival({ semilla: ajustes.semilla, inicial: x, pasos: 0, evolucionar: true, tema, hijos, tiposDe: (i) => base[i].tipos }))
+              const alNivel = (l) => (cfg.evoNivel ? l.map((x) => evoPorNivel(x, nivel, `${e.i}|${k}|cand`, tema)) : l)
+              if (!evolucionados || nivel < evolucionados) return alNivel(lista)
+              return alNivel(lista.map((x) => especieDelRival({ semilla: ajustes.semilla, inicial: x, pasos: 0, evolucionar: true, tema, hijos, tiposDe: (i) => base[i].tipos })))
             },
             objetosDe: (esp) => (cfg.objetosClase === 'bayas' ? bayas : combate.filter((o) => objetoCuadra(datos.objetosGen4[o], base[esp].stats))),
             objetoDeTipo: (x) => idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(x)]),
@@ -1513,6 +1618,56 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
           ...(m.objeto ? { objeto: m.objeto, ...(datos.objetosGen4?.[m.objeto] ? { objetoClave: datos.objetosGen4[m.objeto] } : {}) } : {})
         }))
       })
+    }
+    // --- Mejor moveset de los jefes (sin azar), como el paso 7b del GBA ---
+    // Ya con el aprendizaje, las MT y quién las aprende como van a quedar. «Jefes» = líderes, Alto Mando, Campeón, el
+    // rival y el jefe del equipo malo (o todos, con «mejorMovsTodos»). Un equipo sin movimientos propios pasa al tipo
+    // con ellos (bit 0 de trdata) y su entrada de trpoke crece de 8 a 16 bytes (10 a 18 en Platino): en DS cada
+    // entrenador tiene su archivo en el NARC, así que no hace falta buscar sitio. Los movimientos nuevos se apuntan en el
+    // registro, que es lo que lee el riesgo. Va después de todo lo que cambia especie o nivel
+    if (cfg.mejorMoveset === 'tope' || cfg.mejorMoveset === 'mejor') {
+      const soloNivel = !!cfg.mejorMovsSoloNivel
+      const todos = !!cfg.mejorMovsTodos
+      const lideres = new Set(CLASES_DP.lider)
+      const sinTope = new Set([...CLASES_DP.altoMando, ...CLASES_DP.campeon])
+      const infoMov = new Map(
+        Object.values(datos.movimientos || {})
+          .filter((m) => m.id >= 1 && m.id <= MAX_MOV_DS)
+          .map((m) => [+m.id, { id: +m.id, en: m.en, clase: m.clase, tipo: m.tipo === 'fairy' ? 'normal' : m.tipo, potencia: +m.potencia || 0, precision: +m.precision || 100 }])
+      )
+      // medallas que se llevan: los líderes originales (una clase por líder; las revanchas de Platino comparten clase y
+      // vale la de menos nivel) con menos nivel que este entrenador
+      const nivelesLideres = new Map()
+      for (const e of d.entrenadores) if (e.miembros.length && lideres.has(e.clase)) nivelesLideres.set(e.clase, Math.min(nivelesLideres.get(e.clase) ?? 999, nivelOriginal[e.i] || 999))
+      const lideresOrdenados = [...nivelesLideres.values()].sort((x, y) => x - y)
+      const medallasDe = (e) => (sinTope.has(e.clase) ? 8 : Math.min(8, lideresOrdenados.filter((n) => n < (nivelOriginal[e.i] || 0)).length))
+      const poolDe = (esp, nivel) => {
+        const ids = new Set()
+        for (const [n, id] of d.aprendizaje[esp] || []) if (n <= nivel) ids.add(id)
+        // MT y MO que puede aprender (con la compatibilidad ya cambiada, si «MT» o «Quién aprende» van al azar). Los
+        // tutores y los movimientos huevo no se leen en DS: quedan fuera
+        if (!soloNivel && mtMovs) bitsMT[esp].forEach((si, k) => si && ids.add(mtMovs[k]))
+        return [...ids].map((id) => infoMov.get(id)).filter(Boolean)
+      }
+      for (const e of d.entrenadores) {
+        if (!e.miembros.length || !(todos || esImportante(e))) continue
+        const tope = cfg.mejorMoveset === 'tope' ? topeDeMedallas(medallasDe(e)) : Infinity
+        for (const m of e.miembros) {
+          m.movs = elegirMoveset({
+            pool: poolDe(m.esp, m.nivel),
+            tipos: base[m.esp].tipos.map(nombreTipo),
+            atq: base[m.esp].stats[1],
+            aep: base[m.esp].stats[4],
+            tope,
+            relleno: m.movs || movimientosA(m.esp, m.nivel),
+            gen4: true
+          })
+        }
+        montarEquipo(e, e.tipo | 1)
+        trdataCambiado = cambiaAlguno = true
+        const r = registroEntrenadores[e.i]
+        if (r?.equipo) e.miembros.forEach((m, k) => r.equipo[k] && (r.equipo[k].movimientos = m.movs.filter(Boolean)))
+      }
     }
     if (cambiaAlguno) cambiados.set(an.archivos.trpoke, escribirNARC(d.trpoke))
     if (trdataCambiado) cambiados.set(an.archivos.trdata, escribirNARC(d.trdata))
@@ -1536,6 +1691,19 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       cambiados.set(an.textos, escribirNARC(msg))
       nombresMezclados = ks.length
     } else avisos.push(tx('No encuentro los nombres de los entrenadores: se quedan como estaban.', 'Trainer names not found: they stay as they were.'))
+  }
+
+  // --- Mochila inicial: la ÚLTIMA fase que toca el NARC de guiones (parte del que ya haya en `cambiados`) ---
+  if (mej.pcObjetos || mej.pcCaramelos) {
+    const objetos = [...(mej.pcObjetos ? [[OBJETOS_MOCHILA_DS.repelenteMaximo, 99], [OBJETOS_MOCHILA_DS.ultraBall, 99]] : []), ...(mej.pcCaramelos ? [[OBJETOS_MOCHILA_DS.carameloRaro, 999]] : [])]
+    try {
+      if (!an.mochila) throw new Error('sin hallazgo')
+      aplicarMochilaInicialDS(nds, an, an.mochila, objetos, cambiados)
+      if (mej.pcObjetos) mejorasHechas.pcObjetos = true
+      if (mej.pcCaramelos) mejorasHechas.pcCaramelos = true
+    } catch {
+      avisos.push(tx('No he podido añadir objetos a la mochila inicial en esta ROM.', 'Could not add items to the starting bag in this ROM.'))
+    }
   }
 
   const rom = escribirNDS(nds, cambiados)
@@ -1575,7 +1743,41 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   if (compatCambiada || mtCambiadas) registro.mtTodas = mtMovs
   if (registroSuelo.length) registro.objetosSuelo = registroSuelo
   if (Object.keys(equipados).length) registro.equipados = equipados
+  if (Object.keys(mejorasHechas).length) registro.mejoras = mejorasHechas
   return { rom, registro }
+}
+
+// Qué mejoras de comodidad admite esta ROM de DS (lo que analizarDS ha encontrado por su forma). La mochila inicial
+// da las dos de «objetos» (en DS van a la mochila al empezar, no al PC)
+export const mejorasDisponiblesDS = (an) => ({
+  mtInfinitas: !!an?.mtInfinitas,
+  pcObjetos: !!an?.mochila,
+  pcCaramelos: !!an?.mochila,
+  textoInstantaneo: !!an?.textoGradual,
+  variocolores: !!an?.variocolor,
+  movimientos: an?.tablaMovs !== null && an?.tablaMovs !== undefined
+})
+
+// Los ajustes con las mejoras que esta ROM no admite apagadas (como `mejorasPosibles` de GBA): unos ajustes heredados
+// de otra ROM no deben dar avisos ni quedar apuntados como puestos
+export const mejorasPosiblesDS = (ajustes, an) => {
+  const hay = mejorasDisponiblesDS(an)
+  return { ...ajustes, mejoras: Object.fromEntries(Object.entries(completarAjustes(ajustes).mejoras).map(([k, v]) => [k, hay[k] ? (typeof v === 'number' ? v : !!v) : typeof v === 'number' ? 0 : false])) }
+}
+
+/**
+ * La ROM de siempre con las mejoras de comodidad, las capturas y la dificultad, y nada más (el equivalente de
+ * `crearRomMejoras` de GBA). Lo hace el propio motor con todo lo que sortea en «mantener», así que salvajes, entrenadores
+ * (sin dificultad), especies y movimientos salen idénticos a la ROM original. Devuelve { rom, hechas, avisos, registro }:
+ * `hechas` = lo que se ha puesto (clave y nivel) y `registro`, el del motor (con la dificultad, los equipos de los
+ * entrenadores), que NO es el de una ROM aleatoria y no debe guardarse como tal.
+ */
+export const crearRomMejorasDS = (datosRom, an, ajustes, datos) => {
+  const a = completarAjustes(ajustes)
+  const r = aleatorizarDS(datosRom, an, mejorasPosiblesDS(sinAleatorizar(a), an), datos)
+  const dificultad = hayDificultad(a)
+  const hechas = { ...(r.registro.mejoras || {}), ...(a.capturas.modo !== 'mantener' ? { capturas: a.capturas.modo } : {}), ...(dificultad ? { dificultad: true } : {}) }
+  return { rom: r.rom, hechas, avisos: r.registro.avisos || [], registro: r.registro }
 }
 
 // Nombre de la zona en la lista de la app (si se sabe), por los alias de lugares.js (inyectado: este archivo
@@ -1611,6 +1813,11 @@ export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, n
   if (r.mt?.length) {
     L.push('', '== MT ==')
     r.mt.forEach((id, k) => L.push(`MT${String(k + 1).padStart(2, '0')}: ${nombreMov(id)}`))
+  }
+  if (r.mejoras && Object.keys(r.mejoras).length) {
+    const NOMBRES = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en la mochila al empezar', pcCaramelos: '999 Caramelos Raros en la mochila al empezar', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores', movimientos: 'movimientos actualizados', capturas: 'capturas más fáciles', dificultad: 'dificultad' }
+    L.push('', '== MEJORAS ==')
+    for (const [k, v] of Object.entries(r.mejoras)) L.push(`${NOMBRES[k] || k}${typeof v === 'number' || typeof v === 'string' ? ` (${v})` : ''}`)
   }
   L.push('', '== SALVAJES ==')
   const linea = (lista) => [...new Set((lista || []).map((x) => (Array.isArray(x) ? x[2] : x)))].map(nombre).join(', ')

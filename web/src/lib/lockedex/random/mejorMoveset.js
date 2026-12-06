@@ -31,6 +31,20 @@ const PENALIZADOS = new Map(
     ['submission', 0.9], ['takedown', 0.9]
   ].map(([n, v]) => [norm(n), v])
 )
+// 4.ª gen (Diamante, Perla y Platino): los golpes nuevos de potencia variable, de dos turnos o que dependen de otra cosa
+// (Gyro Ball, Trump Card…; su efecto está en el código del combate de pret/pokeplatinum) y los que cansan o pegan de
+// rebote, que valen menos
+const EXCLUIDOS_GEN4 = new Set(
+  ['gyroball', 'trumpcard', 'punishment', 'crushgrip', 'wringout', 'naturalgift', 'fling', 'lastresort', 'payback', 'assurance', 'shadowforce', 'mefirst', 'copycat']
+    .map(norm)
+)
+const PENALIZADOS_GEN4 = new Map(
+  [
+    ['gigaimpact', 0.7], ['rockwrecker', 0.7], ['roaroftime', 0.7], ['dracometeor', 0.8], ['leafstorm', 0.8], ['vcreate', 0.8],
+    ['closecombat', 0.85], ['headsmash', 0.85], ['hammerarm', 0.9], ['flareblitz', 0.9], ['bravebird', 0.9], ['woodhammer', 0.9],
+    ['wildcharge', 0.9]
+  ].map(([n, v]) => [norm(n), v])
+)
 const TIPOS_FISICOS = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel']
 
 // Tope de potencia según las medallas que se llevan (0 a 8). Sin medallas, lo de un gimnasio de principio; con las
@@ -38,16 +52,18 @@ const TIPOS_FISICOS = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock
 export const TOPE_POR_MEDALLAS = [60, 70, 75, 80, 90, 100, 110, 120, Infinity]
 export const topeDeMedallas = (medallas) => TOPE_POR_MEDALLAS[Math.max(0, Math.min(8, medallas | 0))]
 
-export const esUtilizable = (m) => !!m && +m.potencia >= 20 && !EXCLUIDOS.has(norm(m.en || m.nombre || ''))
+export const esUtilizable = (m, gen4 = false) => !!m && +m.potencia >= 20 && !EXCLUIDOS.has(norm(m.en || m.nombre || '')) && !(gen4 && EXCLUIDOS_GEN4.has(norm(m.en || m.nombre || '')))
 
 // pool: [{ id, tipo, potencia, precision, en }]; base: { tipos: [..nombres], atq, aep }; tope: potencia máxima (Infinity = sin tope)
+// gen4: en DS la categoría la decide el movimiento (m.clase: 'physical' | 'special', como en movimientos.json) y no su tipo,
+// y hay más golpes que dejar fuera o penalizar
 // relleno: movimientos de siempre (los últimos que sabría por nivel) por si no hay cuatro buenos
-export const elegirMoveset = ({ pool, tipos, atq, aep, tope = Infinity, relleno = [] }) => {
-  const candidatos = pool.filter((m) => esUtilizable(m) && m.potencia <= tope)
+export const elegirMoveset = ({ pool, tipos, atq, aep, tope = Infinity, relleno = [], gen4 = false }) => {
+  const candidatos = pool.filter((m) => esUtilizable(m, gen4) && m.potencia <= tope)
   const puntuar = (m) => {
-    const fisico = TIPOS_FISICOS.includes(m.tipo)
+    const fisico = gen4 && m.clase ? m.clase === 'physical' : TIPOS_FISICOS.includes(m.tipo)
     const stab = tipos.includes(m.tipo) ? 1.5 : 1
-    return m.potencia * ((+m.precision || 100) / 100) * stab * (fisico ? atq : aep) * (PENALIZADOS.get(norm(m.en || '')) ?? 1)
+    return m.potencia * ((+m.precision || 100) / 100) * stab * (fisico ? atq : aep) * (PENALIZADOS.get(norm(m.en || '')) ?? (gen4 ? PENALIZADOS_GEN4.get(norm(m.en || '')) : undefined) ?? 1)
   }
   const elegidos = []
   const restantes = candidatos.map((m) => ({ m, puntos: puntuar(m) }))

@@ -9,7 +9,7 @@
   let verIniciales = !nivelSpoilers()
   import { semillaNueva } from './azar.js'
   import { leerRandom, guardarRandom, borrarRandom, emparejarJefes, leerMejoras, guardarMejoras, borrarMejoras } from './registro.js'
-  import { esRomDS, analizarDS, aleatorizarDS, entrenadoresOriginalesDS, usarZonasDeLaApp, registroEnTextoDS } from './aleatorizarDS.js'
+  import { esRomDS, analizarDS, aleatorizarDS, crearRomMejorasDS, mejorasDisponiblesDS, mejorasPosiblesDS, entrenadoresOriginalesDS, usarZonasDeLaApp, registroEnTextoDS } from './aleatorizarDS.js'
   import { zonaDeLaLista } from '../lugares.js'
   import { leerPartida, cargarLiga, cargarRutas } from '../partida.js'
   import { leerSavGuardado, vincularSav } from '../equipo.js'
@@ -102,15 +102,14 @@
     estado = 'listo'
   }
 
-  // DS: lo que aún no aleatoriza va al motor como «mantener». Los ajustes de la ventana no se tocan (al elegir después otra ROM siguen como estaban), pero
+  // DS: lo que aún no aleatoriza (tutores y objetos del PC) va al motor como «mantener»; las mejoras que la ROM no admita las apaga
+  // `mejorasPosiblesDS`. Los ajustes de la ventana no se tocan (al elegir después otra ROM siguen como estaban), pero
   // lo guardado en la run dice lo que de verdad cambió (y «Usar su semilla» dará la misma ROM cuando se puedan
   // cambiar)
   const soloDS = (aj) => ({
     ...aj,
     tutores: { ...aj.tutores, modo: 'mantener' },
-    objetosSuelo: { ...aj.objetosSuelo, pc: false },
-    mejoras: Object.fromEntries(Object.keys(aj.mejoras).map((k) => [k, false])),
-    entrenadores: { ...aj.entrenadores, evoNivel: false, mejorMoveset: 'no', mejorMovsTodos: false, mejorMovsSoloNivel: false }
+    objetosSuelo: { ...aj.objetosSuelo, pc: false }
   })
   $: esDS = analisis?.formato === 'nds'
   $: esPt = analisis?.juego?.familia === 'pt'
@@ -127,21 +126,19 @@
   // Solo mejoras de comodidad: la ROM no está aleatorizada y la run no se marca
   // lo que de verdad se va a crear
   $: efectivos = conAzar ? ajustes : sinAleatorizar(ajustes)
-  $: sinAzar = !esDS && soloMejoras(efectivos)
-  // DS aún no crea ROM sin aleatorizar: la run se marcaría igual
-  // lo que había antes de forzarlo, para dejarlo como estaba al volver a una ROM de GBA
-  let antesDeDS = null
-  $: if (esDS && !conAzar) (antesDeDS = { bloque }), (conAzar = true), (bloque = 'aleatorizar')
-  $: if (analisis && !esDS && antesDeDS) (conAzar = false), (bloque = antesDeDS.bloque), (antesDeDS = null)
+  // lo que de verdad llega al motor (en DS, sin lo que aún no cambia)
+  $: motor = esDS ? soloDS(efectivos) : efectivos
+  $: sinAzar = soloMejoras(motor)
   // sin nada que sortear y sin ninguna mejora que esta ROM admita, no habría nada que cambiar
-  $: nada = !!analisis && sinSorteo(esDS ? soloDS(efectivos) : efectivos) && !soloMejoras(esDS ? soloDS(efectivos) : mejorasPosibles(efectivos, analisis))
+  $: nada = !!analisis && sinSorteo(motor) && !soloMejoras(esDS ? mejorasPosiblesDS(motor, analisis) : mejorasPosibles(efectivos, analisis))
   // (con una mejora puesta a propósito, «solo mejoras» quiere decir que lo demás está quieto)
   const sinSorteo = (aj) => soloMejoras({ ...aj, mejoras: { mtInfinitas: true } })
-  $: hayMejoras = analisis && !esDS ? mejorasDisponibles(analisis) : {}
-  const NOMBRE_MEJORA = {
+  $: hayMejoras = analisis ? (esDS ? mejorasDisponiblesDS(analisis) : mejorasDisponibles(analisis)) : {}
+  // (reactivo: en DS los objetos de inicio van a la mochila)
+  $: NOMBRE_MEJORA = {
     mtInfinitas: ['MT infinitas', 'infinite TMs'],
-    pcObjetos: ['Repelentes y Ultra Balls en el PC', 'Repels and Ultra Balls in the PC'],
-    pcCaramelos: ['Caramelos Raros en el PC', 'Rare Candies in the PC'],
+    pcObjetos: esDS ? ['Repelentes y Ultra Balls en la mochila', 'Repels and Ultra Balls in the bag'] : ['Repelentes y Ultra Balls en el PC', 'Repels and Ultra Balls in the PC'],
+    pcCaramelos: esDS ? ['Caramelos Raros en la mochila', 'Rare Candies in the bag'] : ['Caramelos Raros en el PC', 'Rare Candies in the PC'],
     textoInstantaneo: ['texto instantáneo', 'instant text'],
     variocolores: ['más variocolores', 'more shinies'],
     movimientos: ['movimientos actualizados', 'updated moves'],
@@ -312,35 +309,54 @@
       movimientos: Object.fromEntries(Object.values(movs || {}).map((m) => [m.id, m])),
       zonasApp: coincide ? zonasApp : []
     }
-    const { rom: nueva, registro } = aleatorizarDS(rom.datos, analisis, soloDS(efectivos), datos)
-    if (coincide) {
+    // Qué entrenador de la ROM es cada jefe de Lockedex, para cada inicial (el rival cambia con él)
+    const jefesDS = async () => {
       const originales = entrenadoresOriginalesDS(rom.datos, analisis, datos)
       const grupos = Object.fromEntries((Array.isArray(rutas) ? rutas : []).filter((r) => r.type === 'gym').map((r) => [String(r.value), r.group]))
       const opciones = { familia: analisis.juego.familia, grupos, generoJugador: leerSavGuardado(id)?.entrenador?.genero || null }
-      registro.jefes = {}
-      for (const ini of ['grass', 'fire', 'water']) registro.jefes[ini] = emparejarJefes(await cargarLiga(juegoRun, ini).catch(() => ({})), originales, opciones)
+      const out = {}
+      for (const ini of ['grass', 'fire', 'water']) out[ini] = emparejarJefes(await cargarLiga(juegoRun, ini).catch(() => ({})), originales, opciones)
+      return out
     }
-    const porId = Object.fromEntries(Object.values(movs || {}).map((m) => [m.id, m]))
-    const nombreMov = (i) => (es ? porId[i]?.es : porId[i]?.en) || `#${i}`
-    const objs = (await cargar('objetos.json')) || {}
-    const texto = registroEnTextoDS(registro, nombre, (z) => traducirNombre(z), nombreMov, (c) => (es ? objs[c]?.es : objs[c]?.en) || c)
-    // Solo capturas más fáciles: no se sortea nada, así que la ROM no es aleatoria y la run no se marca (como en GBA)
-    const soloCapturas = !haySorteo(soloDS(efectivos)) && !hayDificultad(soloDS(efectivos)) && efectivos.capturas.modo !== 'mantener'
-    if (soloCapturas) {
-      const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: t('mejoras', 'improved'), nombre: nombreArchivo.trim() })
+    const motorDS = soloDS(efectivos)
+    // Sin aleatorizar (mejoras, capturas y dificultad): la ROM no es aleatoria y la run no se marca (como `crearMejoras` de GBA)
+    if (soloMejoras(motorDS)) {
+      const { rom: nueva, hechas, avisos, registro } = crearRomMejorasDS(rom.datos, analisis, motorDS, datos)
+      if (!Object.keys(hechas).length) throw new Error(avisos.join(' ') || t('Esta ROM no admite las mejoras elegidas.', 'This ROM does not support the chosen improvements.'))
+      const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: hechas.dificultad && !Object.keys(hechas).some((k) => k !== 'dificultad') ? t('dificultad', 'difficulty') : t('mejoras', 'improved'), nombre: nombreArchivo.trim() })
       if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
       const apuntar = coincide && !previo
+      const teniaDificultad = !!leerMejoras(id)?.dificultad
       savDesvinculado = ''
       savAnterior = null
       if (apuntar) {
         soltarSavViejo(leerMejoras(id)?.rom?.nombre || rom.nombre, w.nombre)
-        guardarMejoras(id, { fecha: Date.now(), mejoras: { capturas: efectivos.capturas.modo }, rom: { original: rom.nombre, nombre: w.nombre, ruta: w.ruta } })
+        // con dificultad, los equipos de los jefes de la ROM (niveles, evoluciones, Pokémon de más, movimientos): el riesgo los
+        // lee de aquí. No es un registro de ROM aleatoria
+        let dificultad = null
+        if (hechas.dificultad && registro) {
+          const jefes = await jefesDS()
+          const usados = new Set(Object.values(jefes).flatMap((j) => Object.values(j)).flat())
+          dificultad = { jefes, entrenadores: Object.fromEntries([...usados].map((k) => [k, { equipo: registro.entrenadores?.[k]?.equipo || [] }])) }
+          // la semilla y los ajustes, para rehacer la ROM igual
+          dificultad.ajustes = { semilla: efectivos.semilla, entrenadores: efectivos.entrenadores, salvajes: { subirNivel: efectivos.salvajes.subirNivel } }
+        }
+        guardarMejoras(id, { fecha: Date.now(), mejoras: hechas, ...(dificultad ? { dificultad } : {}), rom: { original: rom.nombre, nombre: w.nombre, ruta: w.ruta } })
+        reglaVariocolor(hechas)
+        // el nivel máximo, la barra de EXP y el riesgo usan el nivel subido (sin dificultad en esta ROM, el de una anterior ya no vale)
+        if (hechas.dificultad || teniaDificultad) guardarReglas(id, { ...leerReglas(id), nivelesJefes: hechas.dificultad && +efectivos.entrenadores.subirNivel ? String(efectivos.entrenadores.subirNivel) : '' })
       }
-      resultado = { ...w, registro: { avisos: [] }, guardadoEnRun: apuntar, soloMejoras: true, hechas: ['capturas'] }
+      resultado = { ...w, registro: { avisos }, guardadoEnRun: apuntar, soloMejoras: true, hechas: Object.keys(hechas) }
       recordarUltimos()
       estado = 'hecho'
       return
     }
+    const { rom: nueva, registro } = aleatorizarDS(rom.datos, analisis, mejorasPosiblesDS(motorDS, analisis), datos)
+    if (coincide) registro.jefes = await jefesDS()
+    const porId = Object.fromEntries(Object.values(movs || {}).map((m) => [m.id, m]))
+    const nombreMov = (i) => (es ? porId[i]?.es : porId[i]?.en) || `#${i}`
+    const objs = (await cargar('objetos.json')) || {}
+    const texto = registroEnTextoDS(registro, nombre, (z) => traducirNombre(z), nombreMov, (c) => (es ? objs[c]?.es : objs[c]?.en) || c)
     const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: efectivos.semilla, nombre: nombreArchivo.trim(), registroTexto: texto })
     if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
     registro.rom = { original: rom.nombre, nombre: w.nombre, ruta: w.ruta, registro: w.registro }
@@ -356,6 +372,7 @@
       })
     }
     if (coincide) relevarMejoras(w.nombre)
+    if (coincide) reglaVariocolor(registro.mejoras)
     resultado = { ...w, registro, guardadoEnRun: coincide }
     recordarUltimos()
     previo = coincide ? registro : previo
@@ -548,7 +565,7 @@
     : []
   $: actual = secciones.find((x) => x.id === seccion)
   // por qué una mejora está apagada: otro juego o, en RojoFuego y VerdeHoja, una ROM que no es la de siempre
-  $: noDisponible = analisis?.juego?.familia === 'frlg' ? t('No la puedo poner en esta ROM: puede que ya la lleve. Elige tu ROM original.', 'I cannot add it to this ROM: it may already have it. Choose your original ROM.') : t('De momento, solo en RojoFuego y VerdeHoja.', 'FireRed and LeafGreen only for now.')
+  $: noDisponible = analisis?.juego?.familia === 'frlg' || esDS ? t('No la puedo poner en esta ROM: puede que ya la lleve. Elige tu ROM original.', 'I cannot add it to this ROM: it may already have it. Choose your original ROM.') : t('De momento, solo en RojoFuego y VerdeHoja.', 'FireRed and LeafGreen only for now.')
   $: puestas = [...Object.keys(ajustes.mejoras).filter((k) => ajustes.mejoras[k] && hayMejoras[k]), ...(ajustes.capturas.modo !== 'mantener' ? ['capturas'] : [])]
 
   // Ajustes rápidos: puntos de partida que luego se pueden retocar
@@ -744,7 +761,6 @@
     for (const [k, v] of Object.entries(r.aplicar)) nuevo[k] = { ...nuevo[k], ...v }
     ajustes = nuevo
     conAzar = true
-    antesDeDS = null
     avisar(r.id, t(`Puesto «${r.nombre}»: retócalo a tu gusto.`, `«${r.nombre}» applied: tweak it as you like.`))
   }
   $: encontrados = analisis ? listaEncontrado.filter(([, , , f]) => f(analisis)).length : 0
@@ -803,7 +819,7 @@
       {:else}
         <p>{t('Iniciales: ocultos por el modo sin spoilers (los verás en el juego).', 'Starters: hidden by spoiler-free mode (you will see them in the game).')} <button class="lx-rnd-mini" on:click={() => (verIniciales = true)}>{t('Ver', 'Show')}</button></p>
       {/if}
-      {#if resultado.registro.mejoras?.pcObjetos || resultado.registro.mejoras?.pcCaramelos || resultado.hechas?.some((k) => k.startsWith('pc'))}<p>{t('Lo del PC solo aparece al empezar una partida nueva.', 'The PC items only appear when you start a new game.')}</p>{/if}
+      {#if resultado.registro.mejoras?.pcObjetos || resultado.registro.mejoras?.pcCaramelos || resultado.hechas?.some((k) => k.startsWith('pc'))}<p>{esDS ? t('Los objetos de inicio solo aparecen en la mochila al empezar una partida nueva.', 'The starting items only appear in your bag when you start a new game.') : t('Lo del PC solo aparece al empezar una partida nueva.', 'The PC items only appear when you start a new game.')}</p>{/if}
       {#if resultado.registro.mejoras?.textoInstantaneo || resultado.hechas?.includes('textoInstantaneo')}<p>{t('Para el texto instantáneo, pon la velocidad del texto en «Rápido» en las opciones del juego.', 'For instant text, set the text speed to “Fast” in the game options.')}</p>{/if}
       {#each resultado.registro.avisos || [] as aviso}<p class="lx-rnd-aviso">⚠ {aviso}</p>{/each}
       {#if savAnterior}
@@ -957,17 +973,17 @@
             disabled={!hayMejoras.mtInfinitas}
             ayuda={hayMejoras.mtInfinitas ? t('Enseñar una MT no la gasta, como desde Blanco y Negro. Venderla o tirarla sí la quita.', 'Teaching a TM does not use it up, as since Black and White. Selling or tossing it still removes it.') : noDisponible} />
           <Opcion
-            etiqueta={t('Repelentes y bolas en el PC', 'Repels and balls in the PC')}
+            etiqueta={esDS ? t('Repelentes y bolas en la mochila', 'Repels and balls in the bag') : t('Repelentes y bolas en el PC', 'Repels and balls in the PC')}
             opciones={SI_NO}
             bind:value={ajustes.mejoras.pcObjetos}
             disabled={!hayMejoras.pcObjetos}
-            ayuda={!hayMejoras.pcObjetos ? noDisponible : t('99 Repelentes Máximos y 99 Ultra Balls en tu PC al empezar una partida nueva.', '99 Max Repels and 99 Ultra Balls in your PC when you start a new game.')} />
+            ayuda={!hayMejoras.pcObjetos ? noDisponible : esDS ? t('99 Repelentes Máximos y 99 Ultra Balls en la mochila al empezar una partida nueva.', '99 Max Repels and 99 Ultra Balls in your bag when you start a new game.') : t('99 Repelentes Máximos y 99 Ultra Balls en tu PC al empezar una partida nueva.', '99 Max Repels and 99 Ultra Balls in your PC when you start a new game.')} />
           <Opcion
-            etiqueta={t('Caramelos Raros en el PC', 'Rare Candies in the PC')}
+            etiqueta={esDS ? t('Caramelos Raros en la mochila', 'Rare Candies in the bag') : t('Caramelos Raros en el PC', 'Rare Candies in the PC')}
             opciones={SI_NO}
             bind:value={ajustes.mejoras.pcCaramelos}
             disabled={!hayMejoras.pcCaramelos}
-            ayuda={!hayMejoras.pcCaramelos ? noDisponible : t('999 en tu PC al empezar una partida nueva.', '999 in your PC when you start a new game.')} />
+            ayuda={!hayMejoras.pcCaramelos ? noDisponible : esDS ? t('999 en la mochila al empezar una partida nueva.', '999 in your bag when you start a new game.') : t('999 en tu PC al empezar una partida nueva.', '999 in your PC when you start a new game.')} />
           <Opcion
             etiqueta={t('Texto instantáneo', 'Instant text')}
             opciones={SI_NO}
@@ -1000,7 +1016,7 @@
             ]}
             bind:value={ajustes.mejoras.movimientos}
             disabled={!hayMejoras.movimientos}
-            ayuda={hayMejoras.movimientos ? t('Los ataques tienen la potencia de generaciones posteriores, también los tuyos. El tipo no cambia, y en esta generación la clase (físico o especial) sigue yendo por el tipo. El riesgo de Lockedex ya usa estos valores.', 'Moves get later-generation values, yours included. Type does not change, and in this generation the class (physical or special) still follows the type. Lockedex risk already uses these values.') : noDisponible} />
+            ayuda={hayMejoras.movimientos ? t('Los ataques tienen la potencia de generaciones posteriores, también los tuyos. El tipo no cambia' + (esDS ? ' y la clase (físico o especial) ya es la de cada movimiento' : ', y en esta generación la clase (físico o especial) sigue yendo por el tipo') + '. El riesgo de Lockedex ya usa estos valores.', 'Moves get later-generation values, yours included. Type does not change' + (esDS ? ' and the class (physical or special) is already per move' : ', and in this generation the class (physical or special) still follows the type') + '. Lockedex risk already uses these values.') : noDisponible} />
           <Opcion
             etiqueta={t('Lo difícil que es capturar', 'How hard it is to catch')}
             opciones={[
@@ -1014,9 +1030,7 @@
           <Opcion etiqueta={t('También los legendarios', 'Legendaries too')} opciones={SI_NO} bind:value={ajustes.capturas.legendarios} disabled={ajustes.capturas.modo === 'mantener'} />
           <p class="lx-rnd-nota">{t('Solo sube los que están por debajo; con los PS bajos y un estado sigue siendo más fácil, como siempre.', 'It only raises those below; low HP and a status still help, as usual.')}</p>
           <p class="lx-rnd-nota">
-            {esDS
-              ? t('En DS solo hay capturas, y la ROM se crea aleatorizada.', 'On DS there is only catch rate, and the ROM is created randomized.')
-              : conAzar
+            {conAzar
               ? t('Se suman a lo que cambies en «Aleatorizar».', 'They add to whatever you change under “Randomize”.')
               : t('Sin aleatorizar, la run no se marca como aleatorizada.', 'Without randomizing, the run is not marked as randomized.')}
           </p>
@@ -1032,8 +1046,8 @@
             etiqueta={t('Evolucionar con el nivel', 'Evolve with level')}
             opciones={SI_NO}
             bind:value={ajustes.entrenadores.evoNivel}
-            disabled={!analisis?.entrenadores || !analisis?.evoluciones || esDS}
-            ayuda={esDS ? t('De momento, solo en la 3.ª generación.', 'Gen 3 only for now.') : t('Con el nivel nuevo, cada Pokémon ya va evolucionado: un Mudkip que llega al 20 es un Marshtomp. Las evoluciones por piedra, intercambio o amistad no cuentan (para eso, «Totalmente evolucionados»).', 'At the new level, each Pokémon is already evolved: a Mudkip at level 20 is a Marshtomp. Stone, trade and friendship evolutions do not count (use “Fully evolved” for those).')} />
+            disabled={!analisis?.entrenadores || !analisis?.evoluciones}
+            ayuda={t('Con el nivel nuevo, cada Pokémon ya va evolucionado: un Mudkip que llega al 20 es un Marshtomp. Las evoluciones por piedra, intercambio o amistad no cuentan (para eso, «Totalmente evolucionados»).', 'At the new level, each Pokémon is already evolved: a Mudkip at level 20 is a Marshtomp. Stone, trade and friendship evolutions do not count (use “Fully evolved” for those).')} />
           <Opcion etiqueta={t('Totalmente evolucionados desde', 'Fully evolved from')} opciones={[[0, t('No', 'No')], ...[25, 30, 35, 40, 45, 50].map((n) => [n, t(`Nv. ${n}`, `Lv. ${n}`)])]} bind:value={ajustes.entrenadores.evolucionados} disabled={!analisis?.entrenadores} />
           <Opcion
             etiqueta={t('Mejor moveset en los jefes', 'Best moveset for bosses')}
@@ -1043,19 +1057,19 @@
               ['mejor', t('Lo mejor', 'The best'), t('Lo mismo, sin tope de potencia en ningún jefe.', 'The same, with no power cap for any boss.')]
             ]}
             bind:value={ajustes.entrenadores.mejorMoveset}
-            disabled={!analisis?.entrenadores || !analisis?.libre || esDS}
-            ayuda={esDS ? t('De momento, solo en la 3.ª generación.', 'Gen 3 only for now.') : t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. Los equipos se copian al espacio libre de la ROM.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. Teams are copied to the ROM free space.')} />
+            disabled={!analisis?.entrenadores || !analisis?.libre}
+            ayuda={esDS ? t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. En DS se eligen entre los de nivel y las MT (los tutores y los de huevo no se leen).', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. On DS they are picked among level-up moves and TMs (tutors and egg moves are not read).') : t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. Los equipos se copian al espacio libre de la ROM.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. Teams are copied to the ROM free space.')} />
           <Opcion
             etiqueta={t('Mejor moveset: a quién', 'Best moveset: who')}
             opciones={[[false, t('Solo los jefes', 'Bosses only')], [true, t('Todos los entrenadores', 'All trainers')]]}
             bind:value={ajustes.entrenadores.mejorMovsTodos}
-            disabled={!analisis?.entrenadores || !analisis?.libre || esDS || ajustes.entrenadores.mejorMoveset === 'no'}
-            ayuda={t('Con «Todos», cada entrenador de la ROM lleva sus mejores ataques (con el tope de las medallas, si lo elegiste). Ocupa más espacio libre de la ROM.', 'With “All”, every trainer in the ROM gets their best moves (with the badge cap, if chosen). Uses more free ROM space.')} />
+            disabled={!analisis?.entrenadores || !analisis?.libre || ajustes.entrenadores.mejorMoveset === 'no'}
+            ayuda={t('Con «Todos», cada entrenador de la ROM lleva sus mejores ataques (con el tope de las medallas, si lo elegiste).' + (esDS ? '' : ' Ocupa más espacio libre de la ROM.'), 'With “All”, every trainer in the ROM gets their best moves (with the badge cap, if chosen).' + (esDS ? '' : ' Uses more free ROM space.'))} />
           <Opcion
             etiqueta={t('Mejor moveset: de dónde', 'Best moveset: from')}
             opciones={[[false, t('Todo lo que aprende', 'Everything it learns')], [true, t('Solo por nivel', 'Level-up only')]]}
             bind:value={ajustes.entrenadores.mejorMovsSoloNivel}
-            disabled={!analisis?.entrenadores || !analisis?.libre || esDS || ajustes.entrenadores.mejorMoveset === 'no'}
+            disabled={!analisis?.entrenadores || !analisis?.libre || ajustes.entrenadores.mejorMoveset === 'no'}
             ayuda={t('«Solo por nivel» elige entre los movimientos que aprende subiendo de nivel, como en el juego original, sin MT, tutor ni huevo.', '“Level-up only” picks among the moves it learns by levelling up, as in the original game, without TMs, tutors or egg moves.')} />
           <Opcion
             etiqueta={t('Objetos equipados', 'Held items')}
@@ -1083,15 +1097,13 @@
             disabled={!analisis?.libre}
             ayuda={analisis?.libre ? t('Hasta 6 por equipo, al nivel del más fuerte.', 'Up to 6 per team, at the level of the strongest.') : t('No hay espacio libre en esta ROM para Pokémon de más.', 'No free space in this ROM for extra Pokémon.')} />
           <p class="lx-rnd-nota">
-            {esDS
-              ? t('En DS, la ROM se crea aleatorizada.', 'On DS, the ROM is created randomized.')
-              : conAzar
+            {conAzar
               ? t('Se suma a lo que cambies en «Aleatorizar».', 'It adds to whatever you change under “Randomize”.')
               : t('Sin aleatorizar, la run no se marca como aleatorizada.', 'Without randomizing, the run is not marked as randomized.')}
           </p>
         </div>
       </div>
-    {:else if !esDS}
+    {:else}
       <div class="lx-rnd-azar">
         <Opcion etiqueta={t('Aleatorizar la ROM', 'Randomize the ROM')} opciones={SI_NO} bind:value={conAzar} ayuda={conAzar ? '' : t('La ROM será la de siempre, con lo que elijas en «Mejoras».', 'The ROM will be the usual one, with what you choose under “Improvements”.')} />
       </div>

@@ -257,6 +257,9 @@ const leerPokemon = (v, o, completo, tablas) => {
     ivs,
     evs,
     amistad: d.getUint8(A + 0x0c),
+    // el valor que decide si es variocolor (menor que 8 en el juego original): con «Más variocolores» la ROM usa un umbral mayor y
+    // equipo.js (conVariocolorDeLaRom) vuelve a decidirlo con el nivel que apunta la run, igual que en la 3.ª gen
+    valorVariocolor: tid ^ sid ^ (pv >>> 16) ^ (pv & 0xffff),
     variocolor: (tid ^ sid ^ (pv >>> 16) ^ (pv & 0xffff)) < 8,
     forma: d.getUint8(B + 0x18) >>> 3, // número de forma (formas.js); aliasForma: su entrada en la Pokédex
     aliasForma: aliasDeForma(esp.p, d.getUint8(B + 0x18) >>> 3),
