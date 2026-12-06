@@ -1291,6 +1291,13 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const { modo, rivalInicial, sinLegendarios, subirNivel, mismaEtapa } = cfg
     const gemelosEquipo = new Map()
     let trdataCambiado = false
+    // Objetos que solo rinden con un tipo de ataque: Cinta Elección y Cinta Fuerte (físicos), Gafas Elección y Gafas
+    // Especiales (especiales). Solo se filtra la lista, no se tira azar de más. stats: [PS, Atq, Def, Vel, AtqEsp, DefEsp]
+    const objetoCuadra = (clave, st) => {
+      if (clave === 'choiceband' || clave === 'muscleband') return st[1] >= st[4]
+      if (clave === 'choicespecs' || clave === 'wiseglasses') return st[4] >= st[1]
+      return true
+    }
     const idObjeto = new Map(Object.entries(datos.objetosGen4 || {}).map(([id, k]) => [k, +id]))
     const ids = (claves) => claves.map((k) => idObjeto.get(k)).filter(Boolean)
     const bayas = ids(BAYAS_DS)
@@ -1300,7 +1307,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       if (cfg.objetosClase !== 'bayas') {
         const delTipo = idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(azar.elegir(base[esp].tipos))])
         if (delTipo && !usados.has(delTipo) && azar.prob(0.35)) return delTipo
-        lista = combate.filter((o) => !['choiceband', 'muscleband'].includes(datos.objetosGen4[o]) || base[esp].stats[1] >= base[esp].stats[4])
+        lista = combate.filter((o) => objetoCuadra(datos.objetosGen4[o], base[esp].stats))
       }
       const libres = lista.filter((o) => !usados.has(o))
       return azar.elegir(libres.length ? libres : lista.length ? lista : [0])
@@ -1487,7 +1494,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
               if (!evolucionados || nivel < evolucionados) return lista
               return lista.map((x) => especieDelRival({ semilla: ajustes.semilla, inicial: x, pasos: 0, evolucionar: true, tema, hijos, tiposDe: (i) => base[i].tipos }))
             },
-            objetosDe: (esp) => (cfg.objetosClase === 'bayas' ? bayas : combate.filter((o) => !['choiceband', 'muscleband'].includes(datos.objetosGen4[o]) || base[esp].stats[1] >= base[esp].stats[4])),
+            objetosDe: (esp) => (cfg.objetosClase === 'bayas' ? bayas : combate.filter((o) => objetoCuadra(datos.objetosGen4[o], base[esp].stats))),
             objetoDeTipo: (x) => idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(x)]),
             tiposDe: (i) => base[i].tipos
           }).forEach(escribir)

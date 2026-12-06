@@ -1,3 +1,11 @@
+## Novedades de la 1.59.0
+
+- **Texto instantáneo en Rubí y Zafiro:** ya está. Pon la velocidad del texto en **«Rápido»** en las opciones del juego y cada caja saldrá de golpe. Si ya tienes una ROM de Rubí o Zafiro hecha con Lockedex, pulsa «Usar su semilla», enciende el texto instantáneo y crea la ROM de nuevo (tu partida se conserva).
+- **Gafas Elección y Gafas Especiales «con sentido» (DS):** ahora solo le tocan a los Pokémon de ataque especial, y las cintas a los de ataque físico. Ojo: con «Con sentido» encendido, la misma semilla da ahora **una ROM distinta** en Diamante, Perla y Platino; si quieres conservar tu ROM de antes, no la rehagas.
+- **DS, solo capturas más fáciles:** una ROM de Diamante, Perla o Platino con solo las capturas más fáciles ya no marca la run como Randomlocke.
+- **Tarjeta del jefe:** con una ROM de Lockedex que cambia los equipos, las fichas detalladas enseñan los Pokémon de tu ROM (stats base, habilidad, tipos y movimientos de tu ROM), no los de la liga original.
+- Las formas alternativas (Rotom, Wormadam, Giratina, Shaymin, Deoxys…) del .sav se ven con sus tipos, stats, habilidades e icono.
+
 ## Novedades de la 1.58.0
 
 - **Mejoras en Rubí y Zafiro:** MT infinitas, 99 Repelentes Máximos, Ultra Balls y Caramelos Raros en el PC, y más variocolores ya funcionan también en Rubí y Zafiro. El **texto instantáneo** todavía no (su rutina es distinta): en esas ROM la opción sale apagada.

@@ -113,3 +113,28 @@ export const jefeParaCalculo = async ({ partidaId, valor, nombre, liga = null, g
   if (!real?.length) return null
   return comoJefe(nombre || liga?.name || valor, real, await cargarCalc(gen || 9), random)
 }
+
+// Las fichas detalladas de un jefe cuando la ROM cambia su equipo (evolución por nivel, Pokémon de más…): las de la
+// liga solo valen si la especie es la misma. Para las demás se arma una ficha con lo que sí se sabe de la especie de
+// la ROM: sus estadísticas base (la calculadora de Smogon, que es lo que usa el riesgo), su habilidad (la de la ROM si
+// la cambia), sus tipos, su sprite y lo que lleva y sabe el Pokémon en la ROM. equipoRom es el de comoJefe y
+// ligaPokemon, el de la liga ya ajustado de nivel; el orden es el de la ROM
+export const fichasDeLaRom = (equipoRom, ligaPokemon, { datosCalc = null, random = null, pokedex = {} } = {}) => {
+  const norm = (s = '') => ('' + s).toLowerCase().replace(/[^a-z0-9]/g, '')
+  const libres = [...(ligaPokemon || [])]
+  return (equipoRom || []).map((e) => {
+    // la ficha de la liga de esa misma especie, si queda alguna (cada una se usa una sola vez)
+    const k = libres.findIndex((l) => norm(l.name) === norm(e.name))
+    if (k >= 0) return libres.splice(k, 1)[0]
+    const sp = datosCalc?.porId?.[norm(e.name)]
+    const hueco = e.hueco || 0
+    const habilidad = (random?.cambiaHabilidades && random.habilidad(e.name, hueco)) || sp?.habilidades?.[hueco] || sp?.habilidades?.[0] || null
+    const dex = pokedex?.[norm(e.name)] || pokedex?.[norm(String(e.name).replace(/-.*/, ''))]
+    return {
+      ...e,
+      stats: sp?.base || {},
+      ...(habilidad ? { ability: { name: habilidad } } : {}),
+      ...(dex?.imgId ? { imgId: dex.imgId } : {})
+    }
+  })
+}

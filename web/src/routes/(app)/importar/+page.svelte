@@ -65,7 +65,7 @@
   }
   const info = (especie) => pkdx?.aliasMap?.[norm(especie)] || pkdx?.nameMap?.[norm(especie)]
   const sprite = (p) => {
-    const i = info(p.especie)
+    const i = info(p.aliasForma || p.especie)
     return i?.imgId ? `/assets/img/pokemon/${p.variocolor ? 'shiny' : 'base'}-${i.imgId}.png` : `/assets/img/pokemon/base-${p.numero}.png`
   }
 
@@ -225,7 +225,7 @@
               <img src={sprite(p)} alt="" />
               <div>
                 <b>{p.mote}</b>
-                <span>{info(p.especie)?.name || p.especie} · {es ? 'Nv.' : 'Lv.'} {p.nivel}{p.variocolor ? ' ✨' : ''}</span>
+                <span>{info(p.aliasForma || p.especie)?.name || p.especie} · {es ? 'Nv.' : 'Lv.'} {p.nivel}{p.variocolor ? ' ✨' : ''}</span>
                 {#if p.psMax}
                   <span class="lx-ps"><i style="width:{Math.round((p.ps / p.psMax) * 100)}%" /></span>
                 {/if}

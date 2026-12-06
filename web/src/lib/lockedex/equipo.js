@@ -248,6 +248,7 @@ const ficha = (pkdx, encuentro, sav, objs = null) => ({
   nombre: encuentro?.nickname || sav?.mote || pkdx?.name || encuentro?.pokemon,
   alias: pkdx?.alias || encuentro?.pokemon,
   especie: sav?.especie || encuentro?.pokemon,
+  forma: sav?.forma,
   types: pkdx?.types || [],
   imgId: pkdx?.imgId,
   sprite: pkdx?.sprite,
@@ -268,6 +269,9 @@ const ficha = (pkdx, encuentro, sav, objs = null) => ({
 export const equipoCompleto = async (partida, resumen) => {
   const datos = await fetchData()
   const busca = (alias) => datos?.aliasMap?.[norm(alias)] || datos?.nameMap?.[norm(alias)]
+  // Con forma alternativa (Rotom con electrodoméstico, Wormadam, Giratina Origen…) valen los datos de su forma: tipos,
+  // stats, habilidades y sprite. Si la Pokédex no la tiene, se queda la de la especie (sav/formas.js)
+  const buscaForma = (s, alias) => (s?.aliasForma && busca(s.aliasForma)) || busca(alias)
   const sav = leerSavGuardado(partida.id)
   const candidatos = sav ? [...sav.equipo, ...(sav.cajas || [])] : []
   const usados = new Set()
@@ -280,7 +284,7 @@ export const equipoCompleto = async (partida, resumen) => {
   if (!base.length && sav?.equipo?.length) {
     return {
       fuente: 'sav',
-      miembros: sav.equipo.map((s) => ficha(busca(s.especie), null, s, objs))
+      miembros: sav.equipo.map((s) => ficha(buscaForma(s, s.especie), null, s, objs))
     }
   }
 
@@ -293,7 +297,7 @@ export const equipoCompleto = async (partida, resumen) => {
   const miembros = base.slice(0, fuente === 'caja' ? 12 : 6).map((e) => {
     const s = emparejar(e, candidatos, usados)
     if (s) usados.add(s)
-    return ficha(busca(e.pokemon), e, s, objs)
+    return ficha(buscaForma(s, e.pokemon), e, s, objs)
   })
   return { fuente, miembros, sav }
 }

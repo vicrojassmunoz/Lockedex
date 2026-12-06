@@ -102,7 +102,7 @@
   $: infoRun = elegido && !elegido.huevo ? enRun.get(elegido) : null
   // el sprite grande de la ficha (reactivo: la Pokédex llega después)
   $: sprite = (x) => {
-    const p = pk(x.especie)
+    const p = pk(x.aliasForma || x.especie)
     return p ? createImgUrl(p, { shiny: x.variocolor, ext: 'png' }) : UNOWN
   }
   // Cómo evoluciona (3.ª gen: la tabla del juego con los cambios de la ROM aleatoria)
@@ -172,7 +172,7 @@
         <img class="lx-cj-det-img" src={sprite(elegido)} alt="" />
         <h3>{elegido.mote}</h3>
         {#if esElInicial(inicial, elegido)}<span class="lx-cj-inicial lx-cj-inicial-ficha" title={tituloInicial}>{t('Inicial', 'Starter')}</span>{/if}
-        <p class="lx-cj-esp">{nombreEsp(elegido.especie)}{elegido.variocolor ? ' ✦' : ''}{elegido.naturaleza ? ` · ${traducirNombre(elegido.naturaleza.charAt(0).toUpperCase() + elegido.naturaleza.slice(1))}` : ''}</p>
+        <p class="lx-cj-esp">{nombreEsp(elegido.aliasForma || elegido.especie)}{elegido.variocolor ? ' ✦' : ''}{elegido.naturaleza ? ` · ${traducirNombre(elegido.naturaleza.charAt(0).toUpperCase() + elegido.naturaleza.slice(1))}` : ''}</p>
         <p class="lx-cj-run">
           {#if infoRun}
             {infoRun.muerto ? '✝ ' : ''}{t('En la run', 'In your run')}: {traducirNombre(infoRun.e.lugar === 'Starter' ? t('Inicial', 'Starter') : infoRun.e.lugar)} · {infoRun.e.cambio && !infoRun.muerto ? (infoRun.e.cambio.tipo === 'huevo' ? t('Salió de un huevo', 'Hatched from an egg') : t('Intercambio Prodigioso', 'Wonder Trade')) : t(...(NOMBRE_ESTADO[+infoRun.e.status] || ['—']))}

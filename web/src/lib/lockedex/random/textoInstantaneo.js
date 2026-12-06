@@ -1,4 +1,5 @@
-// Texto instantáneo en RojoFuego, VerdeHoja y Esmeralda.
+// Texto instantáneo en RojoFuego, VerdeHoja, Esmeralda, Rubí y Zafiro (estos dos, al final de este archivo: su motor
+// de texto es otro).
 //
 // El juego pinta el texto en RunTextPrinters (pret/pokefirered, text_printer.c): una letra por fotograma como
 // mucho, aun en «Rápido». Poner la velocidad a 0 no sirve: AddTextPrinter pinta entonces todo de golpe y apaga la
@@ -54,9 +55,104 @@ export const buscarTextoGradual = (b) => {
   return out.length === 1 ? out[0] : null
 }
 
+// RUBÍ Y ZAFIRO (pret/pokeruby, text.c). No tienen RunTextPrinters: cada caja es una «struct Window» y la rutina
+// UpdateWindowText pinta UNA letra por llamada (una por fotograma). Al acabar la letra, su rama «por defecto» pone el
+// estado CHAR_DELAY y el contador de espera con GetTextDelay(win), que devuelve 6, 3 o 1 según la velocidad (la tabla
+// sTextSpeedDelays) y siempre 3 si PlayerCanInterruptDelay es falso (autoscroll, combate o concurso por cable).
+// Un 1 solo sale con la velocidad en «Rápido» y sin cable, así que es la señal buena: no se mira el byte de opciones.
+// El parche reescribe GetTextDelay, en su mismo sitio (44 bytes, literales incluidos): cuando iba a devolver 1, en
+// vez de volver a la llamada (que guardaría el 1 y esperaría un fotograma) vuelve a otra dirección de la misma
+// UpdateWindowText: la que pone el estado NORMAL y pinta la letra siguiente, justo lo que el juego haría al fotograma
+// siguiente al agotarse la espera. Así, con «Rápido», se pinta seguido hasta que el texto pide otra cosa (pausa,
+// pulsación, desplazamiento o fin), que salen de la rama del estado como siempre. Con «Lento», «Normal» o en
+// cable vuelve como siempre. El contador de espera queda sin tocar, y no importa: el estado es NORMAL y quien lo
+// necesita (pausas, esperas de botón) lo escribe antes de usarlo.
+// Rubí (Rev 1) y Zafiro (Rev 0) españolas tienen las mismas direcciones. Para otras versiones se busca por forma.
+const FIRMA_RS = hex('00 b5 .. .. .. .. 00 06 00 28 0b d0 03 49 04 48 00 7d 40 07 40 0f 40 18 00 78 04 e0 .. .. .. .. .. .. .. .. 03 20 02 bc 08 47')
+// el principio de PlayerCanInterruptDelay: push {lr}; movs r1,#1; ldr r0,[pc,..]; ldrb r0,[r0]; cmp r0,#2
+const PRINCIPIO_PUEDE_INTERRUMPIR = hex('00 b5 01 21 .. 48 00 78 02 28')
+// lo que rodea a la llamada de UpdateWindowText: «movs r0,#3; strh r0,[r4,#22]; adds r0,r4,#0; bl GetTextDelay;
+// strb r0,[r4,#13]; movs r0,#0; pop {r4}»
+const ANTES_LLAMADA = hex('03 20 e0 82 20 1c')
+const DESPUES_LLAMADA = hex('60 73 00 20 10 bc')
+// el bloque de destino: «movs r0,#2; strh r0,[r4,#22]; b ...», y allí «adds r0,r4,#0; bl PrintNextChar; ldrh r0,[r4,#22]»
+const BLOQUE_NORMAL = hex('02 20 e0 82')
+const coincide = (b, o, f) => o >= 0 && o + f.length <= b.length && f.every((x, k) => x === null || b[o + k] === x)
+
+export const buscarTextoGradualRS = (b) => {
+  const hallados = []
+  for (let i = b.indexOf(FIRMA_RS[0]); i !== -1 && i + FIRMA_RS.length <= b.length; i = b.indexOf(FIRMA_RS[0], i + 1)) {
+    if (i % 4 || !coincide(b, i, FIRMA_RS)) continue
+    const puede = destinoBl(b, i + 2)
+    const tabla = u32(b, i + 0x1c)
+    const ajustes = u32(b, i + 0x20)
+    // la tabla de esperas es 6, 3, 1 (lento, normal, rápido) y el literal de las opciones apunta a la RAM
+    if (puede === null || !coincide(b, puede, PRINCIPIO_PUEDE_INTERRUMPIR) || tabla >>> 24 !== 8 || ajustes >>> 24 !== 2) continue
+    if (b[tabla - 0x08000000] !== 6 || b[tabla - 0x08000000 + 1] !== 3 || b[tabla - 0x08000000 + 2] !== 1) continue
+    hallados.push({ o: i, n: 44, tipo: 'rs', tabla, ajustes })
+  }
+  if (hallados.length !== 1) return null
+  const g = hallados[0]
+  // un único llamador: ninguna otra llamada ni puntero a GetTextDelay, porque el parche cambia adónde vuelve
+  let llamada = -1
+  for (let p = 0; p + 4 <= b.length; p += 2) {
+    if ((b[p + 1] & 0xf8) !== 0xf0 || destinoBl(b, p) !== g.o) continue
+    if (llamada !== -1) return null
+    llamada = p
+  }
+  const puntero = (0x08000000 + g.o + 1) >>> 0
+  for (let p = 0; p + 4 <= b.length; p += 4) if (u32(b, p) === puntero) return null
+  if (llamada === -1 || !coincide(b, llamada - 6, ANTES_LLAMADA) || !coincide(b, llamada + 4, DESPUES_LLAMADA)) return null
+  // el bloque NORMAL de la misma rutina, el más cercano por detrás de la llamada, que salta a «adds r0,r4,#0; bl; ldrh r0,[r4,#22]»
+  for (let d = llamada - 2; d >= llamada - 0xf0; d -= 2) {
+    if (!coincide(b, d, BLOQUE_NORMAL) || (b[d + 5] & 0xf8) !== 0xe0) continue
+    let salto = u16(b, d + 4) & 0x7ff
+    if (salto & 0x400) salto -= 0x800
+    const sigue = d + 4 + 4 + salto * 2
+    if (b[sigue] !== 0x20 || b[sigue + 1] !== 0x1c || destinoBl(b, sigue + 2) === null || u16(b, sigue + 6) !== 0x8ae0) continue
+    const retorno = llamada + 4 - d // cuánto hay que restar a la dirección de vuelta (la que sigue al «bl»)
+    if (retorno > 255) return null
+    return { ...g, retorno }
+  }
+  return null
+}
+
+// La rutina nueva de Rubí y Zafiro (Thumb), 44 bytes. r2 guarda la dirección de vuelta (PlayerCanInterruptDelay solo
+// usa r0 y r1) y se devuelve con «bx r2», así no hace falta pila ni literal para el destino.
+export const rutinaNuevaRS = ({ o, n, tabla, ajustes, retorno }, rom) => {
+  const bl = [u16(rom, o + 2), u16(rom, o + 4)] // la llamada a PlayerCanInterruptDelay, en el mismo sitio
+  const h = [
+    0x4672, // mov r2, lr
+    bl[0], bl[1], // bl PlayerCanInterruptDelay
+    0x0600, // lsls r0, r0, #24 (y pone la bandera Z)
+    0xd000 | 10, // beq sin_interrupcion
+    0x4900 | 6, // ldr r1, =tabla de esperas
+    0x4800 | 6, // ldr r0, =opciones guardadas
+    0x7d00, // ldrb r0, [r0, #20]
+    0x0740, // lsls r0, r0, #29
+    0x0f40, // lsrs r0, r0, #29
+    0x1840, // adds r0, r0, r1
+    0x7800, // ldrb r0, [r0]  -> la espera
+    0x2801, // cmp r0, #1
+    0xd100, // bne +0 (se salta la resta)
+    0x3a00 | retorno, // subs r2, #retorno: vuelve al bloque NORMAL de UpdateWindowText
+    0x4710, // bx r2
+    0x2003, // sin_interrupcion: movs r0, #3
+    0x4710 // bx r2
+  ]
+  const out = new Uint8Array(n)
+  h.forEach((x, k) => out.set([x & 0xff, x >> 8], k * 2))
+  const lit = (v, k) => out.set([v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, v >>> 24], k)
+  lit(tabla, 36)
+  lit(ajustes, 40)
+  return out
+}
+
 // La rutina nueva (Thumb). struct TextPrinter, 0x24 bytes: +0x04 ventana, +0x10 función de aviso, +0x1B activa,
 // +0x1D velocidad. r4 = impresora, r5 = las que quedan, r6 = ¿ha pintado algo?, r7 = tope de letras por fotograma
-export const rutinaNueva = ({ o, n, pintar, copiar, aviso, impresoras, guardia = null }) => {
+export const rutinaNueva = (datos, rom) => {
+  if (datos.tipo === 'rs') return rutinaNuevaRS(datos, rom)
+  const { o, n, pintar, copiar, aviso, impresoras, guardia = null } = datos
   const codigo = [] // medias palabras
   const etiquetas = {}
   const saltos = []

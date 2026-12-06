@@ -320,7 +320,7 @@ export const NIVELES_VARIOCOLOR = 7
 export const umbralVariocolor = (nivel) => 8 << Math.max(0, Math.min(NIVELES_VARIOCOLOR, nivel | 0))
 export const mejorasDisponibles = (analisis) => {
   // (la tabla del PC es igual en toda la 3.ª gen; en Rubí y Zafiro, como en Esmeralda: el gasto de MT y el variocolor
-  // salen con el mismo código compilado, pero el texto instantáneo no: su rutina es otra y no hay firma)
+  // salen con el mismo código compilado; el texto instantáneo tiene su propia firma, porque su motor de texto es otro)
   const pc = !!(['frlg', 'e', 'rs'].includes(analisis?.juego?.familia) && analisis.objetoPC && analisis.libre)
   return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, textoInstantaneo: !!analisis?.textoGradual, variocolores: !!analisis?.variocolor, movimientos: analisis?.tablaMovs !== null && analisis?.tablaMovs !== undefined }
 }
@@ -415,7 +415,7 @@ export const aplicarMejoras = (b, analisis, mejoras = {}, datos = null) => {
   }
   if (mejoras.textoInstantaneo) {
     if (analisis.textoGradual) {
-      b.set(rutinaNueva(analisis.textoGradual), analisis.textoGradual.o)
+      b.set(rutinaNueva(analisis.textoGradual, b), analisis.textoGradual.o)
       hechas.textoInstantaneo = true
     } else avisos.push(tx('No encuentro en esta ROM la rutina que pinta el texto: irá como siempre.', 'Cannot find the text printing routine in this ROM: text will work as usual.'))
   }
