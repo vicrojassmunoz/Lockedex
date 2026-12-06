@@ -9,7 +9,7 @@
   import { idioma, traducirNombre } from './idioma.js'
   import ListaEvoIntercambio from './ListaEvoIntercambio.svelte'
   import Opcion from './random/Opcion.svelte'
-  import { leerRandom } from './random/registro.js'
+  import { leerRandom, leerMejoras } from './random/registro.js'
 
   export let id = ''
   export let borrador = false
@@ -18,7 +18,7 @@
   // se aleatorizó. En una run que ya tiene su ROM de Lockedex pasa lo mismo; con una ROM de otro randomizer, se ponen a mano
   export let ocultas = []
   const DE_LA_ROM = ['entrenadoresAleatorios', 'nivelesJefes', 'datosAleatorios']
-  $: sinPedir = borrador ? ocultas : !!id && leerRandom(id) ? DE_LA_ROM : []
+  $: sinPedir = borrador ? ocultas : !id ? [] : leerRandom(id) ? DE_LA_ROM : leerMejoras(id)?.mejoras?.dificultad ? ['nivelesJefes'] : []
 
   const dispatch = createEventDispatcher()
   const es = idioma() === 'es'
