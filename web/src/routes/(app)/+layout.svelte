@@ -13,6 +13,7 @@
 
   import Modal from 'svelte-simple-modal'
   import EscenasSav from '$lib/lockedex/EscenasSav.svelte'
+  import AvisoLogros from '$lib/lockedex/AvisoLogros.svelte'
   import deferStyles from '$lib/utils/defer-styles'
 
   // Reactivo: así la cabecera correcta aparece también al navegar sin recargar
@@ -83,4 +84,5 @@
   {/if}
   <slot />
   <EscenasSav />
+  <AvisoLogros />
 </Modal>

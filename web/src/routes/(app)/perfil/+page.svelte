@@ -8,11 +8,11 @@
   import avatares from '$lib/lockedex/avatares.js'
   import { actualizarEquipo } from '$lib/components/icons/sprites.js'
   import Games from '$lib/data/games.json'
-  import { leerPartidas, leerPartida, cargarRutas, resumirPartida } from '$lib/lockedex/partida.js'
-  import { idioma, traducirNombre } from '$lib/lockedex/idioma.js'
-  import { leerReglas } from '$lib/lockedex/reglas.js'
+  import { idioma } from '$lib/lockedex/idioma.js'
   import { nombreJuego } from '$lib/lockedex/juegos.js'
-  import { leerEstado, leerHistorial } from '$lib/lockedex/derrotas.js'
+  import { registrarLogros } from '$lib/lockedex/logros.js'
+  import { calcularPerfil } from '$lib/lockedex/perfilDatos.js'
+  import { estadoPersonaje } from '$lib/lockedex/personajes.js'
 
   const es = idioma() === 'es'
   const CLAVE = 'lockedex.perfil'
@@ -48,113 +48,27 @@
 
   let fallo = false
   let estJuegos = []
+  let partidas = [] // una por run, para saber qué personajes están desbloqueados
+  let info = null // personaje bloqueado que se acaba de pulsar: enseña cómo conseguirlo
   const calcular = async () => {
-    const lista = leerPartidas()
-    // Cada run por separado: si una falla, se salta y el resto se muestra
-    const resultados = await Promise.all(
-      lista.map(async (p) => {
-        try {
-          const completa = leerPartida(p.id)
-          if (!completa) return null
-          const rutas = await cargarRutas(completa?.info?.lid)
-          return { ...completa, resumen: resumirPartida(completa, Array.isArray(rutas) ? rutas : []) }
-        } catch (e) {
-          console.error('[perfil] run ignorada', p.id, e)
-          return null
-        }
-      })
-    )
-    runs = resultados.filter(Boolean)
-    runs.sort((a, b) => b.actualizada - a.actualizada)
-
-    const muertes = runs.flatMap((r) => r.resumen.muertos.map((m) => ({ ...m, run: r })))
-    const asesinos = {}
-    for (const m of muertes) {
-      const d = m.death || {}
-      let quien = null
-      // { type, trainer: { name } } (o { tab, result } en las muertes apuntadas con versiones antiguas)
-      const tipo = d.type || d.tab
-      // Con nombre y apellidos cuando se apuntó: «Misty», «Cazabichos Rick», «Rattata salvaje»
-      const nombreDe = (o) => (typeof o === 'string' ? o : o?.name || null)
-      if (tipo === 'boss') quien = d.trainer?.name || d.result?.name || d.result?.boss || (typeof d.result === 'string' ? d.result : null)
-      else if (tipo === 'trainer') quien = nombreDe(d.trainer) || (es ? 'Entrenadores de ruta' : 'Route trainers')
-      else if (tipo === 'encounter') quien = nombreDe(d.opponent) ? (es ? `${traducirNombre(nombreDe(d.opponent))} salvaje` : `Wild ${nombreDe(d.opponent)}`) : es ? 'Pokémon salvajes' : 'Wild Pokémon'
-      if (quien) asesinos[quien] = (asesinos[quien] || 0) + 1
-    }
-    // Derrotas contra jefes (las de la run actual y las de intentos anteriores) también cuentan como verdugo
-    const derrotasDe = (r) => [...leerEstado(r.id).derrotas, ...leerHistorial(r.id).map((h) => h.fin).filter(Boolean)]
-    for (const r of runs)
-      for (const d of derrotasDe(r)) if (d?.jefe?.nombre) asesinos[d.jefe.nombre] = (asesinos[d.jefe.nombre] || 0) + 1
-    const perdidas = runs.reduce((a, r) => a + leerHistorial(r.id).filter((h) => h.fin).length + (leerEstado(r.id).fin ? 1 : 0), 0)
-    const levantado = runs.some((r) => leerHistorial(r.id).some((h) => h.fin))
-    const topAsesino = Object.entries(asesinos).sort((a, b) => b[1] - a[1])[0]
-    const capturas = runs.reduce((a, r) => a + r.resumen.encuentros.filter((e) => [1, 2, 3, 5, 6].includes(+e.status)).length, 0)
-    const muertos = muertes.length
-    const completadas = runs.filter((r) => r.resumen.campeon).length
-    const medallas = runs.reduce((a, r) => a + r.resumen.medallas, 0)
-    const intentos = runs.reduce((a, r) => a + (r.intentos || 1), 0)
-    const sinMuertes = runs.some((r) => r.resumen.campeon && !r.resumen.muertos.length)
-    const juegos = new Set(runs.map((r) => r.info?.titulo)).size
-    const variocolor = runs.some((r) => r.resumen.encuentros.some((e) => +e.status === 6))
-    const todasMedallas = runs.some((r) => r.resumen.totalMedallas && r.resumen.medallas >= r.resumen.totalMedallas)
-    const equipoCompleto = runs.some((r) => (r.resumen.equipo || []).length >= 6)
-    const jefesVencidos = runs.reduce((a, r) => a + (r.resumen.jefes || []).filter((j) => j.derrotado).length, 0)
-    const randomlocke = runs.some((r) => {
-      try {
-        return !!leerReglas(r.id)?.randomlocke
-      } catch {
-        return false
-      }
-    })
-
-    // Estadísticas por juego: todas las runs de un mismo juego juntas
-    const porJuego = {}
-    for (const r of runs) {
-      const k = r.juego || r.info?.titulo
-      const g = (porJuego[k] ||= { juego: r.juego, titulo: r.info?.titulo || r.juego, runs: 0, intentos: 0, capturas: 0, muertos: 0, ligas: 0, medallas: 0, total: r.resumen.totalMedallas || 0 })
-      g.runs++
-      g.intentos += r.intentos || 1
-      g.capturas += r.resumen.encuentros.filter((e) => [1, 2, 3, 5, 6].includes(+e.status)).length
-      g.muertos += r.resumen.muertos.length
-      g.ligas += r.resumen.campeon ? 1 : 0
-      g.medallas = Math.max(g.medallas, r.resumen.medallas)
-      g.derrotas = (g.derrotas || 0) + leerEstado(r.id).derrotas.length + leerHistorial(r.id).reduce((n, h) => n + (h.derrotas || 0), 0)
-    }
-    estJuegos = Object.values(porJuego).sort((a, b) => b.runs - a.runs || b.capturas - a.capturas)
-
-    est = {
-      runs: runs.length,
-      completadas,
-      capturas,
-      muertos,
-      supervivencia: capturas ? Math.round(((capturas - muertos) / capturas) * 100) : 0,
-      medallas,
-      intentos,
-      perdidas,
-      topAsesino,
-      juegos,
-      // Cada logro con el sprite de un objeto de los juegos (/lx/objetos); en gris hasta conseguirlo
-      logros: [
-        { ok: runs.length >= 1, sprite: 'poke-ball', es: 'Primeros pasos', en: 'First steps', d: es ? 'Empieza tu primera run' : 'Start your first run' },
-        { ok: medallas >= 8, sprite: 'medalla-trueno', es: 'Coleccionista', en: 'Collector', d: es ? 'Consigue 8 medallas en total' : 'Earn 8 badges in total' },
-        { ok: todasMedallas, sprite: 'pepita', es: 'Ocho de ocho', en: 'Full set', d: es ? 'Todas las medallas de un juego en una misma run' : 'All badges of a game in a single run' },
-        { ok: completadas >= 1, sprite: 'champion-ribbon', es: 'Campeón', en: 'Champion', d: es ? 'Completa una run' : 'Complete a run' },
-        { ok: sinMuertes, sprite: 'master-ball', es: 'Intocable', en: 'Untouchable', d: es ? 'Gana una run sin muertes' : 'Win a run with no deaths' },
-        { ok: jefesVencidos >= 25, sprite: 'ataque-x', es: 'Cazajefes', en: 'Boss hunter', d: es ? 'Vence a 25 jefes en total' : 'Beat 25 bosses in total' },
-        { ok: equipoCompleto, sprite: 'super-ball', es: 'Equipo completo', en: 'Full party', d: es ? 'Ten 6 Pokémon en el equipo de una run' : 'Have 6 Pokémon in a run party' },
-        { ok: capturas >= 100, sprite: 'pokedex', es: 'Pokédex andante', en: 'Walking Pokédex', d: es ? 'Captura 100 Pokémon' : 'Catch 100 Pokémon' },
-        { ok: variocolor, sprite: 'shiny-charm', es: '¡Brilla!', en: 'Shiny!', d: es ? 'Encuentra un Pokémon variocolor' : 'Find a shiny Pokémon' },
-        { ok: juegos >= 3, sprite: 'mapa-pared', es: 'Trotamundos', en: 'Globetrotter', d: es ? 'Juega en 3 juegos distintos' : 'Play 3 different games' },
-        { ok: runs.length >= 5, sprite: 'ultra-ball', es: 'Veterano', en: 'Veteran', d: es ? 'Ten 5 runs' : 'Have 5 runs' },
-        { ok: randomlocke, sprite: 'estuche-monedas', es: 'A la suerte', en: 'Luck of the draw', d: es ? 'Juega una run Randomlocke' : 'Play a Randomlocke run' },
-        { ok: capturas >= 20 && capturas - muertos >= capturas * 0.8, sprite: 'restaurar-todo', es: 'Superviviente', en: 'Survivor', d: es ? '80 % de supervivencia con 20 capturas o más' : '80% survival with 20+ catches' },
-        { ok: levantado, sprite: 'restaurar-todo', es: 'Levántate', en: 'Get back up', d: es ? 'Pierde una run y empieza un nuevo intento' : 'Lose a run and start a new attempt' },
-        { ok: intentos >= 10, sprite: 'revivir', es: 'Cabezota', en: 'Stubborn', d: es ? 'Suma 10 intentos' : 'Reach 10 attempts' },
-        { ok: muertos >= 50, sprite: 'lapida', es: 'Sepulturero', en: 'Gravedigger', d: es ? '50 Pokémon en el cementerio' : '50 Pokémon in the graveyard' }
-      ]
-    }
+    const r = await calcularPerfil(es)
+    runs = r.runs
+    est = r.est
+    estJuegos = r.estJuegos
+    partidas = r.partidas
+    registrarLogros(est.logros) // apunta la fecha y encola el aviso de los nuevos
   }
 
+  // Estado de cada personaje. El que ya tienes puesto sigue disponible aunque su regla no se cumpla
+  // (así, al activar los bloqueos nadie pierde la foto que usaba).
+  $: estados = Object.fromEntries(avatares.flatMap((g) => g.avatares).map((a) => [a.id, estadoPersonaje(a.id, partidas, es)]))
+  const pulsar = (a) => {
+    const e = estados[a.id]
+    if (e.ok || a.id === perfil.avatar) {
+      info = null
+      elegir(a.id)
+    } else info = { nombre: a.nombre, id: a.id, texto: e.texto }
+  }
   const elegir = (id) => {
     perfil.avatar = id
     guardar()
@@ -191,13 +105,30 @@
   {#if eligiendo}
     <section class="lx-panel">
       <h2>{es ? 'Elige tu foto' : 'Pick your picture'}</h2>
+      {#if info}
+        <div class="lx-cartel" role="status">
+          <img src={img(info.id)} alt="" />
+          <div>
+            <b>🔒 {info.nombre}</b>
+            <span>{es ? 'Para desbloquearlo:' : 'To unlock:'} {info.texto}</span>
+          </div>
+          <button on:click={() => (info = null)} aria-label={es ? 'Cerrar' : 'Close'}>✕</button>
+        </div>
+      {/if}
       {#each avatares as g}
         <h3>{g.region}</h3>
         <div class="lx-rejilla">
           {#each g.avatares as a}
-            <button class:lx-sel={a.id === perfil.avatar} on:click={() => elegir(a.id)} title={a.nombre}>
+            {@const e = estados[a.id]}
+            <button
+              class:lx-sel={a.id === perfil.avatar}
+              class:lx-bloq={!e.ok && a.id !== perfil.avatar}
+              on:click={() => pulsar(a)}
+              title={e.ok && !e.pendiente ? a.nombre : `${a.nombre} · ${e.texto}`}
+            >
               <img src={img(a.id)} alt={a.nombre} loading="lazy" />
               <span>{a.nombre}</span>
+              {#if !e.ok && a.id !== perfil.avatar}<em class="lx-candado">🔒</em>{:else if e.pendiente}<em class="lx-candado lx-pronto" title={es ? 'Su logro llegará pronto' : 'Its achievement is coming soon'}>◌</em>{/if}
             </button>
           {/each}
         </div>
@@ -232,10 +163,20 @@
       <h2>{es ? 'Logros' : 'Achievements'}</h2>
       <div class="lx-logros">
         {#each est.logros as l}
-          <div class:lx-conseguido={l.ok} title={l.d}>
-            <img class="lx-logro-sprite" src="/lx/objetos/{l.sprite}.png" alt="" />
-            <b>{es ? l.es : l.en}</b>
-            <span>{l.d}</span>
+          <div class:lx-conseguido={l.ok} title={l.oculto && !l.ok ? (es ? 'Logro oculto' : 'Hidden achievement') : l.ok && l.fecha ? `${l.d} · ${new Date(l.fecha).toLocaleDateString(es ? 'es-ES' : 'en-GB')}` : l.d}>
+            {#if l.oculto && !l.ok}
+              <img class="lx-logro-sprite" src="/lx/objetos/{l.sprite}.png" alt="" style="filter: brightness(0) opacity(0.35)" />
+              <b>???</b>
+              <span>{es ? 'Logro oculto' : 'Hidden achievement'}</span>
+            {:else}
+              <img class="lx-logro-sprite" src="/lx/objetos/{l.sprite}.png" alt="" />
+              <b>{es ? l.es : l.en}</b>
+              <span>{l.d}</span>
+            {/if}
+            {#if !l.ok && l.meta > 1}
+              <em class="lx-barra"><em style="width:{l.progreso * 100}%"></em></em>
+              <small>{l.valor}/{l.meta}</small>
+            {/if}
           </div>
         {/each}
       </div>
@@ -480,6 +421,7 @@
     gap: 6px;
   }
   .lx-rejilla button {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -489,6 +431,52 @@
   }
   .lx-rejilla button:hover {
     background: rgba(220, 10, 45, 0.08);
+  }
+  /* Personajes bloqueados: en gris, con candado; al pulsar sale el cartel con lo que hay que hacer */
+  .lx-rejilla .lx-bloq img {
+    filter: grayscale(1) brightness(0.55);
+  }
+  .lx-rejilla .lx-bloq span {
+    opacity: 0.6;
+  }
+  .lx-candado {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    font-style: normal;
+    font-size: 14px;
+    line-height: 1;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  }
+  .lx-pronto {
+    font-size: 12px;
+    opacity: 0.7;
+  }
+  .lx-cartel {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border: 2px solid var(--lx-tinta);
+    border-radius: var(--lx-radio-sm);
+    background: var(--lx-panel-2);
+  }
+  .lx-cartel img {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    filter: grayscale(1) brightness(0.55);
+  }
+  .lx-cartel div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .lx-cartel b {
+    font-family: 'VT323', monospace;
+    font-size: 22px;
   }
   .lx-rejilla .lx-sel {
     border-color: #dc0a2d;
@@ -619,6 +607,26 @@
   .lx-logros span {
     font-size: 11px;
     opacity: 0.75;
+  }
+  /* Barra de progreso de los logros por conseguir (con em: «.lx-logros div» ya tiene estilo propio) */
+  .lx-logros .lx-barra {
+    display: block;
+    width: 80%;
+    height: 6px;
+    margin-top: 6px;
+    border: 1px solid rgba(0, 0, 0, 0.5);
+    border-radius: 4px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.15);
+  }
+  .lx-logros .lx-barra em {
+    display: block;
+    height: 100%;
+    background: #1b1b1f;
+  }
+  .lx-logros small {
+    font-size: 10px;
+    opacity: 0.8;
   }
   .lx-runs {
     display: flex;
