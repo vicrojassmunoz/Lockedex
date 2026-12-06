@@ -1,3 +1,8 @@
+## Novedades de la 1.60.1
+
+- **Arreglo: objetos al empezar en Diamante, Perla y Platino.** En la 1.60.0, una ROM de DS hecha con esta opción se quedaba con la pantalla en negro tras la intro. Ahora los objetos (99 Repelentes Máximos, 99 Ultra Balls y 999 Caramelos Raros) te los da **tu madre cuando te da las deportivas**, al salir de casa por primera vez, con su propio mensaje.
+- **Qué tienes que hacer:** si creaste una ROM de DS con esa opción en la 1.60.0, **rehazla** (pulsa «Usar su semilla» y crea la ROM de nuevo; la partida se conserva). Las ROM sin esa opción no cambian.
+
 ## Novedades de la 1.60.0
 
 - **Todas las mejoras de comodidad, ya en Diamante, Perla y Platino.** En «Personalizar partida» salen los mismos bloques que en GBA: «Mejoras», «Dificultad» y «Aleatorizar». Con «Aleatorizar» en **No** puedes usar las mejoras y la dificultad sin aleatorizar nada, y la run no se marca como Randomlocke.

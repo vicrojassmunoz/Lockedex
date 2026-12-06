@@ -513,6 +513,7 @@ export const analizarDS = (datosRom, datos = {}) => {
   }
   const variocolor = buscar(() => buscarVariocolorDS(nds, { guiones: idGuiones }))
   const mtInfinitas = buscar(() => buscarGastoMTDS(nds, { guiones: idGuiones }))
+  // Mochila inicial: los objetos llegan con las deportivas de la madre, en Pueblo Hojas (mochilaDS.js)
   const mochila = buscar(() => buscarMochilaInicialDS(nds, { guiones: idGuiones ?? null }))
   const tablaMovs = nds.porRuta(RUTA_WAZA)
   // Texto instantáneo (textoInstantaneoDS.js): null = «no disponible» y la ventana lo deja apagado
@@ -1698,7 +1699,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const objetos = [...(mej.pcObjetos ? [[OBJETOS_MOCHILA_DS.repelenteMaximo, 99], [OBJETOS_MOCHILA_DS.ultraBall, 99]] : []), ...(mej.pcCaramelos ? [[OBJETOS_MOCHILA_DS.carameloRaro, 999]] : [])]
     try {
       if (!an.mochila) throw new Error('sin hallazgo')
-      aplicarMochilaInicialDS(nds, an, an.mochila, objetos, cambiados)
+      aplicarMochilaInicialDS(nds, an, an.mochila, objetos, cambiados, { idioma: an.juego.idioma, caracteres: datos?.caracteres })
       if (mej.pcObjetos) mejorasHechas.pcObjetos = true
       if (mej.pcCaramelos) mejorasHechas.pcCaramelos = true
     } catch {
