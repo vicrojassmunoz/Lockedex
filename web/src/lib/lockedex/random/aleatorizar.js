@@ -68,6 +68,7 @@ import {
   especieValida, OBJETOS_PARA_LLEVAR, BALLS_DE_REGALO
 } from './constantes.js'
 import { leerBase, leerEvoluciones, leerAprendizaje, leerEntrenadores, leerEntrenador, pon16, pon32, u16, u32, BASE_ROM, TAM_OBJETO, buscarTodas } from './rom.js'
+import { rutinaNueva } from './textoInstantaneo.js'
 
 // Tabla de tipos de la 3.ª gen: a quién pega fuerte cada tipo (para el triángulo de iniciales)
 const FUERTE = {
@@ -121,7 +122,9 @@ export const AJUSTES_POR_DEFECTO = {
   tiendas: { modo: 'mantener', basicos: true },
   evoluciones: { imposibles: true },
   capturas: { modo: 'mantener', legendarios: false },
-  estaticos: { modo: 'azar', legendarios: true }
+  estaticos: { modo: 'azar', legendarios: true },
+  // Mejoras de comodidad: no aleatorizan nada ni tiran del azar
+  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false }
 }
 
 // El rival coge el inicial del hueco siguiente al tuyo, y en el juego original ese le gana al tuyo (pret:
@@ -233,6 +236,156 @@ export const completarAjustes = (entrada = {}) => {
   if (entrada?.entrenadores && !('jefes' in entrada.entrenadores) && entrada.entrenadores.lideresTipo === false) out.entrenadores.jefes = 'no'
   delete out.entrenadores.lideresTipo
   return out
+}
+
+// Los mismos ajustes con todo lo que sortea (o cambia la partida) quieto: quedan las mejoras de comodidad y las
+// capturas. Es lo que se crea con «Aleatorizar: No»
+export const sinAleatorizar = (ajustesEntrada) => {
+  const a = completarAjustes(ajustesEntrada)
+  const con = (k, v) => ({ ...a[k], ...v })
+  const quieto = (k) => con(k, { modo: 'mantener' })
+  return {
+    ...a,
+    salvajes: con('salvajes', { modo: 'mantener', objeto: false, subirNivel: 0 }),
+    iniciales: con('iniciales', { modo: 'mantener', objeto: false, objetoRegalos: false }),
+    entrenadores: con('entrenadores', { modo: 'mantener', nombres: false, subirNivel: 0, evolucionados: 0, objetos: 'mantener', extraJefes: 0, extraResto: 0 }),
+    tipos: quieto('tipos'),
+    habilidades: quieto('habilidades'),
+    movimientos: quieto('movimientos'),
+    mt: quieto('mt'),
+    tutores: quieto('tutores'),
+    compat: con('compat', { modo: 'mantener', mo: 'original' }),
+    objetosSuelo: quieto('objetosSuelo'),
+    tiendas: quieto('tiendas'),
+    evoluciones: con('evoluciones', { imposibles: false }),
+    estaticos: quieto('estaticos')
+  }
+}
+
+// ¿Los ajustes solo piden mejoras de comodidad? Entonces la ROM no está aleatorizada y la run no se marca. Las
+// capturas más fáciles cuentan como comodidad: no sortean nada
+export const soloMejoras = (ajustesEntrada) => {
+  const a = completarAjustes(ajustesEntrada)
+  const quieto = (k) => a[k].modo === 'mantener'
+  const e = a.entrenadores
+  return (
+    (Object.values(a.mejoras).some(Boolean) || !quieto('capturas')) &&
+    ['salvajes', 'iniciales', 'entrenadores', 'tipos', 'habilidades', 'movimientos', 'mt', 'tutores', 'compat', 'objetosSuelo', 'tiendas', 'estaticos'].every(quieto) &&
+    a.compat.mo === 'original' &&
+    !a.evoluciones.imposibles &&
+    !a.salvajes.objeto &&
+    !+a.salvajes.subirNivel &&
+    !a.iniciales.objeto &&
+    !a.iniciales.objetoRegalos &&
+    !e.nombres &&
+    !+e.subirNivel &&
+    !+e.evolucionados &&
+    !+e.extraJefes &&
+    !+e.extraResto &&
+    e.objetos === 'mantener'
+  )
+}
+
+// Lo que se añade al PC al empezar una partida nueva (en la 3.ª gen un hueco admite 999 de cada cosa)
+const REPELENTE_MAXIMO = 84
+const ULTRA_BALL = 2
+const CARAMELO_RARO = 68
+export const EXTRAS_PC = { pcObjetos: [[REPELENTE_MAXIMO, 99], [ULTRA_BALL, 99]], pcCaramelos: [[CARAMELO_RARO, 999]] }
+// La tabla nueva (hasta cuatro objetos y el final) va cerca del final del espacio libre: los equipos con Pokémon
+// de más lo llenan desde el principio, así que no se pisan y lo aleatorio no cambia de sitio
+export const sitioTablaPC = (analisis) => (analisis.libre ? (analisis.libre.fin - 0x120) & ~15 : null)
+const TAM_TABLA_PC = 32
+
+// Qué mejoras admite esta ROM
+export const mejorasDisponibles = (analisis) => {
+  // (la tabla del PC es igual en toda la 3.ª gen, pero moverla solo está probado en RojoFuego)
+  const pc = !!(analisis?.juego?.familia === 'frlg' && analisis.objetoPC && analisis.libre)
+  return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, textoInstantaneo: !!analisis?.textoGradual }
+}
+
+// La tabla del PC no tiene sitio para más: se escribe otra y se cambia la dirección que usa el juego. Se conserva
+// el objeto que hubiera (la Poción, o lo que le haya tocado en una ROM aleatoria)
+const ponerObjetosPC = (b, analisis, extras) => {
+  const vieja = analisis.objetoPC.o
+  const nueva = sitioTablaPC(analisis)
+  if (b.subarray(nueva, nueva + TAM_TABLA_PC).some((x) => x !== 0xff)) return false
+  const u = (o) => b[o] | (b[o + 1] << 8)
+  const habia = [u(vieja), u(vieja + 2)]
+  const lista = [...(extras.some(([i]) => i === habia[0]) ? [] : [habia]), ...extras, [0, 0]]
+  // las direcciones que apuntan a la tabla (a su principio o, según la edición, a las cantidades)
+  const punteros = []
+  for (let o = 0; o + 4 <= b.length; o += 4) {
+    if (b[o + 3] !== 0x08) continue
+    const d = (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16)) - vieja
+    if (d === 0 || d === 2) punteros.push({ o, d })
+  }
+  if (!punteros.some((p) => p.d === 0)) return false
+  lista.forEach(([i, n], k) => (pon16(b, nueva + k * 4, i), pon16(b, nueva + k * 4 + 2, n)))
+  for (const p of punteros) {
+    const dir = BASE_ROM + nueva + p.d
+    b.set([dir & 0xff, (dir >> 8) & 0xff, (dir >> 16) & 0xff, dir >>> 24], p.o)
+  }
+  return true
+}
+
+// Pone en `b` (la ROM, que se cambia en su sitio) las mejoras pedidas. Devuelve las que ha podido poner y los
+// avisos de las que no
+export const aplicarMejoras = (b, analisis, mejoras = {}) => {
+  const hechas = {}
+  const avisos = []
+  if (mejoras.mtInfinitas) {
+    if (analisis.gastoMT) {
+      // se quita el «bl» que la saca de la mochila: dos «nop» (mov r8, r8)
+      for (const o of analisis.gastoMT) b.set([0xc0, 0x46, 0xc0, 0x46], o)
+      hechas.mtInfinitas = true
+    } else avisos.push(tx('No encuentro en esta ROM dónde se gastan las MT: se gastarán como siempre.', 'Cannot find where TMs are used up in this ROM: they will be used up as usual.'))
+  }
+  const pedidos = Object.keys(EXTRAS_PC).filter((k) => mejoras[k])
+  if (pedidos.length) {
+    if (mejorasDisponibles(analisis).pcObjetos && ponerObjetosPC(b, analisis, pedidos.flatMap((k) => EXTRAS_PC[k]))) for (const k of pedidos) hechas[k] = true
+    else avisos.push(tx('No he podido añadir objetos al PC en esta ROM.', 'Could not add items to the PC in this ROM.'))
+  }
+  if (mejoras.textoInstantaneo) {
+    if (analisis.textoGradual) {
+      b.set(rutinaNueva(analisis.textoGradual), analisis.textoGradual.o)
+      hechas.textoInstantaneo = true
+    } else avisos.push(tx('No encuentro en esta ROM la rutina que pinta el texto: irá como siempre.', 'Cannot find the text printing routine in this ROM: text will work as usual.'))
+  }
+  return { hechas, avisos }
+}
+
+// Las mejoras que esta ROM no admite van apagadas al motor (como lo que DS aún no cambia): unos ajustes
+// heredados de otra ROM no deben dar avisos ni quedar apuntados como puestos
+export const mejorasPosibles = (ajustes, analisis) => {
+  const hay = mejorasDisponibles(analisis)
+  return { ...ajustes, mejoras: Object.fromEntries(Object.entries(completarAjustes(ajustes).mejoras).map(([k, v]) => [k, !!v && !!hay[k]])) }
+}
+
+// Capturas más fáciles: un ratio de captura mínimo (byte 8 de las estadísticas base; 255 es el de Zigzagoon o
+// Caterpie, 45 el de un inicial, 3 el de un legendario). No usa el azar. Devuelve el modo puesto, o null
+const MINIMOS_CAPTURA = { facil: 120, muyFacil: 200, maximo: 255 }
+const subirCapturas = (b, base, especies, esLegendario, capturas) => {
+  const minimo = MINIMOS_CAPTURA[capturas?.modo]
+  if (!minimo) return null
+  for (const i of especies) {
+    if (esLegendario(i) && !capturas.legendarios) continue
+    if (b[base[i].o + 8] < minimo) b[base[i].o + 8] = minimo
+  }
+  return capturas.modo
+}
+
+// La ROM de siempre con las mejoras de comodidad (y las capturas) y nada más
+export const crearRomMejoras = (rom, analisis, ajustesEntrada, datos) => {
+  const ajustes = completarAjustes(ajustesEntrada)
+  const b = new Uint8Array(rom)
+  let capturas = null
+  if (ajustes.capturas.modo !== 'mantener') {
+    exigirDatos({ 'gen3.json': datos?.especies, 'especies.json': datos?.legendarios })
+    const esLegendario = (i) => datos.legendarios.has(datos.especies?.[i]?.p || `#${i}`)
+    capturas = subirCapturas(b, leerBase(b, analisis.base), Array.from({ length: NUM_ESPECIES }, (_, i) => i).filter(especieValida), esLegendario, ajustes.capturas)
+  }
+  const { hechas, avisos } = aplicarMejoras(b, analisis, mejorasPosibles(ajustes, analisis).mejoras)
+  return { rom: b, hechas: { ...hechas, ...(capturas ? { capturas } : {}) }, avisos }
 }
 
 export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
@@ -397,14 +550,8 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     }
   }
 
-  // --- 2b. Capturas más fáciles: un ratio de captura mínimo (byte 8 de las estadísticas base; 255 es el de
-  // Zigzagoon o Caterpie, 45 el de un inicial, 3 el de un legendario). No usa el azar
-  const MINIMO_CAPTURA = { facil: 120, muyFacil: 200, maximo: 255 }[ajustes.capturas?.modo]
-  if (MINIMO_CAPTURA)
-    for (const i of todas) {
-      if (legendario(i) && !ajustes.capturas.legendarios) continue
-      if (b[base[i].o + 8] < MINIMO_CAPTURA) b[base[i].o + 8] = MINIMO_CAPTURA
-    }
+  // --- 2b. Capturas más fáciles (no usa el azar) ---
+  subirCapturas(b, base, todas, legendario, ajustes.capturas)
 
   // --- 3. Movimientos por nivel ---
   const movs = Object.entries(datos.movimientos || {})
@@ -1311,6 +1458,10 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     for (const i of usados) if (i < analisis.objetos.n) nombresObjetos[i] = texto(b.slice(analisis.objetos.tabla + i * TAM_OBJETO, analisis.objetos.tabla + i * TAM_OBJETO + 14), datos.caracteres)
   }
 
+  // --- Mejoras de comodidad ---
+  const mejoras = aplicarMejoras(b, analisis, ajustes.mejoras)
+  avisos.push(...mejoras.avisos)
+
   // --- Registro ---
   const registro = {
     version: 2,
@@ -1342,6 +1493,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   if (dialogos.length) registro.dialogos = dialogos.map((d) => d.cambios)
   if (registroEstaticos.length) registro.estaticos = registroEstaticos
   if (evoNacional) registro.evoNacional = true
+  if (Object.keys(mejoras.hechas).length) registro.mejoras = mejoras.hechas
   if (Object.keys(equipados).length) registro.equipados = equipados
   if (compatCambiada) {
     registro.compat = {}
@@ -1371,6 +1523,8 @@ const texto = (bytes, tabla) => {
   return s.trim()
 }
 
+const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', textoInstantaneo: 'texto instantáneo' }
+
 // Registro en texto, para guardarlo junto a la ROM
 export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nombreMov = (id) => `#${id}`) => {
   const obj = (i) => r.nombresObjetos?.[i] || `#${i}`
@@ -1378,6 +1532,8 @@ export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nom
   const L = []
   L.push(`Lockedex · Randomizer`, `${r.juego.nombre} (${r.juego.codigo}, ${r.juego.idioma}) · semilla ${r.semilla}`, `Generado el ${new Date(r.fecha).toLocaleString('es-ES')}`, '')
   for (const a of r.avisos || []) L.push(`Aviso: ${a}`)
+  const mejoras = Object.keys(r.mejoras || {}).map((k) => NOMBRES_MEJORAS[k]).filter(Boolean)
+  if (mejoras.length) L.push(`Mejoras: ${mejoras.join(', ')}`)
   if (r.equipados) {
     L.push('', '== OBJETOS QUE LLEVAN ==')
     if (r.equipados.inicial) L.push(`Tu inicial: ${obj(r.equipados.inicial)}`)

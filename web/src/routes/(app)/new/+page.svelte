@@ -269,7 +269,7 @@
       <div class="lx-nr-opciones" role="radiogroup">
         <button role="radio" aria-checked={origenRom === 'lockedex' && juegoConRandomizer} class:lx-on={origenRom === 'lockedex' && juegoConRandomizer} disabled={!!selected && !juegoConRandomizer} on:click={() => (origenRom = 'lockedex')}>
           <b>{es ? 'Crearla con Lockedex' : 'Make it with Lockedex'}</b>
-          <small>{es ? 'Al crear la partida se abre el Randomizer: eliges tu ROM original y qué cambia. Lockedex sabrá qué sale en cada zona y qué llevan los jefes.' : 'The Randomizer opens when the run is created: pick your original ROM and what changes. Lockedex will know every area and boss team.'}</small>
+          <small>{es ? 'Al crear la partida se abre «Personalizar partida»: eliges tu ROM original y qué cambia. Lockedex sabrá qué sale en cada zona y qué llevan los jefes.' : '“Customize run” opens when the run is created: pick your original ROM and what changes. Lockedex will know every area and boss team.'}</small>
         </button>
         <button role="radio" aria-checked={origenRom === 'otra' || (!!selected && !juegoConRandomizer)} class:lx-on={origenRom === 'otra' || (!!selected && !juegoConRandomizer)} on:click={() => (origenRom = 'otra')}>
           <b>{es ? 'Ya tengo una ROM aleatoria' : 'I already have a random ROM'}</b>

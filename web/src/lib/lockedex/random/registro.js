@@ -26,6 +26,19 @@ export const guardarRandom = (id, r) => {
   }
 }
 export const borrarRandom = (id) => localStorage.removeItem(clave(id))
+// La ROM solo con mejoras de comodidad (sin aleatorizar) va aparte, para que nada la tome por aleatoria: aquí solo
+// se apunta qué archivo es y qué lleva
+const claveMejoras = (id) => `lockedex.mejoras.${id}`
+export const leerMejoras = (id) => {
+  if (typeof localStorage === 'undefined' || !id) return null
+  try {
+    return JSON.parse(localStorage.getItem(claveMejoras(id)) || 'null')
+  } catch {
+    return null
+  }
+}
+export const guardarMejoras = (id, m) => localStorage.setItem(claveMejoras(id), JSON.stringify(m))
+export const borrarMejoras = (id) => localStorage.removeItem(claveMejoras(id))
 export const idActivo = () => (typeof localStorage === 'undefined' ? null : localStorage.getItem('nuzlocke'))
 export const randomActivo = () => leerRandom(idActivo())
 

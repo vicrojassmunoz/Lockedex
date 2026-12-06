@@ -79,10 +79,12 @@
   $: conRandomizer = !!(gameKey && JUEGOS_RANDOM.includes(gameKey))
   $: randomRun = ($activeGame, gameData, $activeGame ? leerRandom($activeGame) : null)
   const abrirRandomizer = () => abrirVentana(Randomizer, { id: $activeGame })
+  // al crear una run con «Aleatorizar mi ROM», la ventana se abre ya para aleatorizar
+  const abrirParaAleatorizar = () => abrirVentana(Randomizer, { id: $activeGame, aleatorizar: true })
   onMount(() => {
     if (localStorage.getItem('lockedex.abrirRandomizer') === localStorage.getItem('nuzlocke')) {
       localStorage.removeItem('lockedex.abrirRandomizer')
-      setTimeout(abrirRandomizer, 600)
+      setTimeout(abrirParaAleatorizar, 600)
     }
   })
   // con el Egglocke activo, el generador de huevos a mano (se mira al cambiar de run o de datos)
@@ -249,8 +251,8 @@
                 </button>
               {/if}
               {#if conRandomizer}
-                <button class="lx-continuar lx-accion-run" on:click={abrirRandomizer} title={randomRun ? t(`ROM aleatoria · semilla ${randomRun.semilla}`, `Random ROM · seed ${randomRun.semilla}`) : t('Crea una ROM aleatoria de tu juego', 'Create a random ROM of your game')} data-lx-original>
-                  <IconoLx inline icon={IconoDado} class="lx-accion-icono" />{randomRun ? t('ROM aleatoria', 'Random ROM') : t('Randomizer', 'Randomizer')}
+                <button class="lx-continuar lx-accion-run" on:click={abrirRandomizer} title={randomRun ? t(`ROM aleatoria · semilla ${randomRun.semilla}`, `Random ROM · seed ${randomRun.semilla}`) : t('Personaliza tu ROM: mejoras de comodidad y aleatorizar', 'Customize your ROM: comfort improvements and randomizing')} data-lx-original>
+                  <IconoLx inline icon={IconoDado} class="lx-accion-icono" />{t('Personalizar', 'Customize')}
                 </button>
               {/if}
               <button class="lx-continuar lx-accion-run" on:click={abrirFicha} title={t('Imagen de tu run para compartir', 'An image of your run to share')} data-lx-original>
