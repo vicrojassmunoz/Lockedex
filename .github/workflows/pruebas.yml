@@ -1,4 +1,4 @@
-# Compila un instalador de PRUEBAS de Windows con lo que haya en la rama «pruebas».
+# Compila un instalador de PRUEBAS de Windows con lo que haya en la rama «desa».
 # No publica ninguna versión ni toca las descargas normales: el instalador queda como artefacto de esta
 # ejecución (Actions → la ejecución → Artifacts), o con «gh run download». Se instala aparte de Lockedex
 # («Lockedex Pruebas», otra carpeta de datos, sin actualizaciones automáticas): ver MODO_PRUEBAS en electron/main.mjs.
@@ -6,7 +6,7 @@ name: Instalador de pruebas
 
 on:
   push:
-    branches: [pruebas]
+    branches: [desa]
   workflow_dispatch:
 
 permissions:

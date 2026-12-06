@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-// Build de pruebas (rama «pruebas», .github/workflows/pruebas.yml): la CI le pone a la versión el sufijo
+// Build de pruebas (rama «desa», .github/workflows/pruebas.yml): la CI le pone a la versión el sufijo
 // «-pruebas». Así se instala aparte, usa otra carpeta de datos (Documentos\Lockedex Pruebas) y otra
 // ventana, y nunca toca las partidas reales ni se actualiza a la versión estable.
 const MODO_PRUEBAS = app.getVersion().includes('-pruebas')
