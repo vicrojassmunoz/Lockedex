@@ -4,7 +4,7 @@
   // y el registro se quedan en la run: las rutas, los iniciales y los jefes los usan.
   import { onMount, getContext } from 'svelte'
   import { analizarRom, leerEntrenadores } from './rom.js'
-  import { aleatorizar, crearRomMejoras, mejorasDisponibles, soloMejoras, sinAleatorizar, mejorasPosibles, registroEnTexto, completarAjustes, arreglarRom, necesitaArreglo as faltaArreglo } from './aleatorizar.js'
+  import { aleatorizar, crearRomMejoras, mejorasDisponibles, soloMejoras, hayDificultad, sinAleatorizar, mejorasPosibles, registroEnTexto, completarAjustes, arreglarRom, necesitaArreglo as faltaArreglo } from './aleatorizar.js'
   import { nivelSpoilers } from '../spoilers.js'
   let verIniciales = !nivelSpoilers()
   import { semillaNueva } from './azar.js'
@@ -58,7 +58,11 @@
       suyos.iniciales = { ...suyos.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true }
       const mejoras = Object.fromEntries(Object.entries(suyos.mejoras).map(([k, v]) => [k, v || ajustes.mejoras[k]]))
       const capturas = ajustes.capturas.modo !== 'mantener' ? { ...ajustes.capturas } : suyos.capturas
-      ajustes = { ...suyos, semilla: previo.semilla, mejoras, capturas }
+      // la dificultad puesta ahora se suma también (no mueve nada de lo sorteado)
+      const d = ajustes.entrenadores
+      const dificultad = { subirNivel: d.subirNivel, evolucionados: d.evolucionados, evoNivel: d.evoNivel, extraJefes: d.extraJefes, extraResto: d.extraResto, objetos: d.objetos, objetosClase: d.objetosClase }
+      const hay = hayDificultad(ajustes)
+      ajustes = { ...suyos, semilla: previo.semilla, mejoras, capturas, ...(hay ? { entrenadores: { ...suyos.entrenadores, ...dificultad }, salvajes: { ...suyos.salvajes, subirNivel: ajustes.salvajes.subirNivel } } : {}) }
     } else ajustes = { ...ajustes, semilla: previo.semilla, iniciales: { ...ajustes.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true } }
     conAzar = true
   }
@@ -106,7 +110,7 @@
     tutores: { ...aj.tutores, modo: 'mantener' },
     objetosSuelo: { ...aj.objetosSuelo, pc: false },
     mejoras: Object.fromEntries(Object.keys(aj.mejoras).map((k) => [k, false])),
-    entrenadores: { ...aj.entrenadores }
+    entrenadores: { ...aj.entrenadores, evoNivel: false }
   })
   $: esDS = analisis?.formato === 'nds'
   $: esPt = analisis?.juego?.familia === 'pt'
@@ -140,6 +144,7 @@
     pcCaramelos: ['Caramelos Raros en el PC', 'Rare Candies in the PC'],
     textoInstantaneo: ['texto instantáneo', 'instant text'],
     variocolores: ['más variocolores', 'more shinies'],
+    dificultad: ['dificultad', 'difficulty'],
     capturas: ['capturas más fáciles', 'easier catching']
   }
   const nombresMejoras = (claves) => claves.map((k) => t(...NOMBRE_MEJORA[k])).join(', ')
@@ -254,17 +259,31 @@
   // toca nada de ella
   const crearMejoras = async () => {
     const datos = await datosMotor()
-    const { rom: nueva, hechas, avisos } = crearRomMejoras(rom.datos, analisis, efectivos, datos)
+    const { rom: nueva, hechas, avisos, registro } = crearRomMejoras(rom.datos, analisis, efectivos, datos)
     if (!Object.keys(hechas).length) throw new Error(avisos.join(' ') || t('Esta ROM no admite las mejoras elegidas.', 'This ROM does not support the chosen improvements.'))
-    const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: t('mejoras', 'improved'), nombre: nombreArchivo.trim() })
+    const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: hechas.dificultad && !Object.keys(hechas).some((k) => k !== 'dificultad') ? t('dificultad', 'difficulty') : t('mejoras', 'improved'), nombre: nombreArchivo.trim() })
     if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
     const apuntar = coincide && !previo
+    const teniaDificultad = !!leerMejoras(id)?.dificultad
     savDesvinculado = ''
     savAnterior = null
     if (apuntar) {
       soltarSavViejo(leerMejoras(id)?.rom?.nombre || rom.nombre, w.nombre)
-      guardarMejoras(id, { fecha: Date.now(), mejoras: hechas, rom: { original: rom.nombre, nombre: w.nombre, ruta: w.ruta } })
+      // con dificultad, los equipos de los jefes de la ROM (con sus niveles, evoluciones y Pokémon de más): el riesgo los
+      // lee de aquí. Es solo esto, no un registro de ROM aleatoria: la run no se marca como aleatorizada
+      let dificultad = null
+      if (hechas.dificultad && registro && analisis.entrenadores) {
+        const jefes = await mapaJefes(rom.datos, analisis, datos, registro)
+        const usados = new Set(Object.values(jefes).flatMap((j) => Object.values(j)).flat())
+        dificultad = { jefes, entrenadores: Object.fromEntries([...usados].map((k) => [k, { equipo: registro.entrenadores?.[k]?.equipo || [] }])) }
+      }
+      // la semilla y los ajustes, para rehacer la ROM igual (los Pokémon de más y los objetos salen de la semilla)
+      if (dificultad) dificultad.ajustes = { semilla: efectivos.semilla, entrenadores: efectivos.entrenadores, salvajes: { subirNivel: efectivos.salvajes.subirNivel } }
+      guardarMejoras(id, { fecha: Date.now(), mejoras: hechas, ...(dificultad ? { dificultad } : {}), rom: { original: rom.nombre, nombre: w.nombre, ruta: w.ruta } })
       reglaVariocolor(hechas)
+      // el nivel máximo, la barra de EXP y el riesgo usan el nivel subido
+      // (sin dificultad en esta ROM, el nivel de una anterior ya no vale)
+      if (hechas.dificultad || teniaDificultad) guardarReglas(id, { ...leerReglas(id), nivelesJefes: hechas.dificultad && +efectivos.entrenadores.subirNivel ? String(efectivos.entrenadores.subirNivel) : '' })
     }
     resultado = { ...w, registro: { avisos }, guardadoEnRun: apuntar, soloMejoras: true, hechas: Object.keys(hechas) }
     recordarUltimos()
@@ -471,11 +490,10 @@
           id: 'salvajes',
           nombre: t('Salvajes', 'Wild'),
           hay: !!analisis.salvajes,
-          cambia: a.salvajes.modo !== 'mantener' || a.salvajes.objeto || +a.salvajes.subirNivel > 0 || (!!analisis.estaticos && a.estaticos.modo !== 'mantener'),
+          cambia: a.salvajes.modo !== 'mantener' || a.salvajes.objeto || (!!analisis.estaticos && a.estaticos.modo !== 'mantener'),
           resumen:
             ({ mantener: IGUAL, unoAuno: t('1 a 1', '1-to-1'), zona: t('Por zona', 'Per area'), fuerza: t('Por fuerza', 'By strength') })[a.salvajes.modo] +
-            (+a.salvajes.subirNivel ? ` · +${a.salvajes.subirNivel} %` : '') +
-            (a.salvajes.objeto ? t(' · con objeto', ' · holding items') : '') +
+                        (a.salvajes.objeto ? t(' · con objeto', ' · holding items') : '') +
             (analisis.estaticos && a.estaticos.modo !== 'mantener' ? t(' · regalos', ' · gifts') : '')
         },
         { id: 'iniciales', nombre: t('Iniciales', 'Starters'), hay: !!analisis.iniciales, cambia: a.iniciales.modo !== 'mantener' || a.iniciales.objeto || a.iniciales.objetoRegalos, resumen: ({ mantener: IGUAL, azar: t('Al azar', 'Random'), tresEtapas: t('Al azar, 3 etapas', 'Random, 3 stages') })[a.iniciales.modo] + (a.iniciales.objeto ? t(' · con objeto', ' · with item') : '') },
@@ -485,15 +503,6 @@
           hay: !!analisis.entrenadores,
           cambia: a.entrenadores.modo !== 'mantener' || a.entrenadores.nombres,
           resumen: ({ mantener: IGUAL, azar: t('Al azar', 'Random'), fuerza: t('Por fuerza', 'By strength') })[a.entrenadores.modo] + (a.entrenadores.modo !== 'mantener' && a.entrenadores.jefes === 'azar' ? t(' · jefes de otro tipo', ' · bosses of another type') : '')
-        },
-        {
-          id: 'dificultad',
-          nombre: t('Dificultad', 'Difficulty'),
-          hay: !!analisis.entrenadores,
-          cambia: +a.entrenadores.subirNivel > 0 || +a.entrenadores.evolucionados > 0 || +a.entrenadores.extraJefes > 0 || +a.entrenadores.extraResto > 0 || a.entrenadores.objetos !== 'mantener',
-          resumen:
-            juntar(+a.entrenadores.subirNivel && `+${a.entrenadores.subirNivel} %`, +a.entrenadores.evolucionados && t(`evolucionados al ${a.entrenadores.evolucionados}`, `evolved at ${a.entrenadores.evolucionados}`), (+a.entrenadores.extraJefes || +a.entrenadores.extraResto) && t('más Pokémon', 'more Pokémon'), a.entrenadores.objetos !== 'mantener' && t('objetos', 'items')) ||
-            t('Normal', 'Normal')
         },
         {
           id: 'especies',
@@ -533,7 +542,7 @@
       aplicar: {
         salvajes: { modo: 'unoAuno', mismaEtapa: true, objeto: false },
         iniciales: { modo: 'tresEtapas', triangulo: 'clasico', objeto: false, objetoRegalos: false },
-        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 0, evolucionados: 0, objetos: 'mantener', extraJefes: 0, extraResto: 0 },
+        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 0, evolucionados: 0, evoNivel: false, objetos: 'mantener', extraJefes: 0, extraResto: 0 },
         tipos: { modo: 'mantener' },
         habilidades: { modo: 'mantener' },
         movimientos: { modo: 'mantener' },
@@ -554,7 +563,7 @@
       aplicar: {
         salvajes: { modo: 'unoAuno', mismaEtapa: true, objeto: true },
         iniciales: { modo: 'tresEtapas', triangulo: 'clasico', objeto: true, objetoRegalos: true },
-        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 10, evolucionados: 0, objetos: 'jefes', extraJefes: 0, extraResto: 0 },
+        entrenadores: { modo: 'azar', jefes: 'original', tema: 'clase', mismaEtapa: true, rivalInicial: true, subirNivel: 10, evolucionados: 0, evoNivel: false, objetos: 'jefes', extraJefes: 0, extraResto: 0 },
         tipos: { modo: 'mantener' },
         habilidades: { modo: 'azar', sinMalas: true, sinSuperguarda: true },
         movimientos: { modo: 'azar', danino: 60, sinMalos: true },
@@ -574,7 +583,7 @@
       aplicar: {
         salvajes: { modo: 'zona', mismaEtapa: false, objeto: true },
         iniciales: { modo: 'azar', triangulo: 'no', objeto: true, objetoRegalos: true },
-        entrenadores: { modo: 'azar', jefes: 'azar', tema: 'azar', mismaEtapa: false, rivalInicial: true, subirNivel: 10, evolucionados: 0, objetos: 'importantes', extraJefes: 1, extraResto: 0 },
+        entrenadores: { modo: 'azar', jefes: 'azar', tema: 'azar', mismaEtapa: false, rivalInicial: true, subirNivel: 10, evolucionados: 0, evoNivel: false, objetos: 'importantes', extraJefes: 1, extraResto: 0 },
         tipos: { modo: 'azar' },
         habilidades: { modo: 'azar', sinMalas: true, sinSuperguarda: true },
         movimientos: { modo: 'azar', danino: 50, sinMalos: true },
@@ -700,6 +709,11 @@
         ? t(`Ya no encuentro «${savAnterior.archivo}».`, `I can no longer find «${savAnterior.archivo}».`)
         : t('No se pudo copiar: ', 'Could not copy: ') + (r?.detalle || r?.motivo || '')
     }
+  }
+
+  // la dificultad toda a su valor de siempre
+  const quitarDificultad = () => {
+    ajustes = { ...ajustes, salvajes: { ...ajustes.salvajes, subirNivel: 0 }, entrenadores: { ...ajustes.entrenadores, subirNivel: 0, evolucionados: 0, evoNivel: false, objetos: 'mantener', extraJefes: 0, extraResto: 0 } }
   }
 
   // todas las mejoras de golpe (las que la ROM no admite no cuentan) o ninguna
@@ -873,6 +887,9 @@
       <button role="tab" aria-selected={bloque === 'mejoras'} class:lx-on={bloque === 'mejoras'} on:click={() => (bloque = 'mejoras')}>
         {t('Mejoras', 'Improvements')} <small>{puestas.length || t('ninguna', 'none')}</small>
       </button>
+      <button role="tab" aria-selected={bloque === 'dificultad'} class:lx-on={bloque === 'dificultad'} on:click={() => (bloque = 'dificultad')}>
+        {t('Dificultad', 'Difficulty')} <small>{hayDificultad(efectivos) ? t('sí', 'yes') : t('no', 'no')}</small>
+      </button>
       <button role="tab" aria-selected={bloque === 'aleatorizar'} class:lx-on={bloque === 'aleatorizar'} on:click={() => (bloque = 'aleatorizar')}>
         {t('Aleatorizar', 'Randomize')} <small>{conAzar ? t('sí', 'yes') : t('no', 'no')}</small>
       </button>
@@ -884,9 +901,11 @@
         {#each RAPIDOS as r}
           <button class:lx-on={rapido === r.id} title={r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
         {/each}
-      {:else}
+      {:else if bloque === 'mejoras'}
         <button on:click={() => todasLasMejoras(true)}>{t('Todas', 'All')}</button>
         <button on:click={() => todasLasMejoras(false)}>{t('Ninguna', 'None')}</button>
+      {:else}
+        <button on:click={quitarDificultad}>{t('Ninguna', 'None')}</button>
       {/if}
       {#if ultimos}<button class="lx-rnd-mio" class:lx-on={rapido === 'ultimos'} title={t('Los que usaste para tu última ROM', 'The ones you used for your last ROM')} on:click={aplicarUltimos}>{t('Mi última ROM', 'My last ROM')}</button>{/if}
       {#each mios as m (m.id)}
@@ -975,6 +994,53 @@
           </p>
         </div>
       </div>
+    {:else if bloque === 'dificultad'}
+      <div class="lx-rnd-editor lx-rnd-solo">
+        <div class="lx-rnd-panel">
+          <h3>{t('Dificultad de los combates', 'Battle difficulty')}</h3>
+          <Opcion etiqueta={t('Subir niveles: entrenadores', 'Raise levels: trainers')} opciones={PCTS} bind:value={ajustes.entrenadores.subirNivel} disabled={!analisis?.entrenadores} ayuda={t('El nivel máximo y el riesgo de Lockedex lo tienen en cuenta.', 'Lockedex level caps and risk take it into account.')} />
+          <Opcion etiqueta={t('Subir niveles: Pokémon salvajes', 'Raise levels: wild Pokémon')} opciones={PCTS} bind:value={ajustes.salvajes.subirNivel} disabled={!analisis?.salvajes} />
+          <Opcion
+            etiqueta={t('Evolucionar con el nivel', 'Evolve with level')}
+            opciones={SI_NO}
+            bind:value={ajustes.entrenadores.evoNivel}
+            disabled={!analisis?.entrenadores || !analisis?.evoluciones || esDS}
+            ayuda={esDS ? t('De momento, solo en la 3.ª generación.', 'Gen 3 only for now.') : t('Con el nivel nuevo, cada Pokémon ya va evolucionado: un Mudkip que llega al 20 es un Marshtomp. Las evoluciones por piedra, intercambio o amistad no cuentan (para eso, «Totalmente evolucionados»).', 'At the new level, each Pokémon is already evolved: a Mudkip at level 20 is a Marshtomp. Stone, trade and friendship evolutions do not count (use “Fully evolved” for those).')} />
+          <Opcion etiqueta={t('Totalmente evolucionados desde', 'Fully evolved from')} opciones={[[0, t('No', 'No')], ...[25, 30, 35, 40, 45, 50].map((n) => [n, t(`Nv. ${n}`, `Lv. ${n}`)])]} bind:value={ajustes.entrenadores.evolucionados} disabled={!analisis?.entrenadores} />
+          <Opcion
+            etiqueta={t('Objetos equipados', 'Held items')}
+            opciones={[
+              ['mantener', t('Los de siempre', 'Unchanged')],
+              ['jefes', t('Jefes', 'Bosses')],
+              ['importantes', t('Jefes, rivales y villanos', 'Bosses, rivals, villains')],
+              ['todos', t('Todos', 'Everyone')]
+            ]}
+            bind:value={ajustes.entrenadores.objetos}
+            disabled={!analisis?.entrenadores} />
+          <Opcion
+            etiqueta={t('Qué objetos', 'Which items')}
+            opciones={[
+              ['sensatos', t('Con sentido', 'Sensible'), t('Restos, el que potencia su tipo, una baya…', 'Leftovers, a type booster, a berry…')],
+              ['bayas', t('Solo bayas', 'Berries only')]
+            ]}
+            bind:value={ajustes.entrenadores.objetosClase}
+            disabled={ajustes.entrenadores.objetos === 'mantener'} />
+          <Opcion etiqueta={t('Pokémon de más: jefes y rivales', 'Extra Pokémon: bosses and rivals')} opciones={[0, 1, 2, 3].map((n) => [n, n ? `+${n}` : t('No', 'No')])} bind:value={ajustes.entrenadores.extraJefes} disabled={!analisis?.libre} />
+          <Opcion
+            etiqueta={t('Pokémon de más: el resto', 'Extra Pokémon: everyone else')}
+            opciones={[0, 1, 2].map((n) => [n, n ? `+${n}` : t('No', 'No')])}
+            bind:value={ajustes.entrenadores.extraResto}
+            disabled={!analisis?.libre}
+            ayuda={analisis?.libre ? t('Hasta 6 por equipo, al nivel del más fuerte.', 'Up to 6 per team, at the level of the strongest.') : t('No hay espacio libre en esta ROM para Pokémon de más.', 'No free space in this ROM for extra Pokémon.')} />
+          <p class="lx-rnd-nota">
+            {esDS
+              ? t('En DS, la ROM se crea aleatorizada.', 'On DS, the ROM is created randomized.')
+              : conAzar
+              ? t('Se suma a lo que cambies en «Aleatorizar».', 'It adds to whatever you change under “Randomize”.')
+              : t('Sin aleatorizar, la run no se marca como aleatorizada.', 'Without randomizing, the run is not marked as randomized.')}
+          </p>
+        </div>
+      </div>
     {:else if !esDS}
       <div class="lx-rnd-azar">
         <Opcion etiqueta={t('Aleatorizar la ROM', 'Randomize the ROM')} opciones={SI_NO} bind:value={conAzar} ayuda={conAzar ? '' : t('La ROM será la de siempre, con lo que elijas en «Mejoras».', 'The ROM will be the usual one, with what you choose under “Improvements”.')} />
@@ -1008,7 +1074,6 @@
             bind:value={ajustes.salvajes.modo} />
           <Opcion etiqueta={t('Respetar la etapa', 'Keep the stage')} opciones={SI_NO} bind:value={ajustes.salvajes.mismaEtapa} disabled={ajustes.salvajes.modo === 'mantener' && (ajustes.estaticos.modo === 'mantener' || !analisis.estaticos)} ayuda={t('Básicos por básicos y finales por finales (también en los regalos).', 'Basic for basic, final for final (gifts too).')} />
           <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.salvajes.sinLegendarios} disabled={ajustes.salvajes.modo === 'mantener'} />
-          <Opcion etiqueta={t('Subir niveles', 'Raise levels')} opciones={PCTS} bind:value={ajustes.salvajes.subirNivel} />
           <Opcion etiqueta={t('Con objeto equipado', 'Holding an item')} opciones={SI_NO} bind:value={ajustes.salvajes.objeto} disabled={analisis.base === null} ayuda={t('Todos los salvajes llevan un objeto de combate (Restos, un Elegido, la Vidasfera… y también los que estorban): cada especie, siempre el mismo.', 'Every wild Pokémon holds a battle item (Leftovers, a Choice item, Life Orb… harmful ones too): always the same one for each species.')} />
           {#if analisis.estaticos}
             <Opcion
@@ -1112,34 +1177,6 @@
           <Opcion etiqueta={t('El rival lleva su inicial', 'Rival carries their starter')} opciones={SI_NO} bind:value={ajustes.entrenadores.rivalInicial} disabled={ajustes.entrenadores.modo === 'mantener'} />
           <Opcion etiqueta={t('Sin legendarios', 'No legendaries')} opciones={SI_NO} bind:value={ajustes.entrenadores.sinLegendarios} disabled={ajustes.entrenadores.modo === 'mantener'} />
           <Opcion etiqueta={t('Mezclar sus nombres', 'Shuffle their names')} opciones={SI_NO} bind:value={ajustes.entrenadores.nombres} ayuda={t('Los de los entrenadores normales; los jefes se quedan con el suyo.', 'Regular trainers only; bosses keep theirs.')} />
-        {:else if seccion === 'dificultad'}
-          <h3>{t('Dificultad de los combates', 'Battle difficulty')}</h3>
-          <Opcion etiqueta={t('Subir niveles', 'Raise levels')} opciones={PCTS} bind:value={ajustes.entrenadores.subirNivel} ayuda={t('El nivel máximo y el riesgo de Lockedex lo tienen en cuenta.', 'Lockedex level caps and risk take it into account.')} />
-          <Opcion etiqueta={t('Totalmente evolucionados desde', 'Fully evolved from')} opciones={[[0, t('No', 'No')], ...[25, 30, 35, 40, 45, 50].map((n) => [n, t(`Nv. ${n}`, `Lv. ${n}`)])]} bind:value={ajustes.entrenadores.evolucionados} />
-          <Opcion
-            etiqueta={t('Objetos equipados', 'Held items')}
-            opciones={[
-              ['mantener', t('Los de siempre', 'Unchanged')],
-              ['jefes', t('Jefes', 'Bosses')],
-              ['importantes', t('Jefes, rivales y villanos', 'Bosses, rivals, villains')],
-              ['todos', t('Todos', 'Everyone')]
-            ]}
-            bind:value={ajustes.entrenadores.objetos} />
-          <Opcion
-            etiqueta={t('Qué objetos', 'Which items')}
-            opciones={[
-              ['sensatos', t('Con sentido', 'Sensible'), t('Restos, el que potencia su tipo, una baya…', 'Leftovers, a type booster, a berry…')],
-              ['bayas', t('Solo bayas', 'Berries only')]
-            ]}
-            bind:value={ajustes.entrenadores.objetosClase}
-            disabled={ajustes.entrenadores.objetos === 'mantener'} />
-          <Opcion etiqueta={t('Pokémon de más: jefes y rivales', 'Extra Pokémon: bosses and rivals')} opciones={[0, 1, 2, 3].map((n) => [n, n ? `+${n}` : t('No', 'No')])} bind:value={ajustes.entrenadores.extraJefes} disabled={!analisis.libre} />
-          <Opcion
-            etiqueta={t('Pokémon de más: el resto', 'Extra Pokémon: everyone else')}
-            opciones={[0, 1, 2].map((n) => [n, n ? `+${n}` : t('No', 'No')])}
-            bind:value={ajustes.entrenadores.extraResto}
-            disabled={!analisis.libre}
-            ayuda={analisis.libre ? t('Hasta 6 por equipo, al nivel del más fuerte.', 'Up to 6 per team, at the level of the strongest.') : t('No hay espacio libre en esta ROM para Pokémon de más.', 'No free space in this ROM for extra Pokémon.')} />
         {:else if seccion === 'especies'}
           <h3>{t('Tipos, habilidades y evoluciones', 'Types, abilities and evolutions')}</h3>
           <Opcion

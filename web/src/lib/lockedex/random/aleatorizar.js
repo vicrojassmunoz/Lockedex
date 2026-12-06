@@ -12,6 +12,7 @@
 //   entrenadores: { modo: 'mantener' | 'azar' | 'fuerza', mismaEtapa, rivalInicial, sinLegendarios, subirNivel (%),
 //                   tema: 'no' | 'clase' | 'azar' (un tipo por entrenador), jefes: 'original' | 'azar' | 'no' (tipo de
 //                   líderes, Alto Mando y campeón), evolucionados (nivel desde el que van totalmente evolucionados; 0 = no),
+//                   evoNivel (evolucionan por nivel: un Mudkip que llega al 20 ya es Marshtomp),
 //                   objetos: 'mantener' | 'jefes' | 'importantes' | 'todos', objetosClase: 'bayas' | 'sensatos',
 //                   extraJefes, extraResto (Pokémon de más), nombres (mezclar los nombres) },
 //   tipos:        { modo: 'mantener' | 'linea' | 'azar' },
@@ -106,6 +107,7 @@ export const AJUSTES_POR_DEFECTO = {
     sinLegendarios: true,
     subirNivel: 0,
     evolucionados: 0,
+    evoNivel: false,
     objetos: 'mantener',
     objetosClase: 'sensatos',
     extraJefes: 0,
@@ -238,17 +240,17 @@ export const completarAjustes = (entrada = {}) => {
   return out
 }
 
-// Los mismos ajustes con todo lo que sortea (o cambia la partida) quieto: quedan las mejoras de comodidad y las
-// capturas. Es lo que se crea con «Aleatorizar: No»
+// Los mismos ajustes con todo lo que sortea quieto: quedan las mejoras de comodidad, las capturas y la dificultad
+// (subir niveles, evolucionar, Pokémon de más y objetos de los entrenadores). Es lo que se crea con «Aleatorizar: No»
 export const sinAleatorizar = (ajustesEntrada) => {
   const a = completarAjustes(ajustesEntrada)
   const con = (k, v) => ({ ...a[k], ...v })
   const quieto = (k) => con(k, { modo: 'mantener' })
   return {
     ...a,
-    salvajes: con('salvajes', { modo: 'mantener', objeto: false, subirNivel: 0 }),
+    salvajes: con('salvajes', { modo: 'mantener', objeto: false }),
     iniciales: con('iniciales', { modo: 'mantener', objeto: false, objetoRegalos: false }),
-    entrenadores: con('entrenadores', { modo: 'mantener', nombres: false, subirNivel: 0, evolucionados: 0, objetos: 'mantener', extraJefes: 0, extraResto: 0 }),
+    entrenadores: con('entrenadores', { modo: 'mantener', nombres: false }),
     tipos: quieto('tipos'),
     habilidades: quieto('habilidades'),
     movimientos: quieto('movimientos'),
@@ -262,28 +264,35 @@ export const sinAleatorizar = (ajustesEntrada) => {
   }
 }
 
-// ¿Los ajustes solo piden mejoras de comodidad? Entonces la ROM no está aleatorizada y la run no se marca. Las
-// capturas más fáciles cuentan como comodidad: no sortean nada
-export const soloMejoras = (ajustesEntrada) => {
+// Dificultad: lo que sube la exigencia de la partida sin sortear nada (subir niveles de salvajes y entrenadores,
+// evolucionar con el nivel o desde un nivel, Pokémon de más y objetos de los entrenadores)
+export const hayDificultad = (ajustesEntrada) => {
+  const a = completarAjustes(ajustesEntrada)
+  const e = a.entrenadores
+  return !!(+a.salvajes.subirNivel || +e.subirNivel || +e.evolucionados || e.evoNivel || +e.extraJefes || +e.extraResto || e.objetos !== 'mantener')
+}
+
+// ¿Sortea algo? Todo lo que cambia qué sale o qué lleva: especies, tipos, habilidades, movimientos, MT, objetos,
+// tiendas, nombres, evoluciones imposibles, objetos de los Pokémon salvajes y de los iniciales
+export const haySorteo = (ajustesEntrada) => {
   const a = completarAjustes(ajustesEntrada)
   const quieto = (k) => a[k].modo === 'mantener'
-  const e = a.entrenadores
-  return (
-    (Object.values(a.mejoras).some(Boolean) || !quieto('capturas')) &&
+  return !(
     ['salvajes', 'iniciales', 'entrenadores', 'tipos', 'habilidades', 'movimientos', 'mt', 'tutores', 'compat', 'objetosSuelo', 'tiendas', 'estaticos'].every(quieto) &&
     a.compat.mo === 'original' &&
     !a.evoluciones.imposibles &&
     !a.salvajes.objeto &&
-    !+a.salvajes.subirNivel &&
     !a.iniciales.objeto &&
     !a.iniciales.objetoRegalos &&
-    !e.nombres &&
-    !+e.subirNivel &&
-    !+e.evolucionados &&
-    !+e.extraJefes &&
-    !+e.extraResto &&
-    e.objetos === 'mantener'
+    !a.entrenadores.nombres
   )
+}
+
+// ¿Los ajustes solo piden mejoras de comodidad (y capturas y dificultad)? Entonces la ROM no está aleatorizada y la
+// run no se marca. Las capturas más fáciles y la dificultad cuentan como comodidad: no sortean nada
+export const soloMejoras = (ajustesEntrada) => {
+  const a = completarAjustes(ajustesEntrada)
+  return !haySorteo(a) && (Object.values(a.mejoras).some(Boolean) || a.capturas.modo !== 'mantener' || hayDificultad(a))
 }
 
 // Lo que se añade al PC al empezar una partida nueva (en la 3.ª gen un hueco admite 999 de cada cosa)
@@ -395,6 +404,12 @@ const subirCapturas = (b, base, especies, esLegendario, capturas) => {
 // La ROM de siempre con las mejoras de comodidad (y las capturas) y nada más
 export const crearRomMejoras = (rom, analisis, ajustesEntrada, datos) => {
   const ajustes = completarAjustes(ajustesEntrada)
+  // con dificultad (niveles, evoluciones, Pokémon de más…) lo hace el motor entero, con todo lo que sortea quieto
+  if (hayDificultad(ajustes)) {
+    const r = aleatorizar(rom, analisis, mejorasPosibles(sinAleatorizar(ajustes), analisis), datos)
+    const hechas = { ...(r.registro.mejoras || {}), ...(ajustes.capturas.modo !== 'mantener' ? { capturas: ajustes.capturas.modo } : {}), dificultad: true }
+    return { rom: r.rom, hechas, avisos: r.registro.avisos || [], registro: r.registro }
+  }
   const b = new Uint8Array(rom)
   let capturas = null
   if (ajustes.capturas.modo !== 'mantener') {
@@ -453,6 +468,25 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     return x
   }
   const final = (x) => avanzar(x, 5)
+  // Evolución con el nivel (pret/pokeemerald, constants/pokemon.h): EVO_LEVEL 4; Tyrogue según Ataque y Defensa 8, 9 y 10
+  // (mayor, igual, menor); Wurmple a Silcoon 11 o a Cascoon 12; Nincada a Ninjask 13. El 14 (Shedinja) no es una evolución
+  // sino un extra de la de Nincada: no se usa. Si una especie tiene varias, Tyrogue va por sus estadísticas base y
+  // Wurmple se sortea con un azar propio (el principal no se toca). Se repite mientras el nivel llegue a la siguiente
+  const METODOS_NIVEL = [4, 8, 9, 10, 11, 12, 13]
+  const evoPorNivel = (esp, nivel, clave, tema = null) => {
+    for (let paso = 0; paso < 4; paso++) {
+      const c = (evos[esp] || []).filter((e) => METODOS_NIVEL.includes(e.metodo) && e.param > 0 && e.param <= nivel && especieValida(e.destino) && (tema === null || base[e.destino].tipos.includes(tema)))
+      if (!c.length) break
+      let e = c[0]
+      if (c.length > 1) {
+        const [, atq, def] = base[esp].stats
+        const metodo = atq > def ? 8 : atq < def ? 10 : 9
+        e = c.find((x) => x.metodo === metodo) || crearAzar(`${ajustes.semilla}|evoNivel|${clave}|${paso}`).elegir(c)
+      }
+      esp = e.destino
+    }
+    return esp
+  }
   const nombreTipo = (t) => TIPOS[t] || 'normal'
   // Etapa «relativa» para cambiar básicos por básicos y finales por finales
   const categoria = (i) => (padre[i] === undefined ? (hijos[i].length ? 'basica' : 'unica') : hijos[i].length ? 'media' : 'final')
@@ -961,6 +995,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         }
         if (mult > 1) b[m.o + 2] = Math.min(100, Math.round(m.nivel * mult))
         m.nivel = b[m.o + 2]
+        if (cfg.evoNivel) n = evoPorNivel(n, m.nivel, `${e.i}|${k}`, kIni < 0 && (modo !== 'mantener' || nuevo) ? tema : null)
         if (evolucionados && m.nivel >= evolucionados) {
           let f = final(n)
           // si al evolucionar pierde el tipo del entrenador: otra rama que lo conserve o un final de ese tipo
@@ -1005,6 +1040,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
           if (kIni < 0 || iniciales[kIni] === tirada[kIni]) return
           const viejo = m.esp
           m.esp = especieDelRival({ semilla: ajustes.semilla, inicial: iniciales[kIni], pasos: etapa(antes[k]) - etapa(inicialesOriginales[kIni]), evolucionar: !!evolucionados && m.nivel >= evolucionados, tema, hijos, tiposDe: (i) => base[i].tipos })
+          if (cfg.evoNivel) m.esp = evoPorNivel(m.esp, m.nivel, `${e.i}|${k}|rival`)
           pon16(b, m.o + 4, m.esp)
           // el objeto de su tipo, por el del tipo nuevo
           if (conObjetos(e) && e.flags & 2 && base[viejo].tipos.some((x) => OBJETO_DE_TIPO[nombreTipo(x)] === m.objeto)) {
@@ -1032,8 +1068,9 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
               }
               if (mismaEtapa) lista = deSuEtapa(antes[k], lista)
               if (modo === 'fuerza' || (modo === 'mantener' && k >= tamOriginal[e.i])) lista = parecidas(antes[k], lista)
-              if (!evolucionados || e.miembros[k].nivel < evolucionados) return lista
-              return lista.map((x) => especieDelRival({ semilla: ajustes.semilla, inicial: x, pasos: 0, evolucionar: true, tema, hijos, tiposDe: (i) => base[i].tipos }))
+              const alNivel = (l) => (cfg.evoNivel ? l.map((x) => evoPorNivel(x, e.miembros[k].nivel, `${e.i}|${k}|cand`, tema)) : l)
+              if (!evolucionados || e.miembros[k].nivel < evolucionados) return alNivel(lista)
+              return alNivel(lista.map((x) => especieDelRival({ semilla: ajustes.semilla, inicial: x, pasos: 0, evolucionar: true, tema, hijos, tiposDe: (i) => base[i].tipos })))
             },
             objetosDe: (esp) => (cfg.objetosClase === 'bayas' ? OBJETOS_BAYAS : OBJETOS_COMBATE.filter((o) => o !== CINTA_ELECCION || base[esp].stats[1] >= base[esp].stats[4])),
             objetoDeTipo: (x) => OBJETO_DE_TIPO[nombreTipo(x)],
@@ -1419,7 +1456,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   // Sin ella, el juego cancela la evolución a cualquier Pokémon de después de Mew. En una ROM aleatoria eso es
   // casi todo (Aron → Lairon, Horsea → Seadra si Seadra es de Johto…): se quita la comprobación. Sin azar
   let evoNacional = false
-  if (analisis.juego.familia === 'frlg') {
+  if (analisis.juego.familia === 'frlg' && haySorteo(ajustes)) {
     if (analisis.evoNacional) {
       for (const x of analisis.evoNacional) b[x.o] = 0xe0
       evoNacional = true

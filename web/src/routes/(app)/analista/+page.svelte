@@ -13,6 +13,7 @@
   import { calcularRiesgo } from '$lib/lockedex/riesgo.js'
   import { leerReglas } from '$lib/lockedex/reglas.js'
   import { jefeParaCalculo, leerEquiposJefes } from '$lib/lockedex/jefes.js'
+  import { leerMejoras } from '$lib/lockedex/random/registro.js'
   import { datosRun } from '$lib/lockedex/random/datosRun.js'
   import { equipoActual, leerSavGuardado } from '$lib/lockedex/equipo.js'
   import { idioma, traducirNombre } from '$lib/lockedex/idioma.js'
@@ -102,7 +103,7 @@
   // aleatoria o el apuntado a mano (jefes.js), no el del juego original. null: no se sabe qué lleva
   $: reglasRun = deLaRun ? leerReglas(runActiva.id) : {}
   $: randomRun = deLaRun ? datosRun(runActiva.id) : null
-  $: conRandom = deLaRun && (!!(reglasRun.randomlocke && reglasRun.entrenadoresAleatorios) || !!randomRun)
+  $: conRandom = deLaRun && (!!(reglasRun.randomlocke && reglasRun.entrenadoresAleatorios) || !!randomRun || !!leerMejoras(runActiva.id)?.dificultad)
   let jefeRun = null
   let pedidoJefe = 0
   const buscarJefeRun = async () => {

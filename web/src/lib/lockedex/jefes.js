@@ -1,6 +1,6 @@
 // Equipos de jefes apuntados a mano (Randomlocke)
 import { movimientos } from './datos.js'
-import { leerRandom, equiposDelRandom, tiposDelRandom } from './random/registro.js'
+import { leerRandom, leerMejoras, equiposDelRandom, tiposDelRandom } from './random/registro.js'
 import { datosRun } from './random/datosRun.js'
 import { cargarCalc } from './analista.js'
 import { cargarObjetosJuego } from './objetosJuego.js'
@@ -33,7 +33,8 @@ export const apuntadoAMano = (partidaId, jefeId) => !!leerAMano(partidaId)[jefeI
 export const leerEquiposJefes = (partidaId) => {
   if (typeof window === 'undefined' || !partidaId) return {}
   const aMano = leerAMano(partidaId)
-  const r = leerRandom(partidaId)
+  // sin ROM aleatoria, los equipos de una ROM con «Dificultad» (niveles, evoluciones, Pokémon de más)
+  const r = leerRandom(partidaId) || leerMejoras(partidaId)?.dificultad
   if (!r?.jefes) return aMano
   return { ...equiposDelRandom(r, inicialDe(partidaId), nombreMovimiento), ...aMano }
 }
@@ -107,7 +108,8 @@ export const jefeParaCalculo = async ({ partidaId, valor, nombre, liga = null, g
   const aleatorio = !!(reglas.randomlocke && reglas.entrenadoresAleatorios)
   const random = datosRun(partidaId)
   const real = leerEquiposJefes(partidaId)[valor]
-  if (!aleatorio && !(random && real?.length)) return liga
+  const conRegistro = !!(random || leerMejoras(partidaId)?.dificultad)
+  if (!aleatorio && !(conRegistro && real?.length)) return liga
   if (!real?.length) return null
   return comoJefe(nombre || liga?.name || valor, real, await cargarCalc(gen || 9), random)
 }
