@@ -11,6 +11,7 @@
     reader = false
 
   // Core leaader data
+  let fichasRom = null // sus fichas detalladas (jefes.js, fichasDeLaRom)
   let equipoRom = null // el equipo de la ROM de la run (jefes.js), si la ROM cambia los equipos
   let pokemon = [],
     name = '',
@@ -62,10 +63,10 @@
 
   // Lockedex: Randomlocke (equipos de jefes aleatorizados, apuntados a mano)
   import { leerReglas, ajustarEquipoJefe, sinCalculos, capDelCombate } from '$lib/lockedex/reglas.js'
-  import { leerEquiposJefes, leerTiposJefes, apuntadoAMano, jefeParaCalculo } from '$lib/lockedex/jefes.js'
+  import { leerEquiposJefes, leerTiposJefes, apuntadoAMano, jefeParaCalculo, fichasDeLaRom } from '$lib/lockedex/jefes.js'
   import { leerMejoras } from '$lib/lockedex/random/registro.js'
   import { datosRun, jefeConDatosRun } from '$lib/lockedex/random/datosRun.js'
-  import { urlSprite, cargarPokedex } from '$lib/lockedex/analista.js'
+  import { urlSprite, cargarPokedex, cargarCalc } from '$lib/lockedex/analista.js'
   import { infoJuego } from '$lib/lockedex/datos.js'
   import EquipoJefe from '$lib/lockedex/EquipoJefe.svelte'
 
@@ -199,6 +200,8 @@
         const deLaRom = await jefeParaRiesgo()
         if (deLaRom?.pokemon?.length) equipoRom = deLaRom.pokemon
       }
+      // las fichas con todos los datos: las de la liga solo donde la especie no cambia; el resto, con los datos de la especie de la ROM
+      fichasRom = equipoRom ? fichasDeLaRom(equipoRom, pokemon, { datosCalc: await cargarCalc(infoJuego(game)?.gen || 9), random: datosRun($activeGame), pokedex: await cargarPokedex(game) }) : null
       name = data.name
       speciality = data.speciality
 
@@ -443,7 +446,7 @@
         </div>
       {:else}
       <div class="col-span-full">
-        <MenuEquipo {pokemon} on:comparar={(e) => openCompare(e.detail)()} />
+        <MenuEquipo pokemon={fichasRom || pokemon} on:comparar={(e) => openCompare(e.detail)()} />
       </div>
       {/if}
     </div>

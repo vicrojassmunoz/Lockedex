@@ -1,6 +1,8 @@
 // Lector de partidas de 3.ª generación (Rubí, Zafiro, Esmeralda, RojoFuego, VerdeHoja)
 // Formato documentado por la comunidad (Bulbapedia, pret/pokeemerald).
 
+import { aliasDeForma, formaDeoxysGen3 } from './formas.js'
+
 export const TAM_SECCION = 0x1000
 const FIRMA = 0x08012025
 const TAM_RANURA = TAM_SECCION * 14
@@ -137,6 +139,8 @@ const leerPokemon = (v, o, completo, tablas, juego) => {
     pv: personalidad, // personalidad e ID de entrenador: para volver a encontrarlo en el .sav (evoluciones desde el .sav)
     otid: idEntrenador,
     especie: esp.p,
+    // Entrada de la Pokédex con los datos de su forma (solo Deoxys, que en la 3.ª gen depende del juego)
+    aliasForma: aliasDeForma(esp.p, esp.p === 'deoxys-normal' ? formaDeoxysGen3(juego) : 0),
     numero: esp.n,
     mote: texto(new Uint8Array(v.buffer, o + 8, 10), tablas.caracteres),
     nivel: completo ? v.getUint8(o + 0x54) : nivelPorExperiencia(experiencia, tablas.experiencia[esp.c]),

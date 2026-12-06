@@ -4,7 +4,7 @@
   // y el registro se quedan en la run: las rutas, los iniciales y los jefes los usan.
   import { onMount, getContext } from 'svelte'
   import { analizarRom, leerEntrenadores } from './rom.js'
-  import { aleatorizar, crearRomMejoras, mejorasDisponibles, soloMejoras, hayDificultad, sinAleatorizar, mejorasPosibles, registroEnTexto, completarAjustes, arreglarRom, necesitaArreglo as faltaArreglo } from './aleatorizar.js'
+  import { aleatorizar, haySorteo, crearRomMejoras, mejorasDisponibles, soloMejoras, hayDificultad, sinAleatorizar, mejorasPosibles, registroEnTexto, completarAjustes, arreglarRom, necesitaArreglo as faltaArreglo } from './aleatorizar.js'
   import { nivelSpoilers } from '../spoilers.js'
   let verIniciales = !nivelSpoilers()
   import { semillaNueva } from './azar.js'
@@ -324,6 +324,23 @@
     const nombreMov = (i) => (es ? porId[i]?.es : porId[i]?.en) || `#${i}`
     const objs = (await cargar('objetos.json')) || {}
     const texto = registroEnTextoDS(registro, nombre, (z) => traducirNombre(z), nombreMov, (c) => (es ? objs[c]?.es : objs[c]?.en) || c)
+    // Solo capturas más fáciles: no se sortea nada, así que la ROM no es aleatoria y la run no se marca (como en GBA)
+    const soloCapturas = !haySorteo(soloDS(efectivos)) && !hayDificultad(soloDS(efectivos)) && efectivos.capturas.modo !== 'mantener'
+    if (soloCapturas) {
+      const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: t('mejoras', 'improved'), nombre: nombreArchivo.trim() })
+      if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
+      const apuntar = coincide && !previo
+      savDesvinculado = ''
+      savAnterior = null
+      if (apuntar) {
+        soltarSavViejo(leerMejoras(id)?.rom?.nombre || rom.nombre, w.nombre)
+        guardarMejoras(id, { fecha: Date.now(), mejoras: { capturas: efectivos.capturas.modo }, rom: { original: rom.nombre, nombre: w.nombre, ruta: w.ruta } })
+      }
+      resultado = { ...w, registro: { avisos: [] }, guardadoEnRun: apuntar, soloMejoras: true, hechas: ['capturas'] }
+      recordarUltimos()
+      estado = 'hecho'
+      return
+    }
     const w = await lx.guardarRomAleatoria({ rutaOriginal: rom.ruta, datos: nueva, sufijo: efectivos.semilla, nombre: nombreArchivo.trim(), registroTexto: texto })
     if (!w?.ok) throw new Error(t('No se pudo guardar la ROM nueva: ', 'Could not save the new ROM: ') + (w?.detalle || w?.motivo || ''))
     registro.rom = { original: rom.nombre, nombre: w.nombre, ruta: w.ruta, registro: w.registro }
