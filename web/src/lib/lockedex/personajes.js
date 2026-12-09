@@ -193,6 +193,10 @@ const TIPOS = {
 }
 const REGIONES = { kanto: ['Kanto', 'Kanto'], johto: ['Johto', 'Johto'], hoenn: ['Hoenn', 'Hoenn'], sinnoh: ['Sinnoh', 'Sinnoh'], unova: ['Teselia', 'Unova'] }
 
+// Tipo del personaje (si su regla es un monotipo) y su nombre, para la cabecera de la carta
+export const tipoDe = (id) => (PERSONAJES[skinsDe(id)[0]] || PERSONAJES[id] || {}).tipo || null
+export const nombreTipo = (tipo, es = true) => TIPOS[tipo]?.[es ? 0 : 1] || ''
+
 // ¿Cuál es el trabajo del jugador para desbloquearlo? Texto para el cartel del selector.
 export const textoAcceso = (id, es = true) => {
   const p = PERSONAJES[id]
