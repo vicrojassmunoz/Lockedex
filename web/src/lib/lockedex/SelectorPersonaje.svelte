@@ -1,9 +1,11 @@
 <script>
   // Selector de la foto de perfil: personajes agrupados por región y por tipo (protagonistas, líderes…),
-  // con un contador de desbloqueados, un filtro y, al pulsar uno bloqueado, el cartel con cómo conseguirlo.
-  // Quién desbloquea a quién está en personajes.js. Elegir un personaje disponible es un solo clic.
+  // en cartas con aire de carta Pokémon: nombre y tipo arriba, el dibujo en un marco con el color del tipo
+  // y, abajo, lo que hay que hacer para tenerlo. Las skins (dos diseños de un mismo personaje) se cambian
+  // con las miniaturas de la carta. Quién desbloquea a quién está en personajes.js; elegir un personaje
+  // disponible es un solo clic y, en uno bloqueado, sale el cartel con cómo conseguirlo.
   import { createEventDispatcher } from 'svelte'
-  import { categoriaDe, CATEGORIAS, skinsDe } from './personajes.js'
+  import { categoriaDe, CATEGORIAS, skinsDe, tipoDe, nombreTipo } from './personajes.js'
 
   export let regiones = [] // [{ region, avatares: [{ id, nombre }] }] (avatares.js)
   export let estados = {} // id → { ok, pendiente, oculto, texto } (personajes.js)
@@ -17,6 +19,16 @@
   // Skin que enseña cada carta (id base → id de la skin). Por defecto la base, o la que tengas puesta.
   let skinVista = {}
   const vista = (base, vistas, puesto) => vistas[base] ?? (skinsDe(base).includes(puesto) ? puesto : base)
+
+  // Colores de tipo de la paleta de la app (lib/data/colors.ts); gris si el personaje no tiene tipo
+  const COLOR = {
+    normal: '#a8a878', fire: '#ef8030', water: '#6890f0', grass: '#78c84f', electric: '#f9d030', ice: '#99d8d8',
+    fighting: '#c03128', poison: '#a040a0', ground: '#e0c068', flying: '#a790f0', psychic: '#f85888', bug: '#a8b820',
+    rock: '#b7a039', ghost: '#705898', dragon: '#7038f8', dark: '#6f5848', steel: '#b8b8d0', fairy: '#f0b6bc'
+  }
+  // Etiqueta de cada skin según de dónde sale el sprite
+  const ERA = { frlg: ['Kanto', 'Kanto'], gs: ['Johto', 'Johto'], rs: ['Hoenn', 'Hoenn'], dp: ['Sinnoh', 'Sinnoh'], blwh: ['Teselia', 'Unova'] }
+  const etiquetaSkin = (id) => ERA[id.split('-')[0]]?.[es ? 0 : 1] || ''
 
   // Lo que ya tienes puesto cuenta como disponible aunque su regla no se cumpla
   const disponible = (id) => !!estados[id]?.ok || id === actual
@@ -84,27 +96,31 @@
             {@const skins = skinsDe(a.id)}
             {@const e = estados[mostrada] || estados[a.id] || {}}
             {@const ok = disponible(mostrada) || disponible(a.id)}
-            <div class="sp-celda">
-              <button
-                class="sp-carta"
-                class:sp-sel={skins.includes(actual)}
-                class:sp-bloq={!ok}
-                class:sp-oculto={!ok && e.oculto}
-                on:click={() => pulsar({ id: mostrada, nombre: a.nombre })}
-                title={ok ? a.nombre : e.oculto ? '???' : `${a.nombre} · ${e.texto || ''}`}
-              >
-                <img src={img(mostrada)} alt={ok ? a.nombre : ''} loading="lazy" />
-                <span>{!ok && e.oculto ? '???' : a.nombre}</span>
-                {#if !ok}<em class="sp-candado">{e.pendiente ? '⏳' : '🔒'}</em>{:else if skins.includes(actual)}<em class="sp-candado">✓</em>{/if}
+            {@const oculto = !ok && e.oculto}
+            {@const tipo = tipoDe(a.id)}
+            <div class="sp-carta" class:sp-sel={skins.includes(actual)} class:sp-bloq={!ok} class:sp-oculto={oculto} style="--c:{COLOR[tipo] || '#8d8d99'}">
+              <button class="sp-cuerpo" on:click={() => pulsar({ id: mostrada, nombre: a.nombre })} title={ok ? a.nombre : oculto ? '???' : `${a.nombre} · ${e.texto || ''}`}>
+                <span class="sp-nombre">
+                  <b>{oculto ? '???' : a.nombre}</b>
+                  {#if tipo && !oculto}<i class="sp-tipo">{nombreTipo(tipo, es)}</i>{/if}
+                </span>
+                <span class="sp-arte">
+                  <img src={img(mostrada)} alt={ok ? a.nombre : ''} loading="lazy" />
+                  {#if !ok}<em class="sp-candado">{e.pendiente ? '⏳' : '🔒'}</em>{:else if skins.includes(actual)}<em class="sp-candado sp-puesto">✓</em>{/if}
+                </span>
+                <span class="sp-pie">
+                  {#if skins.includes(actual)}{es ? 'En uso' : 'In use'}{:else if ok}{es ? 'Disponible' : 'Available'}{:else}{e.texto || ''}{/if}
+                </span>
               </button>
-              {#if skins.length > 1 && !(!ok && e.oculto)}
-                <div class="sp-skins" title={es ? 'Skins' : 'Skins'}>
+              {#if skins.length > 1 && !oculto}
+                <span class="sp-skins" aria-label="Skins">
                   {#each skins as sk}
-                    <button class:sp-skin-on={sk === mostrada} on:click={() => (skinVista = { ...skinVista, [a.id]: sk })} aria-label={es ? 'Ver esta skin' : 'View this skin'}>
+                    <button class:sp-skin-on={sk === mostrada} on:click={() => (skinVista = { ...skinVista, [a.id]: sk })} title={etiquetaSkin(sk)}>
                       <img src={img(sk)} alt="" loading="lazy" />
+                      <small>{etiquetaSkin(sk)}</small>
                     </button>
                   {/each}
-                </div>
+                </span>
               {/if}
             </div>
           {/each}
@@ -178,7 +194,7 @@
     filter: grayscale(1) brightness(0.5);
   }
   .sp-region {
-    margin-bottom: 14px;
+    margin-bottom: 18px;
   }
   .sp-region h3 {
     position: relative;
@@ -187,9 +203,9 @@
     gap: 8px;
     margin: 0 0 4px;
     padding-bottom: 4px;
+    border-bottom: 2px solid rgba(0, 0, 0, 0.15);
     font-family: 'VT323', monospace;
     font-size: 22px;
-    border-bottom: 2px solid rgba(0, 0, 0, 0.15);
   }
   .sp-region h3 small {
     font-size: 12px;
@@ -203,99 +219,187 @@
     background: var(--lx-tinta);
   }
   .sp-region h4 {
-    margin: 8px 0 4px;
+    margin: 10px 0 6px;
     font-size: 11px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--lx-texto-suave);
   }
+
+  /* Carta: marco grueso, nombre y tipo arriba, dibujo en su caja, requisito abajo */
   .sp-rejilla {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)); /* 3 cartas por fila; 2 y 1 en ventanas estrechas */
+    gap: 14px;
   }
-  .sp-celda {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
+  @media (max-width: 760px) {
+    .sp-rejilla {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
-  .sp-skins {
-    display: flex;
-    justify-content: center;
-    gap: 3px;
-  }
-  .sp-skins button {
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    border: 2px solid rgba(0, 0, 0, 0.25);
-    border-radius: 6px;
-    background: var(--lx-panel-2);
-    overflow: hidden;
-  }
-  .sp-skins .sp-skin-on {
-    border-color: var(--lx-tinta);
-  }
-  .sp-skins img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top;
-    image-rendering: pixelated;
+  @media (max-width: 480px) {
+    .sp-rejilla {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .sp-carta {
-    position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    padding: 4px 2px 3px;
-    border: 2px solid transparent;
-    border-radius: 10px;
-    transition: transform 0.12s ease-out, border-color 0.12s;
+    border: 3px solid var(--lx-tinta);
+    border-radius: 14px;
+    background: linear-gradient(180deg, #fbf3c9, #f1e2a0);
+    color: #1b1b1f;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+    transition: transform 0.14s ease-out, box-shadow 0.14s ease-out;
   }
   .sp-carta:hover {
-    transform: translateY(-2px);
-    border-color: rgba(0, 0, 0, 0.35);
+    transform: translateY(-3px);
+    box-shadow: 0 7px 0 rgba(0, 0, 0, 0.3);
   }
-  .sp-carta img {
-    width: 72px;
-    height: 72px;
-    object-fit: contain;
-    image-rendering: pixelated;
+  .sp-cuerpo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 8px 6px;
+    text-align: left;
+    color: inherit;
   }
-  .sp-carta span {
-    max-width: 100%;
-    font-size: 11px;
-    line-height: 1.15;
-    text-align: center;
+  .sp-nombre {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .sp-nombre b {
+    font-family: 'VT323', monospace;
+    font-size: 21px;
+    line-height: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .sp-sel {
-    border-color: var(--lx-tinta);
-    background: linear-gradient(180deg, #fff7d1, #ffe680);
+  .sp-tipo {
+    flex: none;
+    padding: 1px 7px;
+    border: 2px solid var(--lx-tinta);
+    border-radius: 999px;
+    background: var(--c);
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
     color: #1b1b1f;
   }
-  .sp-bloq img {
-    filter: grayscale(1) brightness(0.45);
+  .sp-arte {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 156px;
+    border: 3px solid var(--lx-tinta);
+    border-radius: 8px;
+    background:
+      radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.75), transparent 62%),
+      linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 45%, #fff));
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45);
+    overflow: hidden;
   }
-  .sp-bloq span {
-    opacity: 0.6;
+  .sp-arte img {
+    height: 148px;
+    width: 148px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.25));
   }
-  .sp-oculto img {
-    filter: brightness(0) opacity(0.4);
+  .sp-pie {
+    min-height: 28px;
+    padding: 2px 4px;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    border-top: 2px dashed rgba(0, 0, 0, 0.25);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .sp-candado {
     position: absolute;
-    top: 1px;
-    right: 3px;
+    top: 4px;
+    right: 6px;
     font-style: normal;
-    font-size: 13px;
+    font-size: 18px;
     line-height: 1;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   }
+  .sp-puesto {
+    padding: 0 5px;
+    border-radius: 6px;
+    background: #1b1b1f;
+    color: #ffe680;
+    font-size: 14px;
+    text-shadow: none;
+  }
+  /* En uso: marco dorado */
+  .sp-sel {
+    border-color: #b8860b;
+    background: linear-gradient(180deg, #fff3a8, #ffd24a);
+    box-shadow: 0 0 0 3px rgba(255, 210, 74, 0.6), 0 4px 0 rgba(0, 0, 0, 0.3);
+  }
+  /* Bloqueada: carta apagada y dibujo en silueta */
+  .sp-bloq {
+    background: linear-gradient(180deg, #d9d6cc, #bdb9ac);
+  }
+  .sp-bloq .sp-arte {
+    background: linear-gradient(160deg, #8d8d99, #b9b9c4);
+  }
+  .sp-bloq .sp-arte img {
+    filter: grayscale(1) brightness(0.4);
+  }
+  .sp-bloq .sp-tipo {
+    background: #c9c9d1;
+  }
+  .sp-oculto .sp-arte img {
+    filter: brightness(0) opacity(0.5);
+  }
+
+  /* Skins: tira de miniaturas grandes con su etiqueta */
+  .sp-skins {
+    display: flex;
+    gap: 6px;
+    padding: 6px 8px 8px;
+    border-top: 2px solid rgba(0, 0, 0, 0.18);
+  }
+  .sp-skins button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2px;
+    border: 2px solid rgba(0, 0, 0, 0.25);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.55);
+    color: inherit;
+  }
+  .sp-skins .sp-skin-on {
+    border-color: var(--lx-tinta);
+    background: #fff;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  }
+  .sp-skins img {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+  .sp-skins small {
+    font-size: 10px;
+    line-height: 1;
+  }
+  .sp-bloq .sp-skins img {
+    filter: grayscale(1) brightness(0.45);
+  }
+
   @keyframes sp-entra {
     from {
       opacity: 0;
@@ -308,6 +412,9 @@
     }
     .sp-carta {
       transition: none;
+    }
+    .sp-carta:hover {
+      transform: none;
     }
   }
 </style>
