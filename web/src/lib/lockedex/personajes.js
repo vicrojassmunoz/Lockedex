@@ -8,10 +8,12 @@
 //   sinbajas   ganar la Liga en esa región sin ninguna baja (Campeones: Cynthia, Alder, Iris)
 //   dosjuegos  una Liga ganada en cada uno de los dos grupos de juegos (Ghetsis)
 //   reto       reto propio que aún no se comprueba (Aqua, Magma, Rocket, Galactic, Genlocke…)
+//   equipo     terminar una Liga con alguno de esos Pokémon en el equipo (oculto: no se dice cuál hasta conseguirlo)
 //   suelto     sin logro asignado todavía
 //   reservado  solo para su dueño: necesita cuentas (Eusine)
-// Los `reto` y `suelto` se muestran con su texto pero siguen disponibles hasta que se comprueben:
-// así, al publicar, nadie pierde un personaje que ya tenía.
+//   fuera      no sale en el selector (dúos y variantes repetidas; se decidirá qué hacer con ellos)
+// Los `reto` y `suelto` salen bloqueados con «Próximamente»: aún no se pueden conseguir. El personaje que
+// ya tienes puesto siempre se conserva (lo decide el Perfil), así que al publicar nadie pierde su foto.
 import Games from '$lib/data/games.json'
 
 const libre = () => ({ acceso: 'libre' })
@@ -20,6 +22,10 @@ const rival = (regiones) => ({ acceso: 'liga', regiones })
 const campeon = (region) => ({ acceso: 'sinbajas', regiones: [region] })
 const reto = (es, en) => ({ acceso: 'reto', texto: [es, en] })
 const suelto = () => ({ acceso: 'suelto' })
+const fuera = () => ({ acceso: 'fuera' })
+const equipo = (especies) => ({ acceso: 'equipo', especies, oculto: true })
+const EEVEE = ['eevee', 'vaporeon', 'jolteon', 'flareon', 'espeon', 'umbreon', 'leafeon', 'glaceon', 'sylveon']
+const DRATINI = ['dratini', 'dragonair', 'dragonite']
 
 const KANTO = ['kanto', 'johto'] // los líderes de Kanto también se pueden ganar en Oro/Plata/HGSS
 const JOHTO = ['johto']
@@ -37,14 +43,14 @@ export const PERSONAJES = {
   // Kanto (FRLG)
   'frlg-agatha': lider('ghost', KANTO),
   'frlg-blaine': lider('fire', KANTO),
-  'frlg-blue-1': rival(KANTO),
-  'frlg-blue-2': rival(KANTO),
+  'frlg-blue-1': fuera(),
+  'frlg-blue-2': fuera(),
   'frlg-blue-3': rival(KANTO),
   'frlg-brock': lider('rock', KANTO),
   'frlg-bruno': lider('fighting', KANTO),
   'frlg-erika': lider('grass', KANTO),
   'frlg-giovanni': ROCKET,
-  'frlg-jessiejames': libre(), // dúo
+  'frlg-jessiejames': fuera(),
   'frlg-koga': lider('poison', KANTO),
   'frlg-lance': lider('dragon', KANTO),
   'frlg-lorelei': lider('ice', KANTO),
@@ -63,14 +69,14 @@ export const PERSONAJES = {
   'gs-bugsy': lider('bug', JOHTO),
   'gs-chuck': lider('fighting', JOHTO),
   'gs-clair': lider('dragon', JOHTO),
-  'gs-elderli': suelto(),
+  'gs-elderli': equipo(DRATINI), // el Anciano Li: una Liga con Dratini, Dragonair o Dragonite
   'gs-erika2': lider('grass', KANTO),
   'gs-eusine': { acceso: 'reservado' },
   'gs-falkner': lider('flying', JOHTO),
   'gs-janine': lider('poison', JOHTO),
   'gs-jasmine': lider('steel', JOHTO),
   'gs-karen': lider('dark', JOHTO),
-  'gs-kimono': suelto(),
+  'gs-kimono': equipo(EEVEE), // la Chica Kimono: una Liga con una eeveelución
   'gs-koga': lider('poison', KANTO),
   'gs-lance': lider('dragon', KANTO),
   'gs-misty2': lider('water', KANTO),
@@ -83,7 +89,7 @@ export const PERSONAJES = {
   'gs-whitney': lider('normal', JOHTO),
   'gs-will': lider('psychic', JOHTO),
   // Hoenn
-  'rs-aarune': libre(),
+  'rs-aarune': suelto(),
   'rs-archie': reto('Termina la Liga con tu inicial de agua vivo', 'Finish the League with your Water starter alive'),
   'rs-maxie': reto('Termina la Liga con tu inicial de fuego vivo', 'Finish the League with your Fire starter alive'),
   'rs-brawly': lider('fighting', HOENN),
@@ -97,10 +103,10 @@ export const PERSONAJES = {
   'rs-glacia': lider('ice', HOENN),
   'rs-juan': lider('water', HOENN),
   'rs-wallace': lider('water', HOENN),
-  'rs-maxie-courtney': libre(), // dúos
-  'rs-maxie-tabitha': libre(),
-  'rs-tabitha-courtney': libre(),
-  'rs-tate-liza': libre(),
+  'rs-maxie-courtney': fuera(),
+  'rs-maxie-tabitha': fuera(),
+  'rs-tabitha-courtney': fuera(),
+  'rs-tate-liza': fuera(),
   'rs-may': libre(),
   'rs-norman': lider('normal', HOENN),
   'rs-phoebe': lider('ghost', HOENN),
@@ -130,7 +136,7 @@ export const PERSONAJES = {
   'dp-lucian': lider('psychic', SINNOH),
   'dp-marley': suelto(),
   'dp-mars': GALACTIC,
-  'dp-mars-jupiter': libre(), // dúo
+  'dp-mars-jupiter': fuera(),
   'dp-maylene': lider('fighting', SINNOH),
   'dp-mira': suelto(),
   'dp-riley': suelto(),
@@ -157,7 +163,7 @@ export const PERSONAJES = {
   'blwh-ghetsis-2': suelto(),
   'blwh-grimsley': lider('dark', TESELIA),
   'blwh-hugh': rival(TESELIA),
-  'blwh-ingo-emmet': libre(), // dúo
+  'blwh-ingo-emmet': fuera(),
   'blwh-iris': lider('dragon', TESELIA),
   'blwh-iris-champion': campeon('unova'),
   'blwh-lenora': lider('normal', TESELIA),
@@ -206,6 +212,8 @@ export const textoAcceso = (id, es = true) => {
       return es ? 'Gana una Liga en Negro/Blanco y otra en Negro 2/Blanco 2' : 'Win a League in Black/White and another in Black 2/White 2'
     case 'reto':
       return p.texto[i]
+    case 'equipo':
+      return es ? 'Personaje oculto' : 'Hidden character'
     case 'reservado':
       return es ? 'Personaje reservado' : 'Reserved character'
     default:
@@ -222,8 +230,11 @@ export const estadoPersonaje = (id, partidas = [], es = true) => {
   const p = PERSONAJES[id]
   const texto = textoAcceso(id, es)
   if (!p || p.acceso === 'libre') return { ok: true, pendiente: false, texto }
-  if (p.acceso === 'reto' || p.acceso === 'suelto') return { ok: true, pendiente: true, texto }
-  let ok = false
+  if (p.acceso === 'reto' || p.acceso === 'suelto' || p.acceso === 'fuera') return { ok: false, pendiente: true, texto: es ? `${texto} (próximamente)` : `${texto} (coming soon)` }
+  if (p.acceso === 'equipo') {
+    const ok = partidas.some((r) => r.campeon && (r.equipo || []).some((e) => p.especies.includes(e)))
+    return { ok, pendiente: false, oculto: !ok, texto: ok ? (es ? 'Conseguido: una Liga con el Pokémon adecuado' : 'Unlocked: a League with the right Pokémon') : es ? 'Personaje oculto: descúbrelo jugando' : 'Hidden character: find out by playing' }
+  }  let ok = false
   if (p.acceso === 'reservado') ok = false
   else if (p.acceso === 'liga') ok = ligasEn(partidas, p.regiones).length > 0
   else if (p.acceso === 'monotipo') ok = ligasEn(partidas, p.regiones).some((r) => r.monotipo === p.tipo)
@@ -231,3 +242,34 @@ export const estadoPersonaje = (id, partidas = [], es = true) => {
   else if (p.acceso === 'dosjuegos') ok = GRUPOS_GHETSIS.every((g) => partidas.some((r) => r.campeon && g.includes(r.juego)))
   return { ok, pendiente: false, texto }
 }
+
+// Grupo con el que el selector del Perfil agrupa a los personajes (null = no sale)
+const PROTAGONISTAS = ['rs-brendan', 'rs-may', 'dp-lucas', 'dp-dawn']
+const ALTO_MANDO = [
+  'frlg-agatha', 'frlg-bruno', 'frlg-lorelei', 'frlg-lance', 'gs-bruno', 'gs-karen', 'gs-lance', 'gs-will',
+  'rs-sidney', 'rs-phoebe', 'rs-glacia', 'rs-drake', 'rs-steven', 'dp-aaron', 'dp-bertha', 'dp-flint', 'dp-lucian',
+  'blwh-shauntal', 'blwh-grimsley', 'blwh-caitlin', 'blwh-marshal'
+]
+const EQUIPOS = [
+  'frlg-giovanni', 'gs-archer', 'gs-ariana', 'gs-petrel', 'gs-proton', 'rs-archie', 'rs-maxie', 'rs-courtney',
+  'rs-tabitha', 'rs-matt', 'rs-shelly', 'dp-cyrus', 'dp-jupiter', 'dp-mars', 'dp-saturn', 'blwh-ghetsis',
+  'blwh-zinzolin', 'blwh-rood', 'blwh-shadow', 'blwh-colress'
+]
+export const categoriaDe = (id) => {
+  const p = PERSONAJES[id]
+  if (!p || p.acceso === 'fuera') return null
+  if (PROTAGONISTAS.includes(id)) return 'protagonistas'
+  if (p.acceso === 'sinbajas' || ALTO_MANDO.includes(id)) return 'altomando'
+  if (p.acceso === 'liga') return 'rivales'
+  if (EQUIPOS.includes(id)) return 'equipos'
+  if (p.acceso === 'monotipo') return 'lideres'
+  return 'otros'
+}
+export const CATEGORIAS = [
+  ['protagonistas', 'Protagonistas', 'Protagonists'],
+  ['lideres', 'Líderes de gimnasio', 'Gym Leaders'],
+  ['altomando', 'Alto Mando y Campeones', 'Elite Four & Champions'],
+  ['rivales', 'Rivales', 'Rivals'],
+  ['equipos', 'Equipos malvados', 'Villain teams'],
+  ['otros', 'Otros', 'Others']
+]
