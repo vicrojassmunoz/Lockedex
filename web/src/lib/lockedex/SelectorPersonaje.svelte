@@ -3,7 +3,7 @@
   // con un contador de desbloqueados, un filtro y, al pulsar uno bloqueado, el cartel con cómo conseguirlo.
   // Quién desbloquea a quién está en personajes.js. Elegir un personaje disponible es un solo clic.
   import { createEventDispatcher } from 'svelte'
-  import { categoriaDe, CATEGORIAS } from './personajes.js'
+  import { categoriaDe, CATEGORIAS, skinsDe } from './personajes.js'
 
   export let regiones = [] // [{ region, avatares: [{ id, nombre }] }] (avatares.js)
   export let estados = {} // id → { ok, pendiente, oculto, texto } (personajes.js)
@@ -14,6 +14,9 @@
   const img = (id) => `/assets/img/leaders/${id}.png`
   let filtro = 'todos' // todos | libres | bloqueados
   let info = null
+  // Skin que enseña cada carta (id base → id de la skin). Por defecto la base, o la que tengas puesta.
+  let skinVista = {}
+  const vista = (base, vistas, puesto) => vistas[base] ?? (skinsDe(base).includes(puesto) ? puesto : base)
 
   // Lo que ya tienes puesto cuenta como disponible aunque su regla no se cumpla
   const disponible = (id) => !!estados[id]?.ok || id === actual
@@ -21,7 +24,7 @@
 
   // Por región: los grupos con sus personajes (sin los que no salen), en el orden de CATEGORIAS
   $: secciones = regiones.map((g) => {
-    const visibles = g.avatares.filter((a) => categoriaDe(a.id))
+    const visibles = g.avatares.filter((a) => categoriaDe(a.id)) // las skins extra no cuentan aparte
     return {
       region: g.region,
       total: visibles.length,
@@ -77,20 +80,33 @@
         <h4>{g.titulo}</h4>
         <div class="sp-rejilla">
           {#each g.lista as a}
-            {@const e = estados[a.id] || {}}
-            {@const ok = disponible(a.id)}
-            <button
-              class="sp-carta"
-              class:sp-sel={a.id === actual}
-              class:sp-bloq={!ok}
-              class:sp-oculto={!ok && e.oculto}
-              on:click={() => pulsar(a)}
-              title={ok ? a.nombre : e.oculto ? '???' : `${a.nombre} · ${e.texto || ''}`}
-            >
-              <img src={img(a.id)} alt={ok ? a.nombre : ''} loading="lazy" />
-              <span>{!ok && e.oculto ? '???' : a.nombre}</span>
-              {#if !ok}<em class="sp-candado">{e.pendiente ? '⏳' : '🔒'}</em>{:else if a.id === actual}<em class="sp-candado">✓</em>{/if}
-            </button>
+            {@const mostrada = vista(a.id, skinVista, actual)}
+            {@const skins = skinsDe(a.id)}
+            {@const e = estados[mostrada] || estados[a.id] || {}}
+            {@const ok = disponible(mostrada) || disponible(a.id)}
+            <div class="sp-celda">
+              <button
+                class="sp-carta"
+                class:sp-sel={skins.includes(actual)}
+                class:sp-bloq={!ok}
+                class:sp-oculto={!ok && e.oculto}
+                on:click={() => pulsar({ id: mostrada, nombre: a.nombre })}
+                title={ok ? a.nombre : e.oculto ? '???' : `${a.nombre} · ${e.texto || ''}`}
+              >
+                <img src={img(mostrada)} alt={ok ? a.nombre : ''} loading="lazy" />
+                <span>{!ok && e.oculto ? '???' : a.nombre}</span>
+                {#if !ok}<em class="sp-candado">{e.pendiente ? '⏳' : '🔒'}</em>{:else if skins.includes(actual)}<em class="sp-candado">✓</em>{/if}
+              </button>
+              {#if skins.length > 1 && !(!ok && e.oculto)}
+                <div class="sp-skins" title={es ? 'Skins' : 'Skins'}>
+                  {#each skins as sk}
+                    <button class:sp-skin-on={sk === mostrada} on:click={() => (skinVista = { ...skinVista, [a.id]: sk })} aria-label={es ? 'Ver esta skin' : 'View this skin'}>
+                      <img src={img(sk)} alt="" loading="lazy" />
+                    </button>
+                  {/each}
+                </div>
+              {/if}
+            </div>
           {/each}
         </div>
       {/each}
@@ -197,6 +213,36 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
     gap: 6px;
+  }
+  .sp-celda {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .sp-skins {
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+  }
+  .sp-skins button {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 2px solid rgba(0, 0, 0, 0.25);
+    border-radius: 6px;
+    background: var(--lx-panel-2);
+    overflow: hidden;
+  }
+  .sp-skins .sp-skin-on {
+    border-color: var(--lx-tinta);
+  }
+  .sp-skins img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    image-rendering: pixelated;
   }
   .sp-carta {
     position: relative;

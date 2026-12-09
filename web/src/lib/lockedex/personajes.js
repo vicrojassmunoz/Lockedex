@@ -255,9 +255,28 @@ const EQUIPOS = [
   'rs-tabitha', 'rs-matt', 'rs-shelly', 'dp-cyrus', 'dp-jupiter', 'dp-mars', 'dp-saturn', 'blwh-ghetsis',
   'blwh-zinzolin', 'blwh-rood', 'blwh-shadow', 'blwh-colress'
 ]
+// Skins: un mismo personaje con dos diseños (el de FRLG y el de Oro/Plata). El selector enseña una sola
+// carta por personaje, con la primera de cada grupo como base, y las demás se eligen dentro de la carta.
+// Todas las skins de un personaje comparten la regla de desbloqueo.
+export const SKINS = [
+  ['frlg-brock', 'gs-brock2'],
+  ['frlg-misty', 'gs-misty2'],
+  ['frlg-blue-3', 'gs-blue'],
+  ['frlg-blaine', 'gs-blaine2'],
+  ['frlg-erika', 'gs-erika2'],
+  ['frlg-sabrina', 'gs-sabrina2'],
+  ['frlg-surge', 'gs-surge2'],
+  ['frlg-koga', 'gs-koga'],
+  ['frlg-lance', 'gs-lance'],
+  ['frlg-bruno', 'gs-bruno']
+]
+// Todas las skins del personaje al que pertenece `id` (si no tiene, solo él mismo)
+export const skinsDe = (id) => SKINS.find((g) => g.includes(id)) || [id]
+const esSkinExtra = (id) => SKINS.some((g) => g.indexOf(id) > 0)
+
 export const categoriaDe = (id) => {
   const p = PERSONAJES[id]
-  if (!p || p.acceso === 'fuera') return null
+  if (!p || p.acceso === 'fuera' || esSkinExtra(id)) return null
   if (PROTAGONISTAS.includes(id)) return 'protagonistas'
   if (p.acceso === 'sinbajas' || ALTO_MANDO.includes(id)) return 'altomando'
   if (p.acceso === 'liga') return 'rivales'
