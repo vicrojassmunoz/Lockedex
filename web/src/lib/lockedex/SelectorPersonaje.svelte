@@ -30,29 +30,33 @@
   const ERA = { frlg: ['Kanto', 'Kanto'], gs: ['Johto', 'Johto'], rs: ['Hoenn', 'Hoenn'], dp: ['Sinnoh', 'Sinnoh'], blwh: ['Teselia', 'Unova'] }
   const etiquetaSkin = (id) => ERA[id.split('-')[0]]?.[es ? 0 : 1] || ''
 
-  // Lo que ya tienes puesto cuenta como disponible aunque su regla no se cumpla
-  const disponible = (id) => !!estados[id]?.ok || id === actual
-  const pasaFiltro = (id) => filtro === 'todos' || (filtro === 'libres' ? disponible(id) : !disponible(id))
+  // Lo que ya tienes puesto cuenta como disponible aunque su regla no se cumpla.
+  // Las funciones reciben `estados` y `actual` como argumentos (y no los leen de fuera) para que Svelte
+  // vuelva a calcular la lista al cambiarlos: dentro de una función no ve esa dependencia.
+  const disponible = (id, estados, actual) => !!estados[id]?.ok || id === actual
+  const pasaFiltro = (id, filtro, estados, actual) => filtro === 'todos' || (filtro === 'libres' ? disponible(id, estados, actual) : !disponible(id, estados, actual))
 
   // Por región: los grupos con sus personajes (sin los que no salen), en el orden de CATEGORIAS
-  $: secciones = regiones.map((g) => {
-    const visibles = g.avatares.filter((a) => categoriaDe(a.id)) // las skins extra no cuentan aparte
-    return {
-      region: g.region,
-      total: visibles.length,
-      libres: visibles.filter((a) => disponible(a.id)).length,
-      grupos: CATEGORIAS.map(([clave, nes, nen]) => ({
-        clave,
-        titulo: es ? nes : nen,
-        lista: visibles.filter((a) => categoriaDe(a.id) === clave && pasaFiltro(a.id))
-      })).filter((x) => x.lista.length)
-    }
-  })
+  const armar = (regiones, estados, actual, filtro, es) =>
+    regiones.map((g) => {
+      const visibles = g.avatares.filter((a) => categoriaDe(a.id)) // las skins extra no cuentan aparte
+      return {
+        region: g.region,
+        total: visibles.length,
+        libres: visibles.filter((a) => disponible(a.id, estados, actual)).length,
+        grupos: CATEGORIAS.map(([clave, nes, nen]) => ({
+          clave,
+          titulo: es ? nes : nen,
+          lista: visibles.filter((a) => categoriaDe(a.id) === clave && pasaFiltro(a.id, filtro, estados, actual))
+        })).filter((x) => x.lista.length)
+      }
+    })
+  $: secciones = armar(regiones, estados, actual, filtro, es)
   $: total = secciones.reduce((n, s) => n + s.total, 0)
   $: libres = secciones.reduce((n, s) => n + s.libres, 0)
 
   const pulsar = (a) => {
-    if (disponible(a.id)) {
+    if (disponible(a.id, estados, actual)) {
       info = null
       dispatch('elegir', a.id)
     } else info = { id: a.id, nombre: estados[a.id]?.oculto ? '???' : a.nombre, texto: estados[a.id]?.texto || '', pronto: !!estados[a.id]?.pendiente }
@@ -67,6 +71,7 @@
       <button class:sp-on={filtro === clave} on:click={() => (filtro = clave)}>{es ? nes : nen}</button>
     {/each}
   </div>
+  <button class="sp-cerrar" on:click={() => dispatch('cerrar')} aria-label={es ? 'Cerrar' : 'Close'} title={es ? 'Cerrar' : 'Close'}>✕</button>
 </div>
 
 {#if info}
@@ -95,7 +100,7 @@
             {@const mostrada = vista(a.id, skinVista, actual)}
             {@const skins = skinsDe(a.id)}
             {@const e = estados[mostrada] || estados[a.id] || {}}
-            {@const ok = disponible(mostrada) || disponible(a.id)}
+            {@const ok = disponible(mostrada, estados, actual) || disponible(a.id, estados, actual)}
             {@const oculto = !ok && e.oculto}
             {@const tipo = tipoDe(a.id)}
             <div class="sp-carta" class:sp-sel={skins.includes(actual)} class:sp-bloq={!ok} class:sp-oculto={oculto} style="--c:{COLOR[tipo] || '#8d8d99'}">
@@ -165,6 +170,12 @@
   .sp-filtro .sp-on {
     background: var(--lx-tinta);
     color: #fff;
+  }
+  .sp-cerrar {
+    padding: 2px 9px;
+    border: 2px solid var(--lx-tinta);
+    border-radius: var(--lx-radio-sm);
+    background: var(--lx-panel-2);
   }
   .sp-cartel {
     display: flex;

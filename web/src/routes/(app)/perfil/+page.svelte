@@ -66,7 +66,7 @@
     perfil.avatar = id
     guardar()
     actualizarEquipo() // el icono de «Equipo» es el personaje del mapa del avatar
-    eligiendo = false
+    // El selector sigue abierto (se cierra con la ✕ o con la foto): así se prueban varios sin volver a abrirlo
   }
   const nombreAvatar = (id) => avatares.flatMap((g) => g.avatares).find((a) => a.id === id)?.nombre || ''
 </script>
@@ -97,7 +97,7 @@
 
   {#if eligiendo}
     <section class="lx-panel">
-      <SelectorPersonaje regiones={avatares} {estados} actual={perfil.avatar} {es} on:elegir={(ev) => elegir(ev.detail)} />
+      <SelectorPersonaje regiones={avatares} {estados} actual={perfil.avatar} {es} on:elegir={(ev) => elegir(ev.detail)} on:cerrar={() => (eligiendo = false)} />
     </section>
   {/if}
 
