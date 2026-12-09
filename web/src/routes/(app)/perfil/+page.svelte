@@ -13,6 +13,7 @@
   import { registrarLogros } from '$lib/lockedex/logros.js'
   import { calcularPerfil } from '$lib/lockedex/perfilDatos.js'
   import { estadoPersonaje } from '$lib/lockedex/personajes.js'
+  import SelectorPersonaje from '$lib/lockedex/SelectorPersonaje.svelte'
 
   const es = idioma() === 'es'
   const CLAVE = 'lockedex.perfil'
@@ -49,7 +50,6 @@
   let fallo = false
   let estJuegos = []
   let partidas = [] // una por run, para saber qué personajes están desbloqueados
-  let info = null // personaje bloqueado que se acaba de pulsar: enseña cómo conseguirlo
   const calcular = async () => {
     const r = await calcularPerfil(es)
     runs = r.runs
@@ -59,16 +59,9 @@
     registrarLogros(est.logros) // apunta la fecha y encola el aviso de los nuevos
   }
 
-  // Estado de cada personaje. El que ya tienes puesto sigue disponible aunque su regla no se cumpla
+  // Estado de cada personaje (personajes.js). El selector deja siempre elegible el que ya tienes puesto
   // (así, al activar los bloqueos nadie pierde la foto que usaba).
   $: estados = Object.fromEntries(avatares.flatMap((g) => g.avatares).map((a) => [a.id, estadoPersonaje(a.id, partidas, es)]))
-  const pulsar = (a) => {
-    const e = estados[a.id]
-    if (e.ok || a.id === perfil.avatar) {
-      info = null
-      elegir(a.id)
-    } else info = { nombre: a.nombre, id: a.id, texto: e.texto }
-  }
   const elegir = (id) => {
     perfil.avatar = id
     guardar()
@@ -104,35 +97,7 @@
 
   {#if eligiendo}
     <section class="lx-panel">
-      <h2>{es ? 'Elige tu foto' : 'Pick your picture'}</h2>
-      {#if info}
-        <div class="lx-cartel" role="status">
-          <img src={img(info.id)} alt="" />
-          <div>
-            <b>🔒 {info.nombre}</b>
-            <span>{es ? 'Para desbloquearlo:' : 'To unlock:'} {info.texto}</span>
-          </div>
-          <button on:click={() => (info = null)} aria-label={es ? 'Cerrar' : 'Close'}>✕</button>
-        </div>
-      {/if}
-      {#each avatares as g}
-        <h3>{g.region}</h3>
-        <div class="lx-rejilla">
-          {#each g.avatares as a}
-            {@const e = estados[a.id]}
-            <button
-              class:lx-sel={a.id === perfil.avatar}
-              class:lx-bloq={!e.ok && a.id !== perfil.avatar}
-              on:click={() => pulsar(a)}
-              title={e.ok && !e.pendiente ? a.nombre : `${a.nombre} · ${e.texto}`}
-            >
-              <img src={img(a.id)} alt={a.nombre} loading="lazy" />
-              <span>{a.nombre}</span>
-              {#if !e.ok && a.id !== perfil.avatar}<em class="lx-candado">🔒</em>{:else if e.pendiente}<em class="lx-candado lx-pronto" title={es ? 'Su logro llegará pronto' : 'Its achievement is coming soon'}>◌</em>{/if}
-            </button>
-          {/each}
-        </div>
-      {/each}
+      <SelectorPersonaje regiones={avatares} {estados} actual={perfil.avatar} {es} on:elegir={(ev) => elegir(ev.detail)} />
     </section>
   {/if}
 
@@ -408,90 +373,6 @@
     font-family: 'VT323', monospace;
     font-size: 30px;
     margin-bottom: 8px;
-  }
-  h3 {
-    font-family: 'VT323', monospace;
-    font-size: 20px;
-    margin: 10px 0 4px;
-    opacity: 0.7;
-  }
-  .lx-rejilla {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-    gap: 6px;
-  }
-  .lx-rejilla button {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    border-radius: 10px;
-    border: 2px solid transparent;
-    padding: 4px 2px;
-  }
-  .lx-rejilla button:hover {
-    background: rgba(220, 10, 45, 0.08);
-  }
-  /* Personajes bloqueados: en gris, con candado; al pulsar sale el cartel con lo que hay que hacer */
-  .lx-rejilla .lx-bloq img {
-    filter: grayscale(1) brightness(0.55);
-  }
-  .lx-rejilla .lx-bloq span {
-    opacity: 0.6;
-  }
-  .lx-candado {
-    position: absolute;
-    top: 2px;
-    right: 4px;
-    font-style: normal;
-    font-size: 14px;
-    line-height: 1;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-  }
-  .lx-pronto {
-    font-size: 12px;
-    opacity: 0.7;
-  }
-  .lx-cartel {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 10px;
-    padding: 8px 12px;
-    border: 2px solid var(--lx-tinta);
-    border-radius: var(--lx-radio-sm);
-    background: var(--lx-panel-2);
-  }
-  .lx-cartel img {
-    width: 56px;
-    height: 56px;
-    object-fit: contain;
-    filter: grayscale(1) brightness(0.55);
-  }
-  .lx-cartel div {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .lx-cartel b {
-    font-family: 'VT323', monospace;
-    font-size: 22px;
-  }
-  .lx-rejilla .lx-sel {
-    border-color: #dc0a2d;
-    background: rgba(220, 10, 45, 0.12);
-  }
-  .lx-rejilla img {
-    width: 80px;
-    height: 64px;
-    object-fit: contain;
-    image-rendering: pixelated;
-  }
-  .lx-rejilla span {
-    font-size: 11px;
-    text-align: center;
-    line-height: 1.1;
   }
   .lx-cargando {
     opacity: 0.6;

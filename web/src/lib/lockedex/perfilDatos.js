@@ -93,7 +93,7 @@ export const calcularPerfil = async (es = true) => {
   )
 
   // Una entrada por run con lo que necesita el desbloqueo de personajes (personajes.js)
-  const partidas = runs.map((r) => ({ juego: r.juego, campeon: !!r.resumen.campeon, monotipo: reglasDe(r.id).monotipo || '', bajas: r.resumen.muertos.length }))
+  const partidas = runs.map((r) => ({ juego: r.juego, campeon: !!r.resumen.campeon, monotipo: reglasDe(r.id).monotipo || '', bajas: r.resumen.muertos.length, equipo: (r.resumen.equipo || []).map((e) => String(e.pokemon || '').toLowerCase()) }))
 
   const est = { runs: runs.length, completadas, capturas, muertos, supervivencia: capturas ? Math.round(((capturas - muertos) / capturas) * 100) : 0, medallas, intentos, perdidas, topAsesino, juegos, logros }
   return { runs, est, estJuegos, partidas }
