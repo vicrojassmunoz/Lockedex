@@ -16,7 +16,7 @@
   import { alCambiarDatos } from './partida.js'
   import { capDelCombate } from './reglas.js'
   import { aplicarAccion } from './acciones.js'
-  import { registrarDerrota, contarCaidos } from './derrotas.js'
+  import { registrarDerrota, contarCaidos, leerEstado } from './derrotas.js'
   import { encajarIcono } from './encajar.js'
   import { ajustarGif } from './animado.js'
   import { marco, bola } from './gba.js'
@@ -93,7 +93,15 @@
   let confirmar = null
   let mensaje = ''
   let temporizador
+  let temporizadorAviso
+  // los avisos de las órdenes se quitan solos: si se quedan, la siguiente orden parece que no hace nada
+  const avisar = (texto) => {
+    mensaje = texto
+    clearTimeout(temporizadorAviso)
+    if (texto) temporizadorAviso = setTimeout(() => (mensaje = ''), 4000)
+  }
   const pedir = (que) => {
+    avisar('') // el aviso de antes no puede tapar la pregunta
     if (confirmar === que) return true
     confirmar = que
     clearTimeout(temporizador)
@@ -105,14 +113,14 @@
     if (!pedir('vencer')) return
     confirmar = null
     if (aplicarAccion({ tipo: 'jefe', jefe: datosJefe() })) {
-      mensaje = t(`¡Has vencido a ${nombreJefe}!`, `You defeated ${nombreJefe}!`)
+      avisar(t(`¡Has vencido a ${nombreJefe}!`, `You defeated ${nombreJefe}!`))
       setTimeout(close, 900)
     }
   }
   const quitarVencido = () => {
     aplicarAccion({ tipo: 'jefe', jefe: datosJefe(), deshacer: true })
     defeated = false
-    mensaje = t('Ya no está marcado como vencido.', 'No longer marked as beaten.')
+    avisar(t('Ya no está marcado como vencido.', 'No longer marked as beaten.'))
   }
   const perder = () => {
     if (!pedir('perder') || !actual?.partida) return
@@ -126,11 +134,14 @@
       equipo: miembros.map((m) => m.alias || m.especie),
       caidos: contarCaidos(p.datos || {})
     })
-    mensaje = r.fin
-      ? t('Fin de la partida…', 'Game over…')
-      : r.vidas !== null
-      ? t(`Derrota apuntada. Te quedan ${r.vidas} vidas.`, `Defeat logged. ${r.vidas} lives left.`)
-      : t('Derrota apuntada. Con tus reglas, la run sigue.', 'Defeat logged. With your rules the run goes on.')
+    const total = leerEstado(p.id).derrotas.length
+    avisar(
+      r.fin
+        ? t('Fin de la partida…', 'Game over…')
+        : r.vidas !== null
+        ? t(`Derrota apuntada (van ${total}). Te quedan ${r.vidas} vidas.`, `Defeat logged (${total} so far). ${r.vidas} lives left.`)
+        : t(`Derrota apuntada (van ${total}). Con tus reglas, la run sigue.`, `Defeat logged (${total} so far). With your rules the run goes on.`)
+    )
     if (r.fin) setTimeout(close, 1200)
   }
   const analista = () => {
@@ -138,7 +149,7 @@
     goto(`/analista?juego=${juego}&jefe=${valor}&inicial=${inicial || 'fire'}&equipo=run`)
   }
   const caido = (e) => {
-    if (aplicarAccion({ tipo: 'caido', ubicacion: e.detail.lugar })) mensaje = t(`${e.detail.nombre} se ha debilitado…`, `${e.detail.nombre} fainted…`)
+    if (aplicarAccion({ tipo: 'caido', ubicacion: e.detail.lugar })) avisar(t(`${e.detail.nombre} se ha debilitado…`, `${e.detail.nombre} fainted…`))
   }
   $: textoOrden =
     mensaje ||

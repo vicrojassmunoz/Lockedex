@@ -1,3 +1,12 @@
+## Novedades de la 1.61.0
+
+- **Nueva mejora en Esmeralda, Rubí y Zafiro: 999 objetos por hueco en la mochila** (en vez de 99). RojoFuego, VerdeHoja, Diamante, Perla y Platino ya los admitían. **Qué tienes que hacer:** en «Personalizar», rehaz tu ROM con su semilla y activa «999 por hueco». La partida se conserva. Los montones que ya tengas se juntan metiéndolos en el PC y sacándolos. La tienda sigue vendiendo de 99 en 99.
+- **Texto instantáneo en Diamante, Perla y Platino:** ahora también en los mensajes de combate, mochila, equipo y evolución.
+- **Mejor moveset en Diamante, Perla y Platino:** cuenta también los movimientos huevo y, en Platino, los de tutor.
+- **Randomizer de DS:** Feebas, los árboles con miel, el Jardín Trofeo y el Gran Pantano ya se aleatorizan con los salvajes. Si rehaces una ROM con su semilla, cambian esos sitios (y los movimientos de los jefes, si usas «Mejor moveset»).
+- **Arreglo: botón DERROTA.** Después de la primera derrota, el aviso se quedaba fijo y parecía que el botón ya no hacía nada.
+- **Arreglos de pantalla:** en el inicio, con varias partidas, ya no hay que bajar para ver «Gestionar partidas», y en la partida «He perdido» ya no sale tapado.
+
 ## Novedades de la 1.60.2
 
 - **Arreglo: ROM aleatorias de RojoFuego y VerdeHoja en español.** El Saco de Bayas se quedaba en negro, y al abrir algunas tiendas el juego se colgaba, rayaba los sprites y dejaba de guardar bien. Las ROM nuevas ya salen bien.

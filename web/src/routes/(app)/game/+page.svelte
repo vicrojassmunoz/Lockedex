@@ -203,7 +203,7 @@
         <div
           class="flex snap-y snap-start snap-always flex-col items-start justify-between gap-y-4 pt-14 md:mb-6 md:flex-row md:pt-14 lg:gap-y-0"
         >
-          <div class="flex w-full flex-col gap-y-2">
+          <div class="flex w-full min-w-0 flex-col gap-y-2">
             <AvisosReglas />
             <FinPartida id={$activeGame} datos={gameData} bind:terminada={runTerminada} />
             <SalonFama id={$activeGame} datos={gameData} />
@@ -270,8 +270,9 @@
 
           </div>
 
-          <div class="inline-flex">
-            <Settings />
+          <div class="inline-flex shrink-0">
+            <!-- md:right-0: sin él, el «right-4» del móvil lo corría 16 px y tapaba «He perdido» -->
+            <Settings class="absolute top-14 md:top-0 right-4 md:relative md:right-0" />
 
             <div class="fixed bottom-6 max-md:z-[8888] md:relative md:bottom-0">
               <Search on:search={onsearch} />

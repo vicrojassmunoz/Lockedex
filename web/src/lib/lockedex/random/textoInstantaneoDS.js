@@ -14,12 +14,17 @@
 //    por llamada y, con la espera guardada a 0 («Rápido»), no espera nunca: una letra por fotograma.
 //
 // El parche reescribe la tarea en su sitio (104 bytes; en DS no hay hueco libre) para que, con la espera guardada a
-// 0 y sin función de aviso, siga llamando a RenderFont mientras devuelva 0. Las pausas, las esperas de botón, los
-// saltos de página y el desplazamiento devuelven 3 y esperan como siempre; al final del texto devuelve 1. Lo pintado
+// 0, siga llamando a RenderFont mientras devuelva 0. Las pausas, las esperas de botón, los saltos de página, el
+// desplazamiento y los códigos de aviso devuelven 3 y esperan como siempre; al final del texto devuelve 1. Lo pintado
 // en ese fotograma se copia a VRAM UNA vez, antes de avisar o de quitar la impresora (la original copiaba tras cada
-// letra, que aquí serían cientos de copias de toda la ventana). Con «Lento», «Normal» o un texto con función de
-// aviso (la impresora se comporta letra a letra, como los textos de combate con aviso), hace exactamente lo mismo
-// que la original. Los textos que el juego pinta por su cuenta con velocidad 1 también saldrán de golpe.
+// letra, que aquí serían cientos de copias de toda la ventana). Con «Lento» o «Normal» hace exactamente lo mismo que
+// la original. Los textos que el juego pinta por su cuenta con velocidad 1 también saldrán de golpe.
+//
+// Función de aviso: la original la llama además después de CADA letra, con el parámetro 0. Los avisos del juego
+// (combate, mochila, menú de equipo y evolución; pret/pokeplatinum) solo hacen algo con los códigos 1 a 5, que son
+// sonidos, y con 0 devuelven FALSE sin más: con la espera a 0 esas llamadas se saltan. La llamada de los códigos
+// (parámetro distinto de 0) y la espera mientras devuelva TRUE quedan como estaban. Sin esto, todos los mensajes de
+// combate seguirían letra a letra, porque todos llevan aviso.
 //
 // No se toca RenderText, ni el envoltorio, ni AddTextPrinter, ni overlays: solo bytes del ARM9, que en estas ROM va
 // sin comprimir (se comprueba en el pie del ARM9: ModuleParams.compressed_static_end = 0). Tampoco hace falta
@@ -170,11 +175,9 @@ const ensamblar = (hallazgo, b) => {
   op(0x2800) // cmp r0, #0
   salto(si.distinto, 'no pinta')
   op(0x2601) // movs r6, #1 (se ha pintado)
-  op(0x6800 | ((AVISO >> 2) << 6) | (4 << 3) | 2) // ldr r2, [r4, #AVISO]
   ldrbR5(VELOCIDAD)
   op(0x0640) // lsls r0, r0, #25 (los 7 bits de la espera; el bit 7 de aviso de «con velocidad» se va)
-  op(0x4310) // orrs r0, r2: cero solo si no hay espera ni aviso
-  salto(si.igual, 'letra')
+  salto(si.igual, 'letra') // sin espera: la letra siguiente ya, sin llamar al aviso (con 0 no hace nada)
   aqui('copiar')
   op(0x6860) // ldr r0, [r4, #4] (la ventana)
   bl(copiar)
@@ -200,6 +203,7 @@ const ensamblar = (hallazgo, b) => {
   ldrbR5(ID)
   bl(quitar) // 1: fin del texto
   op(0xbdf0) // pop {r4-r7, pc}
+  while (codigo.length * 2 < LARGO) op(0x46c0) // relleno (nop): el literal tiene que seguir en su sitio
 
   for (const s of saltos) {
     const dd = etiquetas[s.e] - (s.k + 2)

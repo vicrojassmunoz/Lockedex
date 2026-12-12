@@ -41,6 +41,14 @@ import { actualizarMovimientosDS, RUTA_WAZA } from './movimientosDS.js'
 import { SUPERGUARDA, HABILIDADES_MALAS, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
 
 const NUM_ESPECIES = 494 // 1–493
+// Los salvajes especiales de Sinnoh (arc/encdata_ex.narc, especies de 32 bits; pret/pokeplatinum): miembro 0, Feebas
+// (feebas_fishing.c); 2–4, los árboles con miel (el 4, el de Munchlax) y 5–7, los mismos para Perla (honey_tree.c);
+// 8, el Jardín Trofeo; 9 y 10, los diarios del Gran Pantano (con y sin Pokédex Nacional). El 1 y el 11 son casillas
+const RUTA_ESPECIALES = 'arc/encdata_ex.narc'
+const ESPECIALES = { 0: 1, 2: 6, 3: 6, 4: 6, 5: 6, 6: 6, 7: 6, 8: 16, 9: 32, 10: 32 } // miembro → nº de especies
+// Dónde hay árboles con miel (honey_tree.c, sHoneyTreeMapHeaderIDs), y la probabilidad de cada hueco del árbol
+const ARBOLES_MIEL = ['Route 205', 'Route 206', 'Route 207', 'Route 208', 'Route 209', 'Route 210', 'Route 211', 'Route 212', 'Route 213', 'Route 214', 'Route 215', 'Route 218', 'Route 221', 'Route 222', 'Valley Windworks', 'Eterna Forest', 'Fuego Ironworks', 'Floaroma Meadow']
+const PROB_ARBOL = [40, 20, 20, 10, 5, 5]
 const INICIALES_DP = [387, 390, 393] // Turtwig, Chimchar, Piplup
 const TAM_ENCUENTRO = 424
 const TAM_MIEMBRO = [6, 14, 8, 16] // según el tipo de equipo: sin nada, movimientos, objeto, objeto y movimientos
@@ -190,6 +198,58 @@ const conArticulo = (viejo, nuevo, idioma) => {
     pares.push([[0x145, 0x152, 0x1de, ...viejo], [...art, ...nuevo]], [[0x145, 0x1de, ...viejo], [...art, ...nuevo]])
   }
   return pares
+}
+
+// --- Movimientos huevo y de tutor, para el mejor moveset (solo se leen; están en el overlay 5, sin comprimir) ---
+
+// pret/pokeplatinum, overlay005/daycare.c (sEggMoves; Diamante y Perla guardan la misma lista): u16, cada especie
+// marcada como 20000 + su número y detrás sus movimientos; acaba en 0xFFFF. Devuelve { especie: [ids] } o null
+export const buscarMovsHuevoDS = (b) => {
+  for (let o = 0; o + 4 <= b.length; o += 2) {
+    if (u16(b, o) !== 20001) continue
+    const tabla = {}
+    let especie = 0
+    let n = 0
+    let p = o
+    for (; p + 2 <= b.length; p += 2) {
+      const x = u16(b, p)
+      if (x > 20000 && x < 20000 + NUM_ESPECIES) {
+        if (x - 20000 <= especie) break
+        especie = x - 20000
+        tabla[especie] = []
+        n++
+      } else if (x > 0 && x <= MAX_MOV_DS && especie) tabla[especie].push(x)
+      else break
+    }
+    if (n >= 150 && p + 2 <= b.length && u16(b, p) === 0xffff) return tabla
+  }
+  return null
+}
+
+// Platino (pret/pokeplatinum, scrcmd_move_tutor.c): sTeachableMoves, 38 × { movimiento u16, cuatro costes en esquirlas,
+// lugar en 32 bits }, y justo detrás una máscara de 5 bytes por especie (un bit por movimiento de la tabla).
+// Devuelve { movs: [38 ids], de: { especie: [ids] } } o null. Diamante y Perla no tienen estos tutores
+const NUM_TUTORES_PT = 38
+export const buscarTutoresPt = (b) => {
+  const vale = (o) => {
+    const mov = u16(b, o)
+    const costes = [b[o + 2], b[o + 3], b[o + 4], b[o + 5]]
+    return mov >= 1 && mov <= MAX_MOV_DS && costes.every((c) => c <= 8) && costes.some((c) => c) && !b[o + 6] && !b[o + 7] && b[o + 8] <= 2 && !b[o + 9] && !b[o + 10] && !b[o + 11]
+  }
+  for (let o = 0; o + NUM_TUTORES_PT * 12 + (NUM_ESPECIES - 1) * 5 <= b.length; o += 4) {
+    let n = 0
+    while (n <= NUM_TUTORES_PT && vale(o + n * 12)) n++
+    if (n !== NUM_TUTORES_PT) continue
+    const movs = Array.from({ length: n }, (_, k) => u16(b, o + k * 12))
+    if (new Set(movs).size !== n) continue
+    const de = {}
+    for (let esp = 1; esp < NUM_ESPECIES; esp++) {
+      const m = o + n * 12 + (esp - 1) * 5
+      de[esp] = movs.filter((_, k) => (b[m + (k >> 3)] >> (k & 7)) & 1)
+    }
+    return { movs, de }
+  }
+  return null
 }
 
 // --- Regalos y Pokémon fijos de los guiones (fielddata/script/scr_seq_release.narc) ---
@@ -515,6 +575,15 @@ export const analizarDS = (datosRom, datos = {}) => {
   const mtInfinitas = buscar(() => buscarGastoMTDS(nds, { guiones: idGuiones }))
   // Mochila inicial: los objetos llegan con las deportivas de la madre, en Pueblo Hojas (mochilaDS.js)
   const mochila = buscar(() => buscarMochilaInicialDS(nds, { guiones: idGuiones ?? null }))
+  let movsHuevo = null
+  let tutoresMovs = null
+  for (const ov of nds.overlays) {
+    if (ov.comprimido || (movsHuevo && (tutoresMovs || j.familia !== 'pt'))) continue
+    const b = nds.leer(ov.archivo)
+    movsHuevo ||= buscarMovsHuevoDS(b)
+    if (j.familia === 'pt') tutoresMovs ||= buscarTutoresPt(b)
+  }
+  const especiales = nds.porRuta(RUTA_ESPECIALES)
   const tablaMovs = nds.porRuta(RUTA_WAZA)
   // Texto instantáneo (textoInstantaneoDS.js): null = «no disponible» y la ventana lo deja apagado
   const textoGradual = buscar(() => buscarTextoDS(nds, { guiones: idGuiones }))
@@ -531,6 +600,9 @@ export const analizarDS = (datosRom, datos = {}) => {
     mtInfinitas,
     mochila,
     tablaMovs,
+    movsHuevo,
+    tutoresMovs,
+    especiales,
     textoGradual,
     objetosSuelo,
     tiendas,
@@ -1020,6 +1092,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
 
   // --- Salvajes ---
   const registroSalvajes = []
+  const registroEspeciales = []
   {
     const { modo, sinLegendarios, subirNivel, mismaEtapa } = ajustes.salvajes
     const destino = pool(sinLegendarios)
@@ -1106,6 +1179,50 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       registroSalvajes.push(reg)
     })
     if (modo !== 'mantener' || mult > 1) cambiados.set(an.archivos.salvajes, escribirNARC(d.salvajes))
+
+    // --- Feebas, los árboles con miel, el Jardín Trofeo y los diarios del Gran Pantano: con el mismo modo y su azar ---
+    if (modo !== 'mantener' && an.especiales !== null && an.especiales !== undefined) {
+      const narc = leerNARC(nds.leer(an.especiales))
+      const bien = Object.entries(ESPECIALES).every(([m, n]) => narc.archivos[m]?.length === n * 4 && Array.from({ length: n }, (_, k) => u32(narc.archivos[m], k * 4)).every((x) => x > 0 && x < NUM_ESPECIES))
+      if (!bien) avisos.push(tx('No reconozco los datos de Feebas, la miel, el Jardín Trofeo y el Gran Pantano: se quedan como estaban.', 'The Feebas, honey tree, Trophy Garden and Great Marsh data look different: they are left as they were.'))
+      else {
+        const azarEsp = crearAzar(`${ajustes.semilla}|especiales`)
+        const otra = (orig) => {
+          let lista = (mismaEtapa ? deSuEtapa(orig, destino) : destino).filter((i) => i !== orig)
+          if (modo === 'fuerza') lista = parecidas(orig, lista, null)
+          return azarEsp.elegir(lista)
+        }
+        // en «1 a 1», la misma pareja que en la hierba; una especie que solo sale aquí, siempre por la misma
+        const pareja = new Map(global || [])
+        for (const m of Object.keys(ESPECIALES)) {
+          const t = narc.archivos[m]
+          const local = modo === 'zona' ? new Map() : pareja
+          for (let k = 0; k < ESPECIALES[m]; k++) {
+            const orig = u32(t, k * 4)
+            if (!local.has(orig)) local.set(orig, otra(orig))
+            pon32(t, k * 4, local.get(orig))
+          }
+        }
+        cambiados.set(an.especiales, escribirNARC(narc))
+
+        // al registro, para las sugerencias de cada zona: los niveles salen del juego (miel 5–15, Feebas 10–20) y, en
+        // el pantano y el jardín, de los huecos de hierba de esa zona
+        const especiesDe = (m) => Array.from({ length: ESPECIALES[m] }, (_, k) => alias(u32(narc.archivos[m], k * 4)))
+        const enZona = (nombre) => zonaEnLaApp(nombre, datos.zonasApp)
+        const nivelesDe = (zona) => {
+          const n = registroSalvajes.filter((r) => r.zonas.includes(zona) && r.tierra).flatMap((r) => r.tierra.map((x) => x[0]))
+          return n.length ? [Math.min(...n), Math.max(...n)] : null
+        }
+        const miel = an.juego.clave === 'p' ? [5, 6, 7] : [2, 3, 4]
+        miel.forEach((m, i) => especiesDe(m).forEach((a, k) => registroEspeciales.push({ zonas: ARBOLES_MIEL.map(enZona), metodo: 'walk', alias: a, min: 5, max: 15, prob: i === 2 ? 1 : PROB_ARBOL[k] / 2 })))
+        for (const [nombre, ms, prob] of [['Trophy Garden', [8], 10], ['Great Marsh', [9, 10], 10]]) {
+          const zona = enZona(nombre)
+          const niveles = nivelesDe(zona)
+          if (niveles) for (const a of new Set(ms.flatMap(especiesDe))) registroEspeciales.push({ zonas: [zona], metodo: 'walk', alias: a, min: niveles[0], max: niveles[1], prob })
+        }
+        for (const metodo of ['old-rod', 'good-rod', 'super-rod']) registroEspeciales.push({ zonas: [enZona('Mt. Coronet')], metodo, alias: especiesDe(0)[0], min: 10, max: 20, prob: 5 })
+      }
+    }
   }
 
   // --- Regalos y fijos: cada especie pasa a ser siempre la misma; un legendario, por otro si se pide ---
@@ -1631,10 +1748,17 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       const todos = !!cfg.mejorMovsTodos
       const lideres = new Set(CLASES_DP.lider)
       const sinTope = new Set([...CLASES_DP.altoMando, ...CLASES_DP.campeon])
+      // potencia y precisión, las de la ROM que sale (waza_tbl: bytes 3 y 5; con «Actualizar movimientos», las nuevas)
+      const waza = an.tablaMovs !== null && an.tablaMovs !== undefined ? leerNARC(cambiados.get(an.tablaMovs) || nds.leer(an.tablaMovs)).archivos : []
       const infoMov = new Map(
         Object.values(datos.movimientos || {})
           .filter((m) => m.id >= 1 && m.id <= MAX_MOV_DS)
-          .map((m) => [+m.id, { id: +m.id, en: m.en, clase: m.clase, tipo: m.tipo === 'fairy' ? 'normal' : m.tipo, potencia: +m.potencia || 0, precision: +m.precision || 100 }])
+          .map((m) => {
+            const w = waza[m.id]
+            const potencia = w?.length >= 6 ? w[3] : +m.potencia || 0
+            const precision = (w?.length >= 6 ? w[5] : +m.precision) || 100
+            return [+m.id, { id: +m.id, en: m.en, clase: m.clase, tipo: m.tipo === 'fairy' ? 'normal' : m.tipo, potencia, precision }]
+          })
       )
       // medallas que se llevan: los líderes originales (una clase por líder; las revanchas de Platino comparten clase y
       // vale la de menos nivel) con menos nivel que este entrenador
@@ -1645,9 +1769,13 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       const poolDe = (esp, nivel) => {
         const ids = new Set()
         for (const [n, id] of d.aprendizaje[esp] || []) if (n <= nivel) ids.add(id)
-        // MT y MO que puede aprender (con la compatibilidad ya cambiada, si «MT» o «Quién aprende» van al azar). Los
-        // tutores y los movimientos huevo no se leen en DS: quedan fuera
-        if (!soloNivel && mtMovs) bitsMT[esp].forEach((si, k) => si && ids.add(mtMovs[k]))
+        // MT y MO que puede aprender (con la compatibilidad ya cambiada, si «MT» o «Quién aprende» van al azar), los de
+        // tutor (Platino) y los huevo, suyos o de sus preevoluciones
+        if (!soloNivel) {
+          if (mtMovs) bitsMT[esp].forEach((si, k) => si && ids.add(mtMovs[k]))
+          for (const id of an.tutoresMovs?.de[esp] || []) ids.add(id)
+          for (let x = esp, k = 0; x !== undefined && k < 3; x = padre[x], k++) for (const id of an.movsHuevo?.[x] || []) ids.add(id)
+        }
         return [...ids].map((id) => infoMov.get(id)).filter(Boolean)
       }
       for (const e of d.entrenadores) {
@@ -1719,6 +1847,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     avisos,
     iniciales: iniciales.map(alias),
     salvajes: registroSalvajes,
+    especiales: registroEspeciales,
     entrenadores: registroEntrenadores,
     ...(registroEstaticos.length ? { estaticos: registroEstaticos } : {}),
     ...(ajustes.habilidades?.modo && ajustes.habilidades.modo !== 'mantener' ? { habilidadesDobladas: true } : {}),
@@ -1819,6 +1948,15 @@ export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, n
     const NOMBRES = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en la mochila al empezar', pcCaramelos: '999 Caramelos Raros en la mochila al empezar', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores', movimientos: 'movimientos actualizados', capturas: 'capturas más fáciles', dificultad: 'dificultad' }
     L.push('', '== MEJORAS ==')
     for (const [k, v] of Object.entries(r.mejoras)) L.push(`${NOMBRES[k] || k}${typeof v === 'number' || typeof v === 'string' ? ` (${v})` : ''}`)
+  }
+  if (r.especiales?.length) {
+    L.push('', '== MIEL, JARDÍN TROFEO, GRAN PANTANO Y FEEBAS ==')
+    const porSitio = new Map()
+    for (const x of r.especiales) {
+      const sitio = x.zonas.length > 1 ? 'Árboles con miel' : nombreZona(x.zonas[0])
+      porSitio.set(sitio, (porSitio.get(sitio) || new Set()).add(x.alias))
+    }
+    for (const [sitio, alias] of porSitio) L.push(`${sitio}: ${[...alias].map(nombre).join(', ')}`)
   }
   L.push('', '== SALVAJES ==')
   const linea = (lista) => [...new Set((lista || []).map((x) => (Array.isArray(x) ? x[2] : x)))].map(nombre).join(', ')

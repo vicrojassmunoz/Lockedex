@@ -165,7 +165,8 @@
 
 <svelte:window on:keydown={teclas} />
 
-<div class="lx-tit" data-lx-original>
+<!-- con más partidas, en pantallas anchas van al lado del menú: debajo había que bajar para ver «Gestionar partidas» -->
+<div class="lx-tit" class:lx-tit-dos={otras.length} data-lx-original>
   <h1 aria-level="1" class="lx-logo">
     <span class="lx-logo-pantalla lx-lcd">
       <img class="lx-logo-icono" src="/lx/icono.svg" alt="" width="92" height="92" />
@@ -302,10 +303,33 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 18px;
+    gap: 14px;
     max-width: 760px;
     margin: 0 auto;
-    padding: 28px 16px 64px;
+    padding: 12px 16px 24px;
+  }
+  /* la cabecera vieja (casa y luna) va oculta en escritorio, pero ocupaba 48 px sobre el logotipo */
+  :global(html.lx-escritorio .lx-nav-vieja:has(+ .lx-tit)) {
+    display: none;
+  }
+  @media (min-width: 1000px) {
+    .lx-tit-dos {
+      display: grid;
+      grid-template-columns: minmax(0, 480px) minmax(0, 520px);
+      justify-content: center;
+      align-items: start;
+      column-gap: 28px;
+      max-width: 1060px;
+    }
+    .lx-tit-dos .lx-logo {
+      grid-column: 1 / -1;
+    }
+    .lx-tit-dos .lx-tit-opciones {
+      width: 100%;
+    }
+    .lx-tit-dos .lx-tit-cartuchos {
+      margin-top: 0;
+    }
   }
 
   /* Logotipo en la pantalla LCD */
@@ -575,16 +599,16 @@
   .lx-tit-rejilla {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 14px;
-    margin-top: 8px;
+    gap: 10px;
+    margin-top: 6px;
   }
   .lx-cart {
     position: relative;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
-    padding: 14px 10px 8px;
+    gap: 3px;
+    padding: 13px 8px 5px;
     border: 3px solid #303040;
     border-radius: 8px 8px 4px 4px;
     background: #a0a0ac;
@@ -612,14 +636,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 62px;
-    padding: 4px;
+    height: 52px;
+    padding: 3px;
     border: 2px solid #303040;
     border-radius: 3px;
     background: linear-gradient(var(--c) 0 14px, #f8f8f8 14px);
   }
   .lx-cart-etiqueta img {
-    max-height: 40px;
+    max-height: 32px;
     max-width: 100%;
     margin-top: 10px;
     object-fit: contain;
@@ -650,7 +674,7 @@
   }
   .lx-tit-todas {
     display: inline-block;
-    margin-top: 12px;
+    margin-top: 8px;
     font-size: 18px;
     color: var(--lx-texto);
     text-decoration: underline;
