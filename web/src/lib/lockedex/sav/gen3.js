@@ -57,8 +57,27 @@ const nivelPorExperiencia = (exp, tablaCrecimiento) => {
   return nivel
 }
 
-// Busca la ranura de guardado más reciente y devuelve sus secciones por ID
-export const leerSecciones = (buffer) => {
+// Cuántos bytes cuenta la suma de cada sección según el juego (pret, sSaveSlotLayout): el juego pone el resto a cero
+const TAMANOS_SUMA = [DATOS_SECCION, 0xf2c, 0xf24, 0x890, 0xf08, 0xee8, 0xc40, 2000]
+
+// Suma de comprobación de una sección: palabras de 32 bits sumadas, mitades plegadas a 16 bits
+export const sumaSeccion = (v, o, n) => {
+  let suma = 0
+  for (let k = 0; k < n; k += 4) suma = (suma + u32(v, o + k)) >>> 0
+  return ((suma >>> 16) + (suma & 0xffff)) & 0xffff
+}
+
+// Cuántos bytes cuenta la suma de esta sección (la que da la suma guardada) o null si está mal
+export const tamanoDeSeccion = (v, o) => {
+  const guardada = u16(v, o + 0xff6)
+  return TAMANOS_SUMA.find((n) => sumaSeccion(v, o, n) === guardada) ?? null
+}
+
+// Busca la ranura de guardado más reciente y devuelve sus secciones por ID. Como el juego (GetSaveValidStatus), una
+// ranura vale si tiene las 14 secciones, cada una una vez, con su suma bien; si la última está a medias o dañada, se
+// lee la anterior. Sin ninguna entera, al leer se usa la más reciente con sus 14 secciones (hacks que guardan de otra
+// forma); con `estricto` (para escribir en la partida), null
+export const leerSecciones = (buffer, { estricto = false } = {}) => {
   const v = new DataView(buffer)
   const ranuras = []
   for (let r = 0; r < 2; r++) {
@@ -66,7 +85,7 @@ export const leerSecciones = (buffer) => {
     if (base + TAM_RANURA > buffer.byteLength) continue
     const secciones = {}
     let indice = -1
-    let validas = 0
+    let entera = true
     for (let i = 0; i < 14; i++) {
       const o = base + i * TAM_SECCION
       if (u32(v, o + 0xff8) !== FIRMA) continue
@@ -74,13 +93,15 @@ export const leerSecciones = (buffer) => {
       if (id > 13) continue
       secciones[id] = o
       indice = Math.max(indice, u32(v, o + 0xffc))
-      validas++
+      if (tamanoDeSeccion(v, o) === null) entera = false
     }
-    if (validas >= 14) ranuras.push({ secciones, indice })
+    if (Object.keys(secciones).length === 14) ranuras.push({ secciones, indice, entera })
   }
-  if (!ranuras.length) return null
-  ranuras.sort((a, b) => b.indice - a.indice)
-  return ranuras[0].secciones
+  const enteras = ranuras.filter((r) => r.entera)
+  const validas = enteras.length || estricto ? enteras : ranuras
+  if (!validas.length) return null
+  validas.sort((a, b) => b.indice - a.indice)
+  return validas[0].secciones
 }
 
 const leerPokemon = (v, o, completo, tablas, juego) => {

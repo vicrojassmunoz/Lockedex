@@ -597,9 +597,15 @@ const vigilarErrores = (v, nombre) => {
 let savVigilado = null
 const EXT_SAV = ['sav', 'srm', 'sa1', 'sa2', 'dsv', 'fla']
 
+const igualQue = (a, b) => a.mtimeMs === b.mtimeMs && a.size === b.size
+// El emulador puede estar escribiendo: se mira el archivo antes y después de leerlo y, si ha cambiado, se lee otra
+// vez. La fecha que se devuelve es la de antes, así que con unos datos viejos «lx:escribir-sav» se niega
 const leerSav = (ruta) => {
-  const datos = fs.readFileSync(ruta)
-  return { ruta, nombre: path.basename(ruta), fecha: fs.statSync(ruta).mtimeMs, datos: new Uint8Array(datos) }
+  for (let intento = 1; ; intento++) {
+    const antes = fs.statSync(ruta)
+    const datos = fs.readFileSync(ruta)
+    if (intento === 3 || (igualQue(antes, fs.statSync(ruta)) && datos.length === antes.size)) return { ruta, nombre: path.basename(ruta), fecha: antes.mtimeMs, datos: new Uint8Array(datos) }
+  }
 }
 
 ipcMain.handle('lx:elegir-sav', async (e) => {
@@ -629,6 +635,7 @@ ipcMain.handle('lx:leer-sav', (_e, ruta) => {
 // Escribir una partida modificada (huevos del Egglocke). Antes, una copia de seguridad al lado del
 // original. Si el archivo ha cambiado desde que se leyó (el emulador guardó mientras tanto), no se toca.
 ipcMain.handle('lx:escribir-sav', async (_e, { ruta, datos, fechaLeida }) => {
+  const temporal = ruta + '.lockedex-tmp'
   try {
     if (!ruta || !fs.existsSync(ruta)) return { ok: false, motivo: 'no-existe' }
     const actual = fs.statSync(ruta)
@@ -636,11 +643,17 @@ ipcMain.handle('lx:escribir-sav', async (_e, { ruta, datos, fechaLeida }) => {
     const sello = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
     const copia = path.join(path.dirname(ruta), `${path.basename(ruta)}.antes-de-lockedex-${sello}.bak`)
     await fsp.copyFile(ruta, copia)
-    const temporal = ruta + '.lockedex-tmp'
     await fsp.writeFile(temporal, Buffer.from(datos))
+    // el emulador puede haber guardado mientras se hacían la copia y el temporal: se mira otra vez justo antes
+    if (!igualQue(actual, fs.statSync(ruta))) {
+      await fsp.rm(temporal, { force: true })
+      return { ok: false, motivo: 'cambiado' }
+    }
     await fsp.rename(temporal, ruta)
     return { ok: true, copia, nombreCopia: path.basename(copia), fecha: fs.statSync(ruta).mtimeMs }
   } catch (e) {
+    // (con el emulador sujetando la partida, el cambio de nombre falla: que no quede el temporal al lado)
+    await fsp.rm(temporal, { force: true }).catch(() => {})
     return { ok: false, motivo: 'error', detalle: String(e?.message || e) }
   }
 })

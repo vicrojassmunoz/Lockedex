@@ -236,6 +236,24 @@ export const exigirDatos = (partes) => {
     )
 }
 
+// RojoFuego y VerdeHoja: con una sola MT en la lista, el juego pinta toda la tienda como de MT (pret/pokefirered,
+// shop.c, MART_TYPE_TMHM) y para lo que no es MT busca un movimiento fuera de la tabla: pisa la memoria (sprites
+// rayados y guardado roto). Una tienda de MT sigue vendiendo solo MT y en las demás no entra ninguna. Se corrige
+// después del sorteo, con un azar propio por tienda: lo demás sale igual con la misma semilla
+const deMezcla = (lista) => lista.some(esMT) && !lista.every(esMT)
+export const tiendaSinMezcla = (antes, ahora, semilla, k) => {
+  const deMT = antes.every(esMT)
+  if (ahora.every((o) => esMT(o) === deMT)) return ahora
+  const azar = crearAzar(`${semilla}|tiendas-mt|${k}`)
+  const validos = Object.keys(PESOS_TIENDA).filter((g) => (g === 'mt') === deMT).flatMap((g) => GRUPOS_OBJETOS[g])
+  const out = ahora.filter((o) => esMT(o) === deMT)
+  while (out.length < ahora.length) {
+    const o = azar.elegir(validos)
+    if (!out.includes(o)) out.push(o)
+  }
+  return out.sort((x, y) => x - y)
+}
+
 // Ajustes completos: los que faltan (de versiones anteriores del registro), con su valor por defecto
 export const completarAjustes = (entrada = {}) => {
   const out = { ...AJUSTES_POR_DEFECTO, ...entrada }
@@ -1538,15 +1556,16 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   // --- 9. Tiendas ---
   const registroTiendas = []
   if (analisis.tiendas && ajustes.tiendas.modo === 'azar') {
-    for (const t of analisis.tiendas) {
-      const nuevos = ajustes.tiendas.basicos ? t.objetos.filter((o) => BASICOS_TIENDA.includes(o)) : []
+    for (const [k, t] of analisis.tiendas.entries()) {
+      let nuevos = ajustes.tiendas.basicos ? t.objetos.filter((o) => BASICOS_TIENDA.includes(o)) : []
       for (let intento = 0; nuevos.length < t.objetos.length && intento < 200; intento++) {
         const o = objetoAlAzar(PESOS_TIENDA)
         if (!nuevos.includes(o)) nuevos.push(o)
       }
       while (nuevos.length < t.objetos.length) nuevos.push(t.objetos[nuevos.length])
       nuevos.sort((x, y) => x - y)
-      nuevos.forEach((o, k) => pon16(b, t.o + k * 2, o))
+      if (familia === 'frlg') nuevos = tiendaSinMezcla(t.objetos, nuevos, ajustes.semilla, k)
+      nuevos.forEach((o, j) => pon16(b, t.o + j * 2, o))
       registroTiendas.push({ antes: t.objetos, ahora: nuevos })
     }
   }
@@ -1576,6 +1595,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         cambio.set(x.especie, n)
       }
       const n = cambio.get(x.especie)
+      if (x.falso) continue
       pon16(b, x.o, n)
       for (const q of x.otros || []) pon16(b, q, n)
       registroEstaticos.push({ antes: alias(x.especie), ahora: alias(n), tipo: x.tipo, nivel: x.nivel })
@@ -1583,7 +1603,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     // y los textos de cerca que la nombran («¡Te vendo un MAGIKARP por solo 500 ¥!», «¿Quieres a HITMONLEE?»)
     if (Number.isInteger(analisis.nombresEspecies)) {
       const { mirar, escribir } = cambiosDeTexto(nombreDeTabla(analisis.nombresEspecies, 11))
-      for (const x of analisis.estaticos) mirar(x.o - 400, x.o + 400, x.especie, cambio.get(x.especie))
+      for (const x of analisis.estaticos) if (!x.falso) mirar(x.o - 400, x.o + 400, x.especie, cambio.get(x.especie))
       const { sinSitio } = escribir()
       if (sinSitio) avisos.push(tx(`No hay espacio libre para ${sinSitio} diálogos de regalos con el nombre del Pokémon nuevo (más largo): nombran el de antes.`, `No free space for ${sinSitio} gift dialogues with the new (longer) Pokémon name: they mention the old one.`))
     }
@@ -1631,6 +1651,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     for (const x of analisis.estaticos || []) {
       if (x.objetoEn === undefined) continue
       const objeto = azarR.elegir(OBJETOS_PARA_LLEVAR)
+      if (x.falso) continue
       pon16(b, x.objetoEn, objeto)
       ;(equipados.regalos ||= []).push(objeto)
     }
@@ -1877,7 +1898,13 @@ const seDistingueDeLaOriginal = (b, analisis, registro, datos) => {
 //   habilidades: (antes de la 1.33.1) el segundo hueco de las especies con una sola habilidad quedaba a 0
 //   evoNacional: (antes de la 1.35.2, RojoFuego y VerdeHoja) sin la Pokédex Nacional no evolucionaban a nada
 //                de después de Mew
+//   menus: (antes de la 1.60.2, RojoFuego y VerdeHoja españolas) un puntero tomado por un «givemon Seadra» y
+//                cambiado: el Saco de Bayas se quedaba en negro y la tienda se colgaba
+const esElFalsoRegalo = (x) => x?.tipo === 'regalo' && x.antes === 'seadra' && x.nivel === 8
+//   tiendas: (antes de la 1.60.2, RojoFuego y VerdeHoja) MT mezcladas con otros objetos en una tienda
 export const necesitaArreglo = (registro) => ({
+  tiendas: ['fr', 'lg'].includes(registro?.juego?.clave) && !!registro?.tiendas?.some((t) => deMezcla(t.ahora)),
+  menus: ['fr', 'lg'].includes(registro?.juego?.clave) && !!registro?.estaticos?.some(esElFalsoRegalo),
   habilidades: !!registro?.especies && !!registro?.ajustes?.habilidades?.modo && registro.ajustes.habilidades.modo !== 'mantener' && !registro.habilidadesDobladas,
   evoNacional: ['fr', 'lg'].includes(registro?.juego?.clave) && !registro?.evoNacional
 })
@@ -1888,8 +1915,35 @@ export const arreglarRom = (rom, analisis, registro, datos) => {
   const suya = esLaRomDelRegistro(b, analisis, registro, datos)
   const distinta = suya && seDistingueDeLaOriginal(b, analisis, registro, datos)
   // indistinguible: cuadra con el registro, pero nada demuestra que no sea la original
-  const out = { rom: b, coincide: distinta, indistinguible: suya && !distinta, habilidades: 0, evoNacional: 0, sinEvoNacional: false }
+  const out = { rom: b, coincide: distinta, indistinguible: suya && !distinta, habilidades: 0, evoNacional: 0, sinEvoNacional: false, menus: 0, tiendas: 0, listas: null }
   if (!out.coincide) return out
+  if (falta.tiendas && analisis.tiendas) {
+    // cada lista mezclada del registro se busca en la ROM por lo que vende (en el mismo orden) y se deja como saldría ahora
+    const libres = [...analisis.tiendas]
+    out.listas = registro.tiendas.map((t, k) => {
+      const i = libres.findIndex((x) => x.objetos.length === t.ahora.length && x.objetos.every((o, j) => o === t.ahora[j]))
+      if (i < 0) return t
+      const [sitio] = libres.splice(i, 1)
+      const nuevos = tiendaSinMezcla(t.antes, t.ahora, registro.semilla, k)
+      if (nuevos === t.ahora) return t
+      nuevos.forEach((o, j) => pon16(b, sitio.o + j * 2, o))
+      out.tiendas++
+      return { ...t, ahora: nuevos }
+    })
+  }
+  if (falta.menus) {
+    // El puntero pisado: en palabra alineada, tras «0, puntero» y con ceros detrás, con la especie que dice el registro
+    const puesta = registro.estaticos.find(esElFalsoRegalo).ahora
+    const especie = Object.keys(datos.especies).map(Number).find((i) => datos.especies[i]?.p === puesta)
+    const sitios = []
+    for (let i = 8; i + 16 <= b.length; i += 4)
+      if (b[i] === 0x79 && b[i + 3] === 8 && u16(b, i + 1) === especie && !u32(b, i - 8) && b[i - 1] === 8 && b.subarray(i + 6, i + 16).every((x) => !x)) sitios.push(i)
+    if (sitios.length === 1) {
+      pon16(b, sitios[0] + 1, 117) // Seadra: 0x08007579, como estaba
+      pon16(b, sitios[0] + 4, 0)
+      out.menus = 1
+    }
+  }
   if (falta.habilidades && analisis.base)
     for (let i = 1; i < NUM_ESPECIES; i++) {
       const o = analisis.base + i * 28

@@ -525,7 +525,12 @@ const buscarEstaticos = (b) => {
     const e = u16(b, i + 1)
     if (!vale(e) || b[i + 3] < 1 || b[i + 3] > 100 || u16(b, i + 4) >= NUM_OBJETOS) return
     for (let k = 6; k < 15; k++) if (b[i + k] !== 0) return
-    out.push({ o: i + 1, especie: e, nivel: b[i + 3], tipo: 'regalo', otros: otrosDe(i, e, i + 1), ...(u16(b, i + 4) === 0 ? { objetoEn: i + 4 } : {}) })
+    // Detrás de un «givemon» de verdad nunca viene un 0 («nop»). Con un 0 es un dato que se le parece: en RojoFuego y
+    // VerdeHoja españolas, el puntero 0x08007579 de una plantilla de lista («givemon Seadra, 8»), y cambiarlo dejaba
+    // en negro el Saco de Bayas y colgaba la tienda. No se quita de la lista: gasta su tirada y la misma semilla da la
+    // misma ROM en lo demás, pero no se escribe
+    const falso = b[i + 15] === 0
+    out.push({ o: i + 1, especie: e, nivel: b[i + 3], tipo: 'regalo', otros: otrosDe(i, e, i + 1), ...(u16(b, i + 4) === 0 ? { objetoEn: i + 4 } : {}), ...(falso ? { falso } : {}) })
   })
   recorrer(0x7a, (i) => {
     const e = u16(b, i + 1)

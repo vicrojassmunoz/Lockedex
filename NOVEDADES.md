@@ -1,3 +1,10 @@
+## Novedades de la 1.60.2
+
+- **Arreglo: ROM aleatorias de RojoFuego y VerdeHoja en español.** El Saco de Bayas se quedaba en negro, y al abrir algunas tiendas el juego se colgaba, rayaba los sprites y dejaba de guardar bien. Las ROM nuevas ya salen bien.
+- **Tiendas en RojoFuego y VerdeHoja:** la tienda de MT vende solo MT y las demás ya no venden MT (el juego se corrompe al mezclarlas). El resto de juegos no cambia.
+- **Qué tienes que hacer:** si tienes una ROM aleatoria de RojoFuego o VerdeHoja, abre «Personalizar» en tu partida y pulsa **«Arreglar mi ROM»**. Conservas la partida. Si guardaste después de ver el juego rayado, carga una partida de antes.
+- **Partidas de GBA:** si la última copia del .sav está dañada o a medio guardar, se lee la anterior, como hace el juego, y nunca se escribe en una partida rota. La app también comprueba que el emulador no haya guardado mientras ella leía o escribía.
+
 ## Novedades de la 1.60.1
 
 - **Arreglo: objetos al empezar en Diamante, Perla y Platino.** En la 1.60.0, una ROM de DS hecha con esta opción se quedaba con la pantalla en negro tras la intro. Ahora los objetos (99 Repelentes Máximos, 99 Ultra Balls y 999 Caramelos Raros) te los da **tu madre cuando te da las deportivas**, al salir de casa por primera vez, con su propio mensaje.
