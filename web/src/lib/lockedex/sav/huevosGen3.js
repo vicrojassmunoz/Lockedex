@@ -163,7 +163,7 @@ export const leerHuevo = (bytes) => {
  */
 export const meterHuevos = (buffer, huevos, { version = 4, desdeCaja = 0 } = {}) => {
   const bytes = new Uint8Array(buffer.slice(0))
-  const secciones = leerSecciones(bytes.buffer)
+  const secciones = leerSecciones(bytes.buffer, { estricto: true })
   if (!secciones) throw new Error(t('No parece una partida de Rubí, Zafiro, Esmeralda, RojoFuego o VerdeHoja.', 'This does not look like a Ruby, Sapphire, Emerald, FireRed or LeafGreen save.'))
   const v = new DataView(bytes.buffer)
   const s0 = secciones[0]

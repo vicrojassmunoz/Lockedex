@@ -11,7 +11,7 @@
 //    RojoFuego/VerdeHoja, si no coinciden, el juego borra la entrada).
 // Luego cifra el Pokémon con su suma, recalcula la suma de cada sección tocada y lo vuelve a leer para
 // comprobarlo. Si algo no cuadra, lanza un error y no devuelve nada que escribir.
-import { TAM_SECCION, ORDENES, leerSecciones } from './gen3.js'
+import { TAM_SECCION, ORDENES, leerSecciones, sumaSeccion, tamanoDeSeccion } from './gen3.js'
 import { juntarPC, repartirPC } from './huevosGen3.js'
 
 const DATOS_SECCION = 3968
@@ -24,21 +24,8 @@ const EQUIPO = { rfvh: 0x34, rz: 0x234, esmeralda: 0x234 }
 const DEX_CAPTURADO = 0x28
 const DEX_VISTO = 0x5c
 const VISTOS_SB1 = { rfvh: [0x5f8, 0x3a18], esmeralda: [0x988, 0x3b24], rz: [0x938, 0x3a8c] }
-// Tamaños de datos de cada sección según el juego (las sumas se hacen sobre ellos; el relleno es cero)
-const TAMANOS = [DATOS_SECCION, 0xf2c, 0xf24, 0x890, 0xf08, 0xee8, 0xc40, 2000]
 // Orden de las estadísticas en el juego, el de los IVs, EVs y estadísticas del equipo
 const STATS = ['hp', 'atk', 'def', 'spe', 'spa', 'spd']
-
-const sumaSeccion = (v, o, n) => {
-  let suma = 0
-  for (let k = 0; k < n; k += 4) suma = (suma + v.getUint32(o + k, true)) >>> 0
-  return ((suma >>> 16) + (suma & 0xffff)) & 0xffff
-}
-// Cuántos bytes cuenta la suma de esta sección (la que da la suma guardada) o null si está mal
-const tamanoDeSeccion = (v, o) => {
-  const guardada = v.getUint16(o + TAM_SECCION - 0x0a, true)
-  return TAMANOS.find((n) => sumaSeccion(v, o, n) === guardada) ?? null
-}
 
 /** Nombre en la codificación del juego (10 bytes como mucho), o null si tiene letras que no existen en él */
 export const codificarNombre = (texto, caracteres) => {
@@ -137,7 +124,7 @@ const juegoDe = (v, secciones) => {
 export const evolucionarEnSav = (buffer, pedido) => {
   const bytes = new Uint8Array(buffer.slice(0))
   const v = new DataView(bytes.buffer)
-  const secciones = leerSecciones(bytes.buffer)
+  const secciones = leerSecciones(bytes.buffer, { estricto: true })
   if (!secciones) throw new Error('No parece una partida de Rubí, Zafiro, Esmeralda, RojoFuego o VerdeHoja.')
   const juego = juegoDe(v, secciones)
   const donde = buscarEnSav(bytes.buffer, pedido.personalidad, pedido.idEntrenador)

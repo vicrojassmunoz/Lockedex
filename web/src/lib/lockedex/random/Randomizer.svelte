@@ -429,7 +429,7 @@
   // habilidad al evolucionar («(?)»); antes de la 1.35.2, en RojoFuego y VerdeHoja, sin la Pokédex Nacional no
   // evolucionaban a nada de después de Mew
   $: falta = faltaArreglo(previo)
-  $: necesitaArreglo = !!previo && (falta.habilidades || falta.evoNacional)
+  $: necesitaArreglo = !!previo && (falta.habilidades || falta.evoNacional || falta.menus || falta.tiendas)
   let arreglando = ''
   const arreglar = async () => {
     if (!lx?.arreglarRom) return (arreglando = t('Esto solo funciona en la aplicación de escritorio.', 'This only works in the desktop app.'))
@@ -445,6 +445,8 @@
       if (!x.coincide) return (arreglando = noEs)
       const hechos = []
       if (x.habilidades) hechos.push(t(`${x.habilidades} especies sin habilidad`, `${x.habilidades} species without an ability`))
+      if (x.menus) hechos.push(t('el Saco de Bayas y la tienda ya no se cuelgan', 'the Berry Pouch and the shop no longer freeze'))
+      if (x.tiendas) hechos.push(t(`${x.tiendas} tiendas sin MT mezcladas`, `${x.tiendas} shops no longer mix TMs with items`))
       if (x.evoNacional) hechos.push(t('ya evolucionan sin la Pokédex Nacional', 'they now evolve without the National Dex'))
       if (hechos.length) {
         const w = await lx.arreglarRom({ ruta: r.ruta, datos: x.rom })
@@ -460,7 +462,7 @@
       } else if (x.sinEvoNacional)
         return (arreglando = t('No encuentro en tu ROM dónde el juego impide evolucionar sin la Pokédex Nacional, así que no la he tocado.', 'I cannot find where the game blocks evolving without the National Dex in your ROM, so it was left untouched.'))
       else arreglando = t('Tu ROM ya estaba bien.', 'Your ROM was already fine.')
-      previo = { ...previo, ...(falta.habilidades ? { habilidadesDobladas: true } : {}), ...(falta.evoNacional && !x.sinEvoNacional ? { evoNacional: true } : {}) }
+      previo = { ...previo, ...(x.tiendas ? { tiendas: x.listas } : {}), ...(x.menus ? { estaticos: previo.estaticos.filter((y) => !(y.antes === 'seadra' && y.nivel === 8 && y.tipo === 'regalo')) } : {}), ...(falta.habilidades ? { habilidadesDobladas: true } : {}), ...(falta.evoNacional && !x.sinEvoNacional ? { evoNacional: true } : {}) }
       guardarRandom(id, previo)
     } catch (e) {
       arreglando = String(e?.message || e)
@@ -789,6 +791,12 @@
       {#if reemparejando}<small>{reemparejando}</small>{/if}
       {#if necesitaArreglo}
         <p class="lx-rnd-aviso">
+          {#if falta.menus}
+            ⚠ {t('En tu ROM, el Saco de Bayas se queda en negro y la tienda se cuelga al ver los objetos. Arréglala aquí: tu partida sigue valiendo.', 'In your ROM, the Berry Pouch stays black and the shop freezes when listing items. Fix it here: your save still works.')}
+          {/if}
+          {#if falta.tiendas}
+            ⚠ {t('En tu ROM hay tiendas que venden MT junto a otros objetos, y el juego se corrompe al abrirlas (no guardes después). Arréglala aquí.', 'Some shops in your ROM sell TMs alongside other items, and the game gets corrupted when you open them (do not save after that). Fix it here.')}
+          {/if}
           {#if falta.evoNacional}
             ⚠ {t('Tu ROM no deja evolucionar sin la Pokédex Nacional a ningún Pokémon de después de Mew (en una ROM aleatoria, casi todos). Las ROM nuevas ya vienen sin ese límite.', 'Your ROM blocks evolving into anything after Mew without the National Dex (in a random ROM, almost everything). New ROMs no longer have this limit.')}
           {/if}
