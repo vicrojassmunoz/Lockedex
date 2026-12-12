@@ -140,6 +140,7 @@
     pcObjetos: esDS ? ['Repelentes y Ultra Balls en la mochila', 'Repels and Ultra Balls in the bag'] : ['Repelentes y Ultra Balls en el PC', 'Repels and Ultra Balls in the PC'],
     pcCaramelos: esDS ? ['Caramelos Raros en la mochila', 'Rare Candies in the bag'] : ['Caramelos Raros en el PC', 'Rare Candies in the PC'],
     textoInstantaneo: ['texto instantáneo', 'instant text'],
+    mochila999: ['999 por hueco en la mochila', '999 per bag slot'],
     variocolores: ['más variocolores', 'more shinies'],
     movimientos: ['movimientos actualizados', 'updated moves'],
     dificultad: ['dificultad', 'difficulty'],
@@ -1000,6 +1001,12 @@
             disabled={!hayMejoras.textoInstantaneo}
             ayuda={hayMejoras.textoInstantaneo ? t('Con la velocidad del texto en «Rápido», cada caja sale de golpe. «Lento» y «Normal» siguen igual.', 'With text speed on “Fast”, each box appears at once. “Slow” and “Mid” are unchanged.') : noDisponible} />
           <Opcion
+            etiqueta={t('999 por hueco', '999 per slot')}
+            opciones={SI_NO}
+            bind:value={ajustes.mejoras.mochila999}
+            disabled={!hayMejoras.mochila999}
+            ayuda={hayMejoras.mochila999 ? t('La mochila admite 999 de cada objeto en un hueco, en vez de 99. Vale para tu partida de siempre: los montones que ya tengas se juntan metiéndolos en el PC y sacándolos. La tienda vende de 99 en 99.', 'The bag holds 999 of each item per slot instead of 99. Works with your current save: deposit your existing stacks in the PC and withdraw them to merge. The shop still sells up to 99 at a time.') : esDS || analisis?.juego?.familia === 'frlg' ? t('Este juego ya admite 999 por hueco.', 'This game already holds 999 per slot.') : noDisponible} />
+          <Opcion
             etiqueta={t('Más variocolores', 'More shinies')}
             opciones={[
               [0, t('Como siempre', 'As usual'), t('1 de cada 8192.', '1 in 8192.')],
@@ -1067,7 +1074,7 @@
             ]}
             bind:value={ajustes.entrenadores.mejorMoveset}
             disabled={!analisis?.entrenadores || !analisis?.libre}
-            ayuda={esDS ? t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. En DS se eligen entre los de nivel y las MT (los tutores y los de huevo no se leen).', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. On DS they are picked among level-up moves and TMs (tutors and egg moves are not read).') : t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. Los equipos se copian al espacio libre de la ROM.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. Teams are copied to the ROM free space.')} />
+            ayuda={esDS ? t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. En DS se eligen entre los de nivel, las MT, los de tutor (Platino) y los de huevo.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. On DS they are picked among level-up, TM, tutor (Platinum) and egg moves.') : t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. Los equipos se copian al espacio libre de la ROM.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. Teams are copied to the ROM free space.')} />
           <Opcion
             etiqueta={t('Mejor moveset: a quién', 'Best moveset: who')}
             opciones={[[false, t('Solo los jefes', 'Bosses only')], [true, t('Todos los entrenadores', 'All trainers')]]}

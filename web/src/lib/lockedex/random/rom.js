@@ -26,6 +26,7 @@ import {
 } from './constantes.js'
 import { t } from '../idioma.js'
 import { buscarTextoGradual, buscarTextoGradualRS } from './textoInstantaneo.js'
+import { buscarMochila999 } from './mochila999.js'
 
 export const BASE_ROM = 0x08000000
 export const u16 = (b, o) => b[o] | (b[o + 1] << 8)
@@ -831,6 +832,7 @@ export const analizarRom = (b) => {
     // RojoFuego y VerdeHoja gastan la MT en tres sitios; Esmeralda (party_menu.c, Task_LearnedMove), en uno
     gastoMT: juego.familia === 'frlg' ? buscarGastoMT(b) : juego.familia === 'e' || juego.familia === 'rs' ? buscarGastoMT(b, 1) : null,
     textoGradual: juego.familia === 'frlg' || juego.familia === 'e' ? buscarTextoGradual(b) : juego.familia === 'rs' ? buscarTextoGradualRS(b) : null,
+    mochila999: buscarMochila999(b, juego.familia),
     variocolor: juego.familia === 'frlg' || juego.familia === 'e' || juego.familia === 'rs' ? buscarVariocolor(b) : null,
     movsHuevo: buscarMovsHuevo(b),
     tablaMovs: buscarTablaMovs(b),

@@ -180,6 +180,8 @@ const encuentrosDS = (r) => {
       ;(s.agua || []).forEach(([min, max, a], h) => sumar(zona, a, 'surf', min, max, PROB_DS.agua[h] || 0))
       ;['old-rod', 'good-rod', 'super-rod'].forEach((m, k) => (s.pesca?.[k] || []).forEach(([min, max, a], h) => sumar(zona, a, m, min, max, PROB_DS[['vieja', 'buena', 'super'][k]][h] || 0)))
     }
+  // Feebas, la miel, el Jardín Trofeo y el Gran Pantano
+  for (const x of r.especiales || []) for (const zona of x.zonas) sumar(zona, x.alias, x.metodo, x.min, x.max, x.prob)
   // regalos y fijos en su zona (el primer combate no: no se puede capturar)
   for (const x of r.estaticos || []) if (x.zona && x.tipo !== 'primero') sumar(x.zona, x.ahora, METODO_ESTATICO[x.tipo] || 'gift', x.tipo === 'huevo' ? 1 : x.nivel, x.tipo === 'huevo' ? 1 : x.nivel, 100)
   if (r.iniciales?.length) {

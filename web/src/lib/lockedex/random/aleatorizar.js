@@ -132,7 +132,7 @@ export const AJUSTES_POR_DEFECTO = {
   capturas: { modo: 'mantener', legendarios: false },
   estaticos: { modo: 'azar', legendarios: true },
   // Mejoras de comodidad: no aleatorizan nada ni tiran del azar
-  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false, variocolores: 0, movimientos: 0 }
+  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false, mochila999: false, variocolores: 0, movimientos: 0 }
 }
 
 // El rival coge el inicial del hueco siguiente al tuyo, y en el juego original ese le gana al tuyo (pret:
@@ -340,7 +340,7 @@ export const mejorasDisponibles = (analisis) => {
   // (la tabla del PC es igual en toda la 3.ª gen; en Rubí y Zafiro, como en Esmeralda: el gasto de MT y el variocolor
   // salen con el mismo código compilado; el texto instantáneo tiene su propia firma, porque su motor de texto es otro)
   const pc = !!(['frlg', 'e', 'rs'].includes(analisis?.juego?.familia) && analisis.objetoPC && analisis.libre)
-  return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, textoInstantaneo: !!analisis?.textoGradual, variocolores: !!analisis?.variocolor, movimientos: analisis?.tablaMovs !== null && analisis?.tablaMovs !== undefined }
+  return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, textoInstantaneo: !!analisis?.textoGradual, mochila999: !!analisis?.mochila999, variocolores: !!analisis?.variocolor, movimientos: analisis?.tablaMovs !== null && analisis?.tablaMovs !== undefined }
 }
 
 // La tabla del PC no tiene sitio para más: se escribe otra y se cambia la dirección que usa el juego. Se conserva
@@ -436,6 +436,12 @@ export const aplicarMejoras = (b, analisis, mejoras = {}, datos = null) => {
       b.set(rutinaNueva(analisis.textoGradual, b), analisis.textoGradual.o)
       hechas.textoInstantaneo = true
     } else avisos.push(tx('No encuentro en esta ROM la rutina que pinta el texto: irá como siempre.', 'Cannot find the text printing routine in this ROM: text will work as usual.'))
+  }
+  if (mejoras.mochila999) {
+    if (analisis.mochila999) {
+      for (const [o, bytes] of analisis.mochila999) b.set(bytes, o)
+      hechas.mochila999 = true
+    } else avisos.push(tx('No encuentro en esta ROM dónde se limita la mochila: seguirá en 99 por hueco.', 'Cannot find where the bag is limited in this ROM: it stays at 99 per slot.'))
   }
   return { hechas, avisos }
 }
@@ -1736,7 +1742,7 @@ const texto = (bytes, tabla) => {
   return s.trim()
 }
 
-const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores', movimientos: 'movimientos actualizados' }
+const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', textoInstantaneo: 'texto instantáneo', mochila999: '999 objetos por hueco en la mochila', variocolores: 'más variocolores', movimientos: 'movimientos actualizados' }
 
 // Registro en texto, para guardarlo junto a la ROM
 export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nombreMov = (id) => `#${id}`) => {

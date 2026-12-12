@@ -31,7 +31,8 @@ const CATEGORIAS = [
   'texto de un diálogo',
   'MT infinitas',
   'objetos del PC (mejora)',
-  'texto instantáneo'
+  'texto instantáneo',
+  '999 en la mochila'
 ]
 const C = Object.fromEntries(CATEGORIAS.map((c, i) => [c, i]))
 // los que salen de buscar patrones de guion por toda la ROM: si alguno no era de verdad, rompe algo
@@ -94,6 +95,7 @@ export const diagnosticarRom = ({ original, aleatoria, registro, datos }) => {
   for (const o of a.gastoMT || []) marcar(o, 4, C['MT infinitas'])
   for (const o of a.variocolor || []) marcar(o, 4, C['texto instantáneo'])
   if (a.textoGradual) marcar(a.textoGradual.o, a.textoGradual.n, C['texto instantáneo'])
+  for (const [o, bytes] of a.mochila999 || []) marcar(o, bytes.length, C['999 en la mochila'])
   if (a.objetoPC && a.libre) {
     marcar(sitioTablaPC(a), 32, C['objetos del PC (mejora)'])
     for (let o = 0; o + 4 <= original.length; o += 4) {
