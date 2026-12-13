@@ -18,7 +18,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
+      # sin guardar el token en .git/config: «npm ci» ejecuta scripts de las dependencias, y con él podrían
+      # publicar una versión que la app instalaría sola. Publicar usa GH_TOKEN solo en su paso
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
