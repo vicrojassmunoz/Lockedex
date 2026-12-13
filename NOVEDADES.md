@@ -1,3 +1,8 @@
+## Novedades de la 1.61.1
+
+- **Fuera «Transferir partida» (enlace y código QR).** No funcionaba (el enlace solo valía en tu propio ordenador) y para dibujar el código cargaba un programa de internet dentro de Lockedex. Para pasar una partida a otro ordenador, usa «Descargar partida» y allí «Importar partida guardada».
+- **Importar ya no pisa una partida sin avisar:** si el archivo es de una partida que ya tienes, pregunta antes de sustituirla.
+
 ## Novedades de la 1.61.0
 
 - **Nueva mejora en Esmeralda, Rubí y Zafiro: 999 objetos por hueco en la mochila** (en vez de 99). RojoFuego, VerdeHoja, Diamante, Perla y Platino ya los admitían. **Qué tienes que hacer:** en «Personalizar», rehaz tu ROM con su semilla y activa «999 por hueco». La partida se conserva. Los montones que ya tengas se juntan metiéndolos en el PC y sacándolos. La tienda sigue vendiendo de 99 en 99.

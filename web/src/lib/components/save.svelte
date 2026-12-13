@@ -10,7 +10,6 @@
     settings = settingsDefault
 
   import { fade } from 'svelte/transition'
-  import { onMount, getContext } from 'svelte'
   import {
     activeGame,
     deleteGame,
@@ -23,16 +22,9 @@
   import day from '$lib/utils/date'
 
   import { NuzlockeStates } from '$lib/data/states'
-  import { Bin, Download, Share } from '$icons'
+  import { Bin, Download } from '$icons'
   import { Icon, PIcon, IconButton, Logo as Picture } from '$c/core'
   import { Logo } from '$lib/components/core/index.js'
-
-  let ShareModal
-  onMount((_) => {
-    import('$lib/components/qr/ShareModal.svelte').then(
-      (mod) => (ShareModal = mod.default)
-    )
-  })
 
   let team, available, deceased
   getGame(id).subscribe(
@@ -72,9 +64,6 @@
     downloadAnchor.setAttribute('href', 'data:' + data)
     downloadAnchor.setAttribute('download', `Lockedex - ${name}.nzsav`)
   }
-
-  const { open } = getContext('simple-modal')
-  const onshare = (_) => open(ShareModal, { id })
 
   $: date = day(+created).format('Do of MMMM')
   $: last = updated > created ? day(+updated).format('Do of MMMM') : null
@@ -170,14 +159,6 @@
         on:click={ondownload}
       />
     </a>
-
-    <IconButton
-      rounded
-      color="yellow"
-      src={Share}
-      title="Transfer save"
-      on:click={onshare}
-    />
   </div>
 </div>
 
