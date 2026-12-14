@@ -1,7 +1,7 @@
 <script>
   import { createEventDispatcher } from 'svelte'
 
-  export let className = '', rounded = false, disabled = false, tabIndex = 1, solid = false
+  export let className = '', rounded = false, disabled = false, tabIndex = 0, solid = false
 
   const dispatch = createEventDispatcher()
   const onclick = _ => !disabled && dispatch('click')

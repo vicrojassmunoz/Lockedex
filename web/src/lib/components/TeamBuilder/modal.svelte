@@ -40,7 +40,6 @@
   <IconButton
     rounded borderless color=orange containerClassName='absolute top-2 right-2'
     src={X} on:click={close}
-    tabIndex=3
     title='Close modal'
     />
   

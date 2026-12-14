@@ -12,6 +12,7 @@
   import { normalise } from '$utils/string'
 
   import Modal from 'svelte-simple-modal'
+  import { t } from '$lib/lockedex/idioma'
   import EscenasSav from '$lib/lockedex/EscenasSav.svelte'
   import deferStyles from '$lib/utils/defer-styles'
 
@@ -69,6 +70,7 @@
 </svelte:head>
 
 <Modal
+  ariaLabel={t('Ventana', 'Window')}
   closeButton={false}
   styleBg={{ background: 'rgba(0, 0, 0, 0.8)', zIndex: 9999 }}
   classBg="modal-positioning overflow-y-scroll"

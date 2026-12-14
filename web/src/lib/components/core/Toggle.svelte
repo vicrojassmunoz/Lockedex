@@ -1,5 +1,5 @@
 <script>
-  export let id, state = false
+  export let id, state = false, etiqueta = undefined
 </script>
 
 <label for={id}>
@@ -7,7 +7,7 @@
 </label>
 
 <label class=switch>
-  <input {id} bind:checked={state} type=checkbox />
+  <input {id} aria-label={etiqueta} bind:checked={state} type=checkbox />
   <span />
 </label>
 

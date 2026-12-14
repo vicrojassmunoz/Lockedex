@@ -1480,6 +1480,9 @@
     font-size: 0.85em;
     color: #4a5568;
   }
+  :global(.dark) .lx-rnd-nota {
+    color: #b7c2d0;
+  }
   .lx-rnd-previo,
   .lx-rnd-hecho {
     display: flex;

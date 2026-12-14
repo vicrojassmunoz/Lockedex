@@ -270,7 +270,7 @@
     border-color: #8090a8;
   }
   .lx-diario-filtros button.lx-sel {
-    background: #48a058;
+    background: #2f7a3c;
     color: #fff;
   }
   .lx-diario-copiar {

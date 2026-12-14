@@ -975,12 +975,12 @@
     padding: 4px 10px;
     border-radius: 8px;
     border: 2px solid var(--c);
-    color: var(--c);
+    color: var(--lx-texto);
     font-weight: 600;
   }
   .lx-a-inicial button.lx-sel {
     background: var(--c);
-    color: #fff;
+    color: #111;
   }
   .lx-a-jefe-sel {
     flex: 1;

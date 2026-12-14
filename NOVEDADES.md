@@ -2,6 +2,11 @@
 
 - **Fuera «Transferir partida» (enlace y código QR).** No funcionaba (el enlace solo valía en tu propio ordenador) y para dibujar el código cargaba un programa de internet dentro de Lockedex. Para pasar una partida a otro ordenador, usa «Descargar partida» y allí «Importar partida guardada».
 - **Importar ya no pisa una partida sin avisar:** si el archivo es de una partida que ya tienes, pregunta antes de sustituirla.
+- **Más seguridad:** Lockedex ya no puede cargar programas ni conectarse a páginas de internet desde sus ventanas (salvo las imágenes que ya usaba), y como partida solo abre y escribe archivos de partida (.sav, .srm, .sa1, .sa2, .dsv y .fla).
+- **Aviso de almacén lleno:** si algún día no cabe un cambio, la app lo dice en vez de perderlo en silencio.
+- **Arreglo:** al buscar en una lista con paréntesis o dos palabras, ya no salen opciones rotas.
+- **Cementerio:** fuera el interruptor de audio, que no sonaba.
+- **Accesibilidad:** se maneja mejor con teclado y lector de pantalla, algunos textos se leen mejor y, si tienes las animaciones apagadas en Windows, la app también las quita.
 
 ## Novedades de la 1.61.0
 

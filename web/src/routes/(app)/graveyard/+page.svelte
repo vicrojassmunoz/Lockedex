@@ -5,7 +5,6 @@
 
   import { Grave, GraveRow, Fog } from './'
   import { NuzlockeGroups } from '$lib/data/states'
-  import Audio from '$lib/components/Audio.svelte'
 
   import { locid } from '$utils/pokemon'
   import { chunk } from '$utils/arr'
@@ -91,8 +90,7 @@
     chunkSize // Force 2 rows minimum
   )
 
-  let showFog = true,
-    showAudio = true;
+  let showFog = true
 </script>
 
 <svelte:head>
@@ -120,21 +118,10 @@
           <h2 class="text-base font-medium text-gray-900 dark:text-gray-50">
             Fog animation
           </h2>
-          <Toggle id="fog" bind:state={showFog} />
-        </div>
-
-        <div class="my-2 mx-auto flex items-center justify-between gap-x-2">
-          <h2 class="text-base font-medium text-gray-900 dark:text-gray-50">
-            Audio
-          </h2>
-          <Toggle id="audio" bind:state={showAudio} />
+          <Toggle id="fog" etiqueta={t('Niebla', 'Fog animation')} bind:state={showFog} />
         </div>
       </div>
 
-      {#if showAudio}<Audio
-          class="bottom-8 left-0 z-[999999] lg:fixed"
-          src="/audio/lavender.mp3"
-        />{/if}
       {#if showFog}<Fog />{/if}
     {/if}
   </div>

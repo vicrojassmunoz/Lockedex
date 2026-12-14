@@ -60,7 +60,7 @@
 
   function hideMenu() {
     if (!selected) listElRef = -1
-    ariaExpanded = true
+    ariaExpanded = false
     search = null
     inputVal = selected ? labelF(selected) : null
     optionsP = Promise.resolve({})
@@ -159,9 +159,8 @@
     autocapitalize="none"
     autocomplete="off"
     role="combobox"
-    aria-owns="autocomplete-options--destination"
     aria-autocomplete="list"
-    aria-controls={acId}
+    aria-controls={ariaExpanded ? acId : undefined}
     aria-expanded={ariaExpanded}
   />
 
