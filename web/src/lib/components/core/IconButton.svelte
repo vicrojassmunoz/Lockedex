@@ -7,7 +7,7 @@
     className = '',
     color = 'gray',
     rounded = false,
-    tabIndex = 1,
+    tabIndex = 0,
     borderless = false
 
   import { createEventDispatcher } from 'svelte'

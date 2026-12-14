@@ -51,7 +51,6 @@
     color="orange"
     src={X}
     on:click={close}
-    tabIndex="3"
     containerClassName="absolute top-4 right-4"
     title="Close modal"
   />

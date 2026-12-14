@@ -249,11 +249,29 @@ const limpiarCaches = async () => {
   }
 }
 
+// Qué puede cargar la app: lo suyo y las imágenes de internet que usa (fakemon de algunos ROM hacks y sprites
+// animados de PokeAPI). Ningún script ni conexión de fuera: la ventana puede escribir partidas y ROM. Los scripts
+// en línea se permiten porque app.html y SvelteKit los usan
+const POLITICA = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://img.nuzlocke.app https://raw.githubusercontent.com",
+  "font-src 'self' data:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'"
+].join('; ')
+
 const arrancarServidor = async () => {
   let manejador = null
   const servidor = http.createServer((req, res) => {
     if (req.url.startsWith('/__escritorio/estado')) return manejarEstado(req, res)
     sinCache(res)
+    res.setHeader('Content-Security-Policy', POLITICA)
     if (!manejador) {
       res.writeHead(503)
       return res.end('Cargando…')
@@ -597,6 +615,9 @@ const vigilarErrores = (v, nombre) => {
 let savVigilado = null
 const EXT_SAV = ['sav', 'srm', 'sa1', 'sa2', 'dsv', 'fla']
 
+// Lo que la ventana puede leer y escribir como partida: solo archivos con extensión de partida de emulador
+const esPartida = (ruta) => typeof ruta === 'string' && path.isAbsolute(ruta) && EXT_SAV.includes(path.extname(ruta).slice(1).toLowerCase())
+
 const igualQue = (a, b) => a.mtimeMs === b.mtimeMs && a.size === b.size
 // El emulador puede estar escribiendo: se mira el archivo antes y después de leerlo y, si ha cambiado, se lee otra
 // vez. La fecha que se devuelve es la de antes, así que con unos datos viejos «lx:escribir-sav» se niega
@@ -613,20 +634,17 @@ ipcMain.handle('lx:elegir-sav', async (e) => {
   const { canceled, filePaths } = await dialog.showOpenDialog(v, {
     title: 'Elige la partida de tu emulador',
     defaultPath: leerConfig().carpetaSav || app.getPath('documents'),
-    filters: [
-      { name: 'Partidas de emulador', extensions: EXT_SAV },
-      { name: 'Todos los archivos', extensions: ['*'] }
-    ],
+    filters: [{ name: 'Partidas de emulador', extensions: EXT_SAV }],
     properties: ['openFile']
   })
-  if (canceled || !filePaths[0]) return null
+  if (canceled || !filePaths[0] || !esPartida(filePaths[0])) return null
   guardarConfig({ carpetaSav: path.dirname(filePaths[0]) })
   return leerSav(filePaths[0])
 })
 
 ipcMain.handle('lx:leer-sav', (_e, ruta) => {
   try {
-    return leerSav(ruta)
+    return esPartida(ruta) ? leerSav(ruta) : null
   } catch {
     return null
   }
@@ -637,7 +655,7 @@ ipcMain.handle('lx:leer-sav', (_e, ruta) => {
 ipcMain.handle('lx:escribir-sav', async (_e, { ruta, datos, fechaLeida }) => {
   const temporal = ruta + '.lockedex-tmp'
   try {
-    if (!ruta || !fs.existsSync(ruta)) return { ok: false, motivo: 'no-existe' }
+    if (!esPartida(ruta) || !fs.existsSync(ruta)) return { ok: false, motivo: 'no-existe' }
     const actual = fs.statSync(ruta)
     if (fechaLeida && Math.abs(actual.mtimeMs - fechaLeida) > 1) return { ok: false, motivo: 'cambiado' }
     const sello = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)

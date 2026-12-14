@@ -117,8 +117,14 @@
   onMount(() => {
     const falla = () =>
       mostrar(es ? 'No se han podido guardar tus partidas. Se vuelve a intentar solo; no cierres Lockedex todavía y mira si hay espacio en el disco.' : 'Your runs could not be saved. Retrying automatically; do not close Lockedex yet and check your disk space.', true)
+    const lleno = () =>
+      mostrar(es ? 'El almacén de Lockedex está lleno: el último cambio no se ha guardado. Borra alguna partida antigua (antes puedes descargarla) y repítelo.' : 'Lockedex storage is full: your last change was not saved. Delete an old run (you can download it first) and try again.', true)
     window.addEventListener('lx:error-guardado', falla)
-    return () => window.removeEventListener('lx:error-guardado', falla)
+    window.addEventListener('lx:almacen-lleno', lleno)
+    return () => {
+      window.removeEventListener('lx:error-guardado', falla)
+      window.removeEventListener('lx:almacen-lleno', lleno)
+    }
   })
 
   onMount(() => {

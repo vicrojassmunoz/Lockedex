@@ -10,7 +10,7 @@ export const IMG = '/assets/img'
 
 export const DATA = rewrite ? '/api' : '/api' // Load locally for development
 
-export const UNOWN = 'https://img.nuzlocke.app/sprites/unown.png?v=1'
+export const UNOWN = `${SPRITE}/base-201.png` // Unown, el que viene dentro de la app
 
 export const createImgUrl = (p, { ext = 'webp', shiny = false } = {}) => {
   if (!p) return UNOWN

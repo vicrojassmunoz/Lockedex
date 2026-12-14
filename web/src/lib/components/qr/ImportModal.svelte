@@ -62,7 +62,6 @@
     containerClassName="absolute top-4 right-4"
     src={X}
     on:click={close}
-    tabIndex="3"
     title={t('Cerrar', 'Close')}
   />
 

@@ -945,7 +945,7 @@
   }
   .lx-btn-activo {
     background: var(--lx-acento-suave);
-    color: var(--lx-rojo);
+    color: var(--lx-texto);
   }
   .lx-btn-peligro:hover {
     background: var(--lx-rojo);

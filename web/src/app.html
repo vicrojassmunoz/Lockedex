@@ -48,6 +48,8 @@
 
         var ultimo = null
         var pendiente = false
+        // si la carga se queda a medias, no se guarda: se escribiría encima del archivo una copia incompleta
+        var cargaRota = false
         try {
           var xhr = new XMLHttpRequest()
           xhr.open('GET', URL_ESTADO, false)
@@ -61,10 +63,12 @@
               if (revLocal > 0 && revLocal >= revArchivo) {
                 pendiente = true
               } else {
+                cargaRota = true
                 clear.call(ls)
                 Object.keys(datos.claves).forEach(function (k) {
                   setItem.call(ls, k, String(datos.claves[k]))
                 })
+                cargaRota = false
                 ultimo = JSON.stringify(instantanea())
               }
             } else pendiente = true
@@ -77,6 +81,10 @@
         function guardar() {
           clearTimeout(temporizador)
           temporizador = null
+          if (cargaRota) {
+            window.dispatchEvent(new Event('lx:error-guardado'))
+            return Promise.resolve(false)
+          }
           var claves = JSON.stringify(instantanea())
           if (claves === ultimo) return Promise.resolve(true)
           var cuerpo =
@@ -112,7 +120,13 @@
 
         proto.setItem = function (k, v) {
           var cambia = this === ls && k !== CLAVE_REV && ls.getItem(k) !== String(v)
-          setItem.call(this, k, v)
+          try {
+            setItem.call(this, k, v)
+          } catch (e) {
+            // sin sitio en el almacén de la ventana: se avisa (Sincronizacion.svelte) y quien llamaba recibe el error
+            if (this === ls) window.dispatchEvent(new Event('lx:almacen-lleno'))
+            throw e
+          }
           if (cambia) {
             marcar()
             programar()

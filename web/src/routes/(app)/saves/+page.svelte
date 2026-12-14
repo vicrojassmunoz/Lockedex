@@ -10,6 +10,7 @@
   import { Button } from '$lib/components/core'
 
   import Modal from 'svelte-simple-modal'
+  import { t } from '$lib/lockedex/idioma'
   import { Floppy } from '$icons'
 
   let games = []
@@ -26,7 +27,7 @@
   <title>Lockedex | Partidas</title>
 </svelte:head>
 
-<Modal
+<Modal ariaLabel={t('Ventana', 'Window')}
   closeButton={false}
   classBg="modal-positioning"
   styleBg={{ background: 'rgba(0, 0, 0, 0.8)', zIndex: 9999 }}

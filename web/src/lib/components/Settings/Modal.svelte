@@ -133,7 +133,6 @@
       containerClassName="-mt-1"
       src={X}
       on:click={close}
-      tabIndex="3"
       title="Close modal"
     />
   </h2>

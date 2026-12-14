@@ -220,7 +220,7 @@
   </div>
 
   <!-- Pestañas -->
-  <nav class="lx-pc-pestanas" role="tablist" data-lx-original>
+  <div class="lx-pc-pestanas" role="tablist" data-lx-original>
     {#each PESTANAS as [clave, es, en]}
       <button role="tab" aria-selected={pestana === clave} class:lx-pc-activa={pestana === clave} on:click={() => ir(clave)}>
         {pestana === clave ? '▶ ' : ''}{t(es, en)}
@@ -230,9 +230,10 @@
       {#each reglasActivas as r}<span class="lx-pc-regla">{r}</span>{/each}
       {#if riesgo && !vencido}<span class="lx-pc-riesgo"><Riesgo nivel={riesgo.nivel} consejos={riesgo.consejos} modo={riesgo.modo} ocultarConsejos={ocultarEquipo || ocultarPokemon} sinPopover /></span>{/if}
     </span>
-  </nav>
+  </div>
 
-  <div class="lx-pc-cuerpo">
+  <!-- svelte-ignore a11y-no-noninteractive-tabindex (tiene barra de desplazamiento: hay que llegar con el teclado) -->
+  <div class="lx-pc-cuerpo" tabindex="0">
     {#if vistas.has('plan')}
       <div class:hidden={pestana !== 'plan'}>
         {#if jefe}
