@@ -152,7 +152,8 @@ export const PLANTILLAS = {
     es: 'Randomlocke',
     en: 'Randomlocke',
     reglas: { regalos: true, variocolor: true, gameover: true, randomlocke: true, entrenadoresAleatorios: true, primerRival: true },
-    ajustes: { 1: '0', 3: '3' }
+    // 8 = «Sin spoilers» (nivel 1): salvajes de cada ruta y equipos de entrenadores ocultos hasta que los veas en el juego
+    ajustes: { 1: '0', 3: '3', 8: '1' }
   },
   libre: {
     es: 'A mi manera',
@@ -168,14 +169,17 @@ export const leerReglas = (id) => {
     const r = JSON.parse(localStorage.getItem(clave(id)) || '{}') || {}
     // «Sin objetos en combate» era un sí/no: ahora es «Objetos en combate» con límite (true = prohibidos)
     if (r.sinObjetos === true) r.sinObjetos = '0'
-    // ROM aleatoria de Lockedex con los niveles de los entrenadores subidos (antes de la 1.31 no se guardaba
-    // en la regla): el nivel máximo, la barra de EXP y el riesgo usan el nivel subido
-    if (r.randomlocke && !+r.nivelesJefes) {
-      try {
-        const s = +JSON.parse(localStorage.getItem(`lockedex.random.${id}`) || 'null')?.ajustes?.entrenadores?.subirNivel
-        if (s > 0) r.nivelesJefes = String(s)
-      } catch {}
-    }
+    // Si la ROM de la run es de Lockedex, ella manda: los niveles de los jefes y las evoluciones sin intercambiar se
+    // leen de los ajustes con los que se hizo (la ROM aleatoria o la de «Dificultad»), y no de una regla aparte que
+    // pudiera contradecirla. El editor de reglas tampoco las pide en ese caso (Reglas.svelte, «sinPedir»)
+    try {
+      const rom = JSON.parse(localStorage.getItem(`lockedex.random.${id}`) || 'null')
+      const dif = JSON.parse(localStorage.getItem(`lockedex.mejoras.${id}`) || 'null')?.dificultad
+      const ent = (rom || dif)?.ajustes?.entrenadores
+      if (ent) r.nivelesJefes = +ent.subirNivel > 0 ? String(+ent.subirNivel) : ''
+      // «Evolucionar sin intercambiar» ya cambió las evoluciones en la ROM: la regla del .sav sobra
+      if (rom?.ajustes?.evoluciones?.imposibles) r.evoIntercambio = ''
+    } catch {}
     return r
   } catch {
     return {}

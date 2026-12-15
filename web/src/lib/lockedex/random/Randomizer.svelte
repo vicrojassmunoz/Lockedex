@@ -16,6 +16,7 @@
   import Games from '$lib/data/games.json'
   import { leerReglas, guardarReglas } from '../reglas.js'
   import { cargar } from '../datos.js'
+  import { HABILIDADES_ABUSIVAS } from './constantes.js'
   import { t, idioma, traducirNombre } from '../idioma.js'
 
   export let id = ''
@@ -510,6 +511,24 @@
   // --- Presentación: menú de secciones a la izquierda (como el menú de opciones del juego) y sus filas ---
   import Opcion from './Opcion.svelte'
   let seccion = 'salvajes'
+  // Habilidades vetadas: las que el usuario no quiere que salgan (solo con habilidades aleatorias)
+  let habilidadesJuego = []
+  let verVetadas = false
+  let buscaHab = ''
+  const abrirVetadas = async () => {
+    verVetadas = !verVetadas
+    if (verVetadas && !habilidadesJuego.length) {
+      const h = (await cargar('habilidades.json')) || {}
+      habilidadesJuego = Object.values(h).map((x) => ({ id: x.id, es: x.es, en: x.en }))
+    }
+  }
+  $: habsMostradas = habilidadesJuego
+    .filter((h) => h.id <= (esDS ? 123 : 76) && h.id !== 121 && h.id !== 25)
+    .filter((h) => !buscaHab || (es ? h.es : h.en).toLowerCase().includes(buscaHab.toLowerCase()))
+    .sort((a, b) => (es ? a.es : a.en).localeCompare(es ? b.es : b.en))
+  $: vetadas = ajustes.habilidades.vetadas || []
+  const ponerVetada = (id, si) => (ajustes.habilidades.vetadas = si ? [...new Set([...vetadas, id])] : vetadas.filter((x) => x !== id))
+  const vetarAbusivas = () => (ajustes.habilidades.vetadas = [...new Set([...vetadas, ...HABILIDADES_ABUSIVAS])])
   const SI_NO = [
     [true, t('Sí', 'Yes')],
     [false, t('No', 'No')]
@@ -987,7 +1006,7 @@
             opciones={SI_NO}
             bind:value={ajustes.mejoras.pcObjetos}
             disabled={!hayMejoras.pcObjetos}
-            ayuda={!hayMejoras.pcObjetos ? noDisponible : esDS ? t('99 Repelentes Máximos y 99 Ultra Balls en la mochila al empezar una partida nueva.', '99 Max Repels and 99 Ultra Balls in your bag when you start a new game.') : t('99 Repelentes Máximos y 99 Ultra Balls en tu PC al empezar una partida nueva.', '99 Max Repels and 99 Ultra Balls in your PC when you start a new game.')} />
+            ayuda={!hayMejoras.pcObjetos ? noDisponible : esDS ? t('999 Repelentes Máximos y 999 Ultra Balls en la mochila al empezar una partida nueva.', '999 Max Repels and 999 Ultra Balls in your bag when you start a new game.') : t('999 Repelentes Máximos y 999 Ultra Balls en tu PC al empezar una partida nueva.', '999 Max Repels and 999 Ultra Balls in your PC when you start a new game.')} />
           <Opcion
             etiqueta={esDS ? t('Caramelos Raros en la mochila', 'Rare Candies in the bag') : t('Caramelos Raros en el PC', 'Rare Candies in the PC')}
             opciones={SI_NO}
@@ -1275,6 +1294,21 @@
             bind:value={ajustes.habilidades.modo} />
           <Opcion etiqueta={t('Sin Superguarda', 'No Wonder Guard')} opciones={SI_NO} bind:value={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} />
           <Opcion etiqueta={t('Sin habilidades inútiles', 'No useless abilities')} opciones={SI_NO} bind:value={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} ayuda={t('Las que no hacen nada en combate: Hedor, Más, Menos, Fuga, Ausente…', 'Those that do nothing in battle: Stench, Plus, Minus, Run Away, Truant…')} />
+          <div class="lx-vetadas" class:lx-vetadas-off={ajustes.habilidades.modo === 'mantener'}>
+            <span>{t('Habilidades vetadas', 'Banned abilities')}: <b>{vetadas.length}</b></span>
+            <button type="button" disabled={ajustes.habilidades.modo === 'mantener'} on:click={abrirVetadas}>{verVetadas ? t('Cerrar', 'Close') : t('Elegir', 'Choose')}</button>
+            <button type="button" disabled={ajustes.habilidades.modo === 'mantener'} on:click={vetarAbusivas}>{t('Vetar las más abusivas', 'Ban the nastiest')}</button>
+            {#if vetadas.length}<button type="button" on:click={() => (ajustes.habilidades.vetadas = [])}>{t('Quitar todas', 'Clear')}</button>{/if}
+            <small>{t('Potencia, Energía Pura, Trampa Arena, Sombra Trampa, Imán, Impulso, Velo Arena y Manto Níveo. Las vetadas no salen en ningún Pokémon (aparte de Superguarda e inútiles).', 'Huge Power, Pure Power, Arena Trap, Shadow Tag, Magnet Pull, Speed Boost, Sand Veil and Snow Cloak. Banned abilities appear on no Pokémon (besides Wonder Guard and useless ones).')}</small>
+            {#if verVetadas}
+              <input type="search" bind:value={buscaHab} placeholder={t('Buscar habilidad…', 'Search ability…')} />
+              <div class="lx-vetadas-lista">
+                {#each habsMostradas as h (h.id)}
+                  <label><input type="checkbox" checked={vetadas.includes(h.id)} on:change={(e) => ponerVetada(h.id, e.currentTarget.checked)} /> {es ? h.es : h.en}</label>
+                {/each}
+              </div>
+            {/if}
+          </div>
           <Opcion etiqueta={t('Evolucionar sin intercambiar', 'Evolve without trading')} opciones={SI_NO} bind:value={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} ayuda={esDS ? t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto (Onix, Scyther, Rhydon…), subiendo de nivel de noche con él equipado.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones (Onix, Scyther, Rhydon…) by levelling up at night while holding it.') : t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20.')} />
           {#if cambiaDatos}<p class="lx-rnd-nota">{t('El riesgo y el asistente de combate usarán los tipos, habilidades y movimientos de la ROM nueva.', 'Risk and the battle assistant will use the types, abilities and moves of the new ROM.')}</p>{/if}
         {:else if seccion === 'movimientos'}
@@ -1457,6 +1491,42 @@
   }
   .lx-rnd-nota {
     margin-top: 8px;
+  }
+  .lx-vetadas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 7px 0;
+    border-bottom: 2px dotted #c8d0dc;
+  }
+  .lx-vetadas-off {
+    opacity: 0.5;
+  }
+  .lx-vetadas button {
+    padding: 0 6px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: #8090a4;
+    font: inherit;
+    line-height: 22px;
+    cursor: pointer;
+  }
+  .lx-vetadas button:hover:not(:disabled) {
+    color: #283850;
+  }
+  .lx-vetadas small,
+  .lx-vetadas input[type='search'],
+  .lx-vetadas-lista {
+    flex-basis: 100%;
+  }
+  .lx-vetadas-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 2px 10px;
+    max-height: 190px;
+    overflow-y: auto;
   }
   .lx-rnd-falta {
     color: #c03828;

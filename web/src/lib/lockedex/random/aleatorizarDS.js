@@ -81,7 +81,7 @@ const OBJETO_DE_TIPO_DS = {
   fire: 'charcoal', water: 'mysticwater', grass: 'miracleseed', electric: 'magnet', psychic: 'twistedspoon', ice: 'nevermeltice', dragon: 'dragonfang', dark: 'blackglasses'
 }
 const BAYAS_DS = ['oranberry', 'sitrusberry', 'lumberry', 'cheriberry', 'chestoberry', 'pechaberry', 'rawstberry', 'aspearberry', 'persimberry', 'leppaberry', 'liechiberry', 'ganlonberry', 'salacberry', 'petayaberry', 'apicotberry']
-const COMBATE_DS = ['leftovers', 'sitrusberry', 'lumberry', 'quickclaw', 'kingsrock', 'scopelens', 'brightpowder', 'focusband', 'shellbell', 'whiteherb', 'mentalherb', 'choiceband', 'lifeorb', 'expertbelt', 'focussash', 'choicescarf', 'choicespecs', 'wiseglasses', 'muscleband']
+const COMBATE_DS = ['leftovers', 'sitrusberry', 'lumberry', 'quickclaw', 'kingsrock', 'scopelens', 'brightpowder', 'focusband', 'shellbell', 'choiceband', 'lifeorb', 'expertbelt', 'focussash', 'choicescarf', 'choicespecs', 'wiseglasses', 'muscleband']
 // Objetos del suelo: el guion común de las Poké Balls del suelo (setvar 0x8008, objeto; setvar 0x8009, cantidad)
 const ES_MT_DS = (o) => o >= 328 && o <= 419
 const NO_TOCAR_DS = (o) => !o || o >= 420 || o === 111 // MO, objetos clave y la Piedra Espíritu (Spiritomb)
@@ -90,15 +90,15 @@ const NO_TOCAR_DS = (o) => !o || o >= 420 || o === 111 // MO, objetos clave y la
 // abonos, flautas, cartas, Muñeco Poké, Cola Furia y las bayas que no hacen nada en combate
 const BUENOS_DS = Object.entries({
   potion: 4, superpotion: 4, hyperpotion: 3, maxpotion: 1, fullrestore: 1, revive: 3, maxrevive: 1, fullheal: 2, antidote: 1, paralyzeheal: 1, awakening: 1, burnheal: 1, iceheal: 1, ether: 2, maxether: 1, elixir: 1, maxelixir: 1, escaperope: 1, repel: 1, superrepel: 1, maxrepel: 1,
-  pokeball: 2, greatball: 3, ultraball: 3, netball: 1, diveball: 1, nestball: 1, repeatball: 1, timerball: 1, luxuryball: 1, quickball: 1, duskball: 1, healball: 1,
   rarecandy: 3, ppup: 2, ppmax: 1, hpup: 1, protein: 1, iron: 1, carbos: 1, calcium: 1, zinc: 1,
   firestone: 1, waterstone: 1, thunderstone: 1, leafstone: 1, moonstone: 1, sunstone: 1, shinystone: 1, duskstone: 1, dawnstone: 1, ovalstone: 1, razorclaw: 1, razorfang: 1, protector: 1, electirizer: 1, magmarizer: 1, dubiousdisc: 1, reapercloth: 1, upgrade: 1, dragonscale: 1, deepseatooth: 1, deepseascale: 1,
   leftovers: 1, lifeorb: 1, choiceband: 1, choicespecs: 1, choicescarf: 1, focussash: 1, expertbelt: 1, shellbell: 1, quickclaw: 1, kingsrock: 1, scopelens: 1, brightpowder: 1, focusband: 1, whiteherb: 1, mentalherb: 1, wiseglasses: 1, muscleband: 1, lightclay: 1, metronome: 1, widelens: 1,
   silkscarf: 1, blackbelt: 1, sharpbeak: 1, poisonbarb: 1, softsand: 1, hardstone: 1, silverpowder: 1, spelltag: 1, metalcoat: 1, charcoal: 1, mysticwater: 1, miracleseed: 1, magnet: 1, twistedspoon: 1, nevermeltice: 1, dragonfang: 1, blackglasses: 1,
   oranberry: 2, sitrusberry: 2, lumberry: 2, cheriberry: 1, chestoberry: 1, pechaberry: 1, rawstberry: 1, aspearberry: 1, persimberry: 1, leppaberry: 1, liechiberry: 1, ganlonberry: 1, salacberry: 1, petayaberry: 1, apicotberry: 1, heartscale: 1, honey: 1
 })
-// Objetos malos: los que, al mezclar los del suelo, se cambian por uno de los buenos
-const MALOS_DS = new Set(['redshard', 'blueshard', 'yellowshard', 'greenshard', 'tinymushroom', 'bigmushroom', 'pearl', 'bigpearl', 'stardust', 'starpiece', 'nugget', 'shoalsalt', 'shoalshell', 'growthmulch', 'dampmulch', 'stablemulch', 'gooeymulch', 'blueflute', 'redflute', 'yellowflute', 'blackflute', 'whiteflute', 'pokedoll', 'fluffytail', 'razzberry', 'blukberry', 'nanabberry', 'wepearberry', 'pinapberry', 'pomegberry', 'kelpsyberry', 'qualotberry', 'hondewberry', 'grepaberry', 'tamatoberry', 'cornnberry', 'magostberry', 'rabutaberry', 'nomelberry', 'spelonberry', 'pamtreberry', 'watmelberry', 'durinberry', 'belueberry'])
+// Objetos malos: los que, al mezclar los del suelo, se cambian por uno de los buenos. Las Poké Balls también: no
+// hacen falta (las tiendas las venden) y no salen ni en el suelo ni en los regalos; solo la Master Ball de regalo se queda
+const MALOS_DS = new Set(['pokeball', 'greatball', 'ultraball', 'netball', 'diveball', 'nestball', 'repeatball', 'timerball', 'luxuryball', 'quickball', 'duskball', 'healball', 'premierball', 'redshard', 'blueshard', 'yellowshard', 'greenshard', 'tinymushroom', 'bigmushroom', 'pearl', 'bigpearl', 'stardust', 'starpiece', 'nugget', 'shoalsalt', 'shoalshell', 'growthmulch', 'dampmulch', 'stablemulch', 'gooeymulch', 'blueflute', 'redflute', 'yellowflute', 'blackflute', 'whiteflute', 'pokedoll', 'fluffytail', 'razzberry', 'blukberry', 'nanabberry', 'wepearberry', 'pinapberry', 'pomegberry', 'kelpsyberry', 'qualotberry', 'hondewberry', 'grepaberry', 'tamatoberry', 'cornnberry', 'magostberry', 'rabutaberry', 'nomelberry', 'spelonberry', 'pamtreberry', 'watmelberry', 'durinberry', 'belueberry'])
 // Regalos de objetos de los personajes: setvar 0x8004, objeto; setvar 0x8005, cantidad; y después «¿cabe en la
 // mochila?» (0x007D) o el guion común de dar un objeto (0x0014 0x07FC, 0x07FE, 0x07DD, 0x07DE, 0x07FF). Los que
 // van seguidos de otra cosa (mirar si lo tienes, quitarlo…) no se tocan
@@ -112,7 +112,9 @@ const DAR_OBJETO_PT = [0x7fc, 0x7e0]
 // Objetos para que los lleve un Pokémon (salvajes, tu inicial y los de regalo): los de combate, con los Elegidos y la
 // Vidasfera, y también los que se vuelven contra quien los lleva (Llamasfera, Toxisfera, Bola Férrea, Cola Plúmbea,
 // Toxiestrella, Lodo Negro y Brazal Firme)
-const LLEVAR_DS = ['leftovers', 'sitrusberry', 'lumberry', 'quickclaw', 'kingsrock', 'scopelens', 'brightpowder', 'focusband', 'shellbell', 'whiteherb', 'mentalherb', 'expertbelt', 'focussash', 'wiseglasses', 'muscleband', 'choiceband', 'choicespecs', 'choicescarf', 'lifeorb', 'flameorb', 'toxicorb', 'ironball', 'laggingtail', 'stickybarb', 'blacksludge', 'machobrace']
+const LLEVAR_DS = ['leftovers', 'sitrusberry', 'lumberry', 'quickclaw', 'kingsrock', 'scopelens', 'brightpowder', 'focusband', 'shellbell', 'expertbelt', 'focussash', 'wiseglasses', 'muscleband', 'choiceband', 'choicespecs', 'choicescarf', 'lifeorb', 'flameorb', 'toxicorb', 'ironball', 'laggingtail', 'stickybarb', 'blacksludge', 'machobrace',
+  // y los que potencian un tipo
+  'silkscarf', 'blackbelt', 'sharpbeak', 'poisonbarb', 'softsand', 'hardstone', 'silverpowder', 'spelltag', 'metalcoat', 'charcoal', 'mysticwater', 'miracleseed', 'magnet', 'twistedspoon', 'nevermeltice', 'dragonfang', 'blackglasses']
 // Lo que dan los personajes conserva su clase: una MT, otra MT; una ball, otra ball distinta (de la Ultra a la
 // Veloz, sin Safari ni Gloria); la Master Ball se queda como está
 const MASTER_BALL_DS = 1
@@ -858,7 +860,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   // --- Habilidades (bytes 22 y 23); el segundo hueco nunca vacío ---
   const nombresHab = datos.habilidades || []
   if (ajustes.habilidades?.modo && ajustes.habilidades.modo !== 'mantener' && nombresHab.length > 1) {
-    const permitidas = nombresHab.map((h, i) => (h ? i : 0)).filter((i) => i && i !== 121 && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA) && !(ajustes.habilidades.sinMalas && HABILIDADES_MALAS_DS.includes(i)))
+    const permitidas = nombresHab.map((h, i) => (h ? i : 0)).filter((i) => i && i !== 121 && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA) && !(ajustes.habilidades.sinMalas && HABILIDADES_MALAS_DS.includes(i)) && !(ajustes.habilidades.vetadas || []).includes(i))
     const elegir = (n) => {
       const a = azar.elegir(permitidas)
       if (n < 2) return [a, 0]
@@ -1367,7 +1369,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         if (x.ajeno) return
         const era = ant[k]
         if (era === MASTER_BALL_DS) n = era
-        else if (esBall(era)) n = azarC.elegir(BALLS_DE_REGALO_DS.filter((i) => i !== era))
+        else if (esBall(era)) n = azarC.elegir(buenos.filter((i) => !ES_MT_DS(i))) // una ball de regalo pasa a otro objeto útil
         else if (ES_MT_DS(era)) {
           n = azarC.elegir(Array.from({ length: NUM_MT_DS }, (_, j) => 328 + j).filter((i) => i !== era && !dadas.has(i)))
           dadas.add(n)
@@ -1824,7 +1826,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
 
   // --- Mochila inicial: la ÚLTIMA fase que toca el NARC de guiones (parte del que ya haya en `cambiados`) ---
   if (mej.pcObjetos || mej.pcCaramelos) {
-    const objetos = [...(mej.pcObjetos ? [[OBJETOS_MOCHILA_DS.repelenteMaximo, 99], [OBJETOS_MOCHILA_DS.ultraBall, 99]] : []), ...(mej.pcCaramelos ? [[OBJETOS_MOCHILA_DS.carameloRaro, 999]] : [])]
+    const objetos = [...(mej.pcObjetos ? [[OBJETOS_MOCHILA_DS.repelenteMaximo, 999], [OBJETOS_MOCHILA_DS.ultraBall, 999]] : []), ...(mej.pcCaramelos ? [[OBJETOS_MOCHILA_DS.carameloRaro, 999]] : [])]
     try {
       if (!an.mochila) throw new Error('sin hallazgo')
       aplicarMochilaInicialDS(nds, an, an.mochila, objetos, cambiados, { idioma: an.juego.idioma, caracteres: datos?.caracteres })
@@ -1945,7 +1947,7 @@ export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, n
     r.mt.forEach((id, k) => L.push(`MT${String(k + 1).padStart(2, '0')}: ${nombreMov(id)}`))
   }
   if (r.mejoras && Object.keys(r.mejoras).length) {
-    const NOMBRES = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en la mochila al empezar', pcCaramelos: '999 Caramelos Raros en la mochila al empezar', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores', movimientos: 'movimientos actualizados', capturas: 'capturas más fáciles', dificultad: 'dificultad' }
+    const NOMBRES = { mtInfinitas: 'MT infinitas', pcObjetos: '999 Repelentes Máximos y 999 Ultra Balls en la mochila al empezar', pcCaramelos: '999 Caramelos Raros en la mochila al empezar', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores', movimientos: 'movimientos actualizados', capturas: 'capturas más fáciles', dificultad: 'dificultad' }
     L.push('', '== MEJORAS ==')
     for (const [k, v] of Object.entries(r.mejoras)) L.push(`${NOMBRES[k] || k}${typeof v === 'number' || typeof v === 'string' ? ` (${v})` : ''}`)
   }

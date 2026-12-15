@@ -307,7 +307,7 @@
       <div class="lx-reglas-editor">
         <Reglas
           borrador
-          ocultas={conRandomizer ? (randomlocke ? ['entrenadoresAleatorios', 'nivelesJefes', 'datosAleatorios'] : ['nivelesJefes']) : []}
+          ocultas={conRandomizer ? (randomlocke ? ['entrenadoresAleatorios', 'nivelesJefes', 'datosAleatorios', 'evoIntercambio'] : ['nivelesJefes']) : []}
           reglas={{ ...reglasNuevas }}
           on:cambio={(e) => (reglasNuevas = { ...e.detail })}
           on:ajuste={(e) => (ajustesExtra = { ...ajustesExtra, [e.detail.indice]: e.detail.valor })}

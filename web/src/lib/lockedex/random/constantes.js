@@ -19,6 +19,10 @@ export const HABILIDADES = [
 export const SUPERGUARDA = 25
 // Habilidades que en un combate normal (individual) no hacen nada o perjudican: Hedor, Iluminación, Fuga,
 // Recogida, Más, Menos, Ausente, Predicción, Pararrayos (en la 3.ª gen solo atrae en dobles) y Cacofonía
+// Las que más estropean una partida cuando las lleva un rival (números de PokéAPI, los mismos en 3.ª y 4.ª gen): Potencia (37) y
+// Energía Pura (74) duplican el Ataque; Trampa Arena (71), Sombra Trampa (23) e Imán (42) te impiden huir o cambiar;
+// Impulso (3) sube la Velocidad cada turno; Velo Arena (8) y Manto Níveo (81) suben la evasión
+export const HABILIDADES_ABUSIVAS = [37, 74, 71, 23, 42, 3, 8, 81]
 export const HABILIDADES_MALAS = [1, 35, 50, 53, 57, 58, 54, 59, 31, 76] // Wonder Guard
 
 // Juegos por el código de la cabecera (0xAC, 4 letras; la última es el idioma)
@@ -122,12 +126,12 @@ export const OBJETO_DE_TIPO = {
   fire: 215, water: 209, grass: 205, electric: 208, psychic: 214, ice: 212, dragon: 216, dark: 206
 }
 export const OBJETOS_BAYAS = [139, 142, 141, 133, 134, 135, 136, 137, 140, 143, 144, 145, 146, 147, 168, 169, 170, 171, 172]
-export const OBJETOS_COMBATE = [200, 142, 141, 219, 183, 187, 198, 179, 196, 180, 185, 186]
+export const OBJETOS_COMBATE = [200, 142, 141, 219, 183, 187, 198, 179, 196, 186] // sin Hierba Blanca (180) ni Mental (185)
 export const CINTA_ELECCION = 186
 // Objetos para que los lleve un Pokémon (salvajes, tu inicial y los de regalo): los de combate (Restos, Zidra,
-// Ziuela, Campana Concha, Garra Rápida, Roca del Rey, Periscopio, Polvo Brillo, Cinta Focus, Hierbas Blanca y
-// Mental y Cinta Elegida) y el Vestidura, que estorba. Todos por debajo de 256: caben en un «movs» de Thumb
-export const OBJETOS_PARA_LLEVAR = [200, 142, 141, 219, 183, 187, 198, 179, 196, 180, 185, 186, 181]
+// Ziuela, Campana Concha, Garra Rápida, Roca del Rey, Periscopio, Polvo Brillo, Cinta Focus y
+// Cinta Elegida; sin las Hierbas Blanca y Mental, de un solo uso) y el Vestidura, que estorba. Todos por debajo de 256: caben en un «movs» de Thumb
+export const OBJETOS_PARA_LLEVAR = [200, 142, 141, 219, 183, 187, 198, 179, 196, 186, 181, ...Object.values(OBJETO_DE_TIPO)] // y los 17 que potencian un tipo
 // Los objetos que dan los personajes conservan su clase: una MT, otra MT; una ball, otra ball distinta (Super,
 // Ultra, Poké y de Malla a Honor; la Master Ball se queda como está)
 export const BALLS_DE_REGALO = [2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
