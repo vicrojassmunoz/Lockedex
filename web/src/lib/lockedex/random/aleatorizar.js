@@ -18,7 +18,7 @@
 //                   objetos: 'mantener' | 'jefes' | 'importantes' | 'todos', objetosClase: 'bayas' | 'sensatos',
 //                   extraJefes, extraResto (Pokémon de más), nombres (mezclar los nombres) },
 //   tipos:        { modo: 'mantener' | 'linea' | 'azar' },
-//   habilidades:  { modo: 'mantener' | 'linea' | 'azar', sinSuperguarda, sinMalas },
+//   habilidades:  { modo: 'mantener' | 'linea' | 'azar', sinSuperguarda, sinMalas, vetadas (números de habilidad que no salen) },
 //   movimientos:  { modo: 'mantener' | 'azar', mismoTipo (%), danino (% de ataques buenos), sinMalos },
 //   mt:           { modo: 'mantener' | 'azar', danino (%), campo (mantener Excavar y Daño Secreto) },
 //   tutores:      { modo: 'mantener' | 'azar' },
@@ -121,7 +121,7 @@ export const AJUSTES_POR_DEFECTO = {
     nombres: false
   },
   tipos: { modo: 'mantener' },
-  habilidades: { modo: 'mantener', sinSuperguarda: true, sinMalas: true },
+  habilidades: { modo: 'mantener', sinSuperguarda: true, sinMalas: true, vetadas: [] },
   movimientos: { modo: 'mantener', mismoTipo: 40, danino: 60, sinMalos: true },
   mt: { modo: 'mantener', danino: 60, campo: true },
   tutores: { modo: 'mantener' },
@@ -323,7 +323,7 @@ export const soloMejoras = (ajustesEntrada) => {
 const REPELENTE_MAXIMO = 84
 const ULTRA_BALL = 2
 const CARAMELO_RARO = 68
-export const EXTRAS_PC = { pcObjetos: [[REPELENTE_MAXIMO, 99], [ULTRA_BALL, 99]], pcCaramelos: [[CARAMELO_RARO, 999]] }
+export const EXTRAS_PC = { pcObjetos: [[REPELENTE_MAXIMO, 999], [ULTRA_BALL, 999]], pcCaramelos: [[CARAMELO_RARO, 999]] }
 // La tabla nueva (hasta cuatro objetos y el final) va cerca del final del espacio libre: los equipos con Pokémon
 // de más lo llenan desde el principio, así que no se pisan y lo aleatorio no cambia de sitio
 export const sitioTablaPC = (analisis) => (analisis.libre ? (analisis.libre.fin - 0x120) & ~15 : null)
@@ -636,7 +636,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   // --- 2. Habilidades ---
   if (ajustes.habilidades.modo !== 'mantener') {
     const permitidas = HABILIDADES.map((h, i) => (h ? i : 0)).filter(
-      (i) => i && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA) && !(ajustes.habilidades.sinMalas && HABILIDADES_MALAS.includes(i))
+      (i) => i && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA) && !(ajustes.habilidades.sinMalas && HABILIDADES_MALAS.includes(i)) && !(ajustes.habilidades.vetadas || []).includes(i)
     )
     const elegir = (n) => {
       const a = azar.elegir(permitidas)
@@ -1524,7 +1524,8 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     else {
       // al azar, pero una MT sigue siendo una MT (otra, sin repetir mientras queden)
       const mts = azar.barajar(GRUPOS_OBJETOS.mt)
-      const { mt, ...sinMT } = PESOS_SUELO
+      // sin Poké Balls: no hacen falta (las tiendas las siguen vendiendo); con el mismo número de tiradas que antes
+      const { mt, balls, ...sinMT } = PESOS_SUELO
       nuevos = elegibles.map((x) => (esMT(x.objeto) ? mts.pop() ?? azar.elegir(GRUPOS_OBJETOS.mt) : objetoAlAzar(sinMT)))
     }
     // Lo que dan los personajes conserva su clase: una MT, otra MT; una ball, otra ball distinta; la Master Ball se
@@ -1549,6 +1550,22 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
           nuevos[k] = azarC.elegir(libres)
         }
         if (esMT(nuevos[k])) dadas.add(nuevos[k])
+      })
+    }
+    // Ninguno acaba siendo una Poké Ball (ni los que se mezclan ni los regalos de los personajes que lo eran): se
+    // cambia por otro objeto útil, con su propio azar para que el resto salga igual. La Master Ball de regalo se queda
+    {
+      const azarB = crearAzar(`${ajustes.semilla}|sin-balls`)
+      const { mt: _mt, balls: _balls, ...sinMTni } = PESOS_SUELO
+      const esBallCualquiera = (i) => GRUPOS_OBJETOS.balls.includes(i) || BALLS_DE_REGALO.includes(i)
+      const otro = () => {
+        const grupos = Object.entries(sinMTni)
+        let r = azarB.real() * grupos.reduce((s, [, p]) => s + p, 0)
+        for (const [g, p] of grupos) if ((r -= p) < 0) return azarB.elegir(GRUPOS_OBJETOS[g])
+        return azarB.elegir(GRUPOS_OBJETOS[grupos[0][0]])
+      }
+      elegibles.forEach((x, k) => {
+        if (esBallCualquiera(nuevos[k])) nuevos[k] = otro()
       })
     }
     elegibles.forEach((x, k) => {
@@ -1742,7 +1759,7 @@ const texto = (bytes, tabla) => {
   return s.trim()
 }
 
-const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '99 Repelentes Máximos y 99 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', textoInstantaneo: 'texto instantáneo', mochila999: '999 objetos por hueco en la mochila', variocolores: 'más variocolores', movimientos: 'movimientos actualizados' }
+const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '999 Repelentes Máximos y 999 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', textoInstantaneo: 'texto instantáneo', mochila999: '999 objetos por hueco en la mochila', variocolores: 'más variocolores', movimientos: 'movimientos actualizados' }
 
 // Registro en texto, para guardarlo junto a la ROM
 export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nombreMov = (id) => `#${id}`) => {

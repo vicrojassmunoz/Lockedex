@@ -1,3 +1,12 @@
+## Novedades de la 1.62.0
+
+- **Habilidades vetadas en el Randomizer.** En «Tipos, habilidades y evoluciones» (con habilidades aleatorias) puedes elegir qué habilidades no quieres que salgan, con buscador, y hay un botón «Vetar las más abusivas» (Potencia, Energía Pura, Trampa Arena, Sombra Trampa, Imán, Impulso, Velo Arena y Manto Níveo). Valen para todos los Pokémon, también los tuyos.
+- **Objetos al empezar a 999:** los Repelentes Máximos y las Ultra Balls pasan de 99 a 999, como los Caramelos Raros. **Qué tienes que hacer:** solo cuenta al empezar una partida nueva; en una ROM ya hecha, rehazla con su semilla.
+- **Sin Poké Balls en el suelo, los ocultos ni los regalos de los personajes** (no hacen falta; las tiendas las siguen vendiendo). Salen otros objetos útiles. La Master Ball de regalo se queda. Con la misma semilla, estos objetos cambian.
+- **Objetos que llevan los Pokémon:** fuera la Hierba Blanca y la Hierba Mental (en salvajes, iniciales, regalos y entrenadores) y entran los 17 objetos que potencian un tipo. Con la misma semilla, estos objetos cambian si usas esa opción.
+- **Reglas sin repetir:** «Niveles de los jefes» y «Evoluciones por intercambio desde el .sav» ya no se piden cuando la ROM es de Lockedex: se leen de los ajustes con los que la hiciste («Dificultad» y «Evolucionar sin intercambiar»), así no pueden contradecirse.
+- **Randomlocke:** al crear la partida, empieza con los Pokémon salvajes y los equipos de los entrenadores ocultos (modo sin spoilers). Se cambia en Ajustes.
+
 ## Novedades de la 1.61.1
 
 - **Fuera «Transferir partida» (enlace y código QR).** No funcionaba (el enlace solo valía en tu propio ordenador) y para dibujar el código cargaba un programa de internet dentro de Lockedex. Para pasar una partida a otro ordenador, usa «Descargar partida» y allí «Importar partida guardada».

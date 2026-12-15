@@ -18,7 +18,8 @@
   // se aleatorizó. En una run que ya tiene su ROM de Lockedex pasa lo mismo; con una ROM de otro randomizer, se ponen a mano
   export let ocultas = []
   const DE_LA_ROM = ['entrenadoresAleatorios', 'nivelesJefes', 'datosAleatorios']
-  $: sinPedir = borrador ? ocultas : !id ? [] : leerRandom(id) ? DE_LA_ROM : leerMejoras(id)?.mejoras?.dificultad ? ['nivelesJefes'] : []
+  // (la ROM de Lockedex manda: los niveles y «Evolucionar sin intercambiar» se leen de sus ajustes, ver leerReglas)
+  $: sinPedir = borrador ? ocultas : !id ? [] : leerRandom(id) ? [...DE_LA_ROM, ...(leerRandom(id)?.ajustes?.evoluciones?.imposibles ? ['evoIntercambio'] : [])] : leerMejoras(id)?.dificultad || leerMejoras(id)?.mejoras?.dificultad ? ['nivelesJefes'] : []
 
   const dispatch = createEventDispatcher()
   const es = idioma() === 'es'
@@ -48,6 +49,8 @@
     if (r.id === 'randomlocke') {
       if (!reglas.randomlocke) reglas.entrenadoresAleatorios = false
       dispatch('ajuste', { indice: 1, valor: reglas.randomlocke ? '0' : '1' })
+      // al crear la partida, un Randomlocke empieza con los salvajes y los entrenadores ocultos (se cambia en Ajustes)
+      if (borrador && reglas.randomlocke) dispatch('ajuste', { indice: 8, valor: '1' })
     }
     reglas.plantilla = 'libre'
     guardar()
