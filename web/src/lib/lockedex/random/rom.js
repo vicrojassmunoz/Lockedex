@@ -27,6 +27,7 @@ import {
 import { t } from '../idioma.js'
 import { buscarTextoGradual, buscarTextoGradualRS } from './textoInstantaneo.js'
 import { buscarMochila999 } from './mochila999.js'
+import { buscarDivision } from './fisicoEspecial.js'
 
 export const BASE_ROM = 0x08000000
 export const u16 = (b, o) => b[o] | (b[o + 1] << 8)
@@ -836,6 +837,8 @@ export const analizarRom = (b) => {
     variocolor: juego.familia === 'frlg' || juego.familia === 'e' || juego.familia === 'rs' ? buscarVariocolor(b) : null,
     movsHuevo: buscarMovsHuevo(b),
     tablaMovs: buscarTablaMovs(b),
+    // división físico/especial por movimiento (fisicoEspecial.js)
+    division: ['frlg', 'e', 'rs'].includes(juego.familia) ? buscarDivision(b, buscarTablaMovs(b)) : null,
     objetoPC: buscarObjetoPC(b),
     tiendas: buscarTiendas(b),
     libre: buscarEspacioLibre(b),

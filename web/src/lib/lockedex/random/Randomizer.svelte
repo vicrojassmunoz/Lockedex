@@ -141,10 +141,12 @@
     mtInfinitas: ['MT infinitas', 'infinite TMs'],
     pcObjetos: esDS ? ['Repelentes y Ultra Balls en la mochila', 'Repels and Ultra Balls in the bag'] : ['Repelentes y Ultra Balls en el PC', 'Repels and Ultra Balls in the PC'],
     pcCaramelos: esDS ? ['Caramelos Raros en la mochila', 'Rare Candies in the bag'] : ['Caramelos Raros en el PC', 'Rare Candies in the PC'],
+    recordador: ['recordador de movimientos gratis', 'free move reminder'],
     textoInstantaneo: ['texto instantáneo', 'instant text'],
     mochila999: ['999 por hueco en la mochila', '999 per bag slot'],
     variocolores: ['más variocolores', 'more shinies'],
     movimientos: ['movimientos actualizados', 'updated moves'],
+    fisicoEspecial: ['físico/especial por movimiento', 'physical/special per move'],
     dificultad: ['dificultad', 'difficulty'],
     capturas: ['capturas más fáciles', 'easier catching']
   }
@@ -831,7 +833,7 @@
       {:else}
         <p>{t('Iniciales: ocultos por el modo sin spoilers (los verás en el juego).', 'Starters: hidden by spoiler-free mode (you will see them in the game).')} <button class="lx-rnd-mini" on:click={() => (verIniciales = true)}>{t('Ver', 'Show')}</button></p>
       {/if}
-      {#if resultado.registro.mejoras?.pcObjetos || resultado.registro.mejoras?.pcCaramelos || resultado.hechas?.some((k) => k.startsWith('pc'))}<p>{esDS ? t('Los objetos de inicio solo aparecen en la mochila al empezar una partida nueva.', 'The starting items only appear in your bag when you start a new game.') : t('Lo del PC solo aparece al empezar una partida nueva.', 'The PC items only appear when you start a new game.')}</p>{/if}
+      {#if resultado.registro.mejoras?.pcObjetos || resultado.registro.mejoras?.pcCaramelos || resultado.registro.mejoras?.recordador || resultado.hechas?.includes('recordador') || resultado.hechas?.some((k) => k.startsWith('pc'))}<p>{esDS ? t('Los objetos de inicio solo aparecen en la mochila al empezar una partida nueva.', 'The starting items only appear in your bag when you start a new game.') : t('Lo del PC solo aparece al empezar una partida nueva.', 'The PC items only appear when you start a new game.')}</p>{/if}
       {#if resultado.registro.mejoras?.textoInstantaneo || resultado.hechas?.includes('textoInstantaneo')}<p>{t('Para el texto instantáneo, pon la velocidad del texto en «Rápido» en las opciones del juego.', 'For instant text, set the text speed to “Fast” in the game options.')}</p>{/if}
       {#each resultado.registro.avisos || [] as aviso}<p class="lx-rnd-aviso">⚠ {aviso}</p>{/each}
       {#if savAnterior}
@@ -997,6 +999,12 @@
             disabled={!hayMejoras.pcCaramelos}
             ayuda={!hayMejoras.pcCaramelos ? noDisponible : esDS ? t('999 en la mochila al empezar una partida nueva.', '999 in your bag when you start a new game.') : t('999 en tu PC al empezar una partida nueva.', '999 in your PC when you start a new game.')} />
           <Opcion
+            etiqueta={t('Recordar movimientos', 'Move reminder')}
+            opciones={SI_NO}
+            bind:value={ajustes.mejoras.recordador}
+            disabled={!hayMejoras.recordador}
+            ayuda={!hayMejoras.recordador ? noDisponible : esDS ? t('999 Escamas Corazón en la mochila al empezar, para el recordador de movimientos.', '999 Heart Scales in your bag at the start, for the move reminder.') : t('999 en tu PC de lo que cobra el recordador: Escama Corazón, o Seta Grande en Rojo Fuego y Verde Hoja.', '999 in your PC of what the move reminder charges: Heart Scale, or Big Mushroom in FireRed and LeafGreen.')} />
+          <Opcion
             etiqueta={t('Texto instantáneo', 'Instant text')}
             opciones={SI_NO}
             bind:value={ajustes.mejoras.textoInstantaneo}
@@ -1025,6 +1033,14 @@
             ayuda={hayMejoras.variocolores
               ? t('Sube la proporción de variocolores al buscar: ×2 es la mitad de difícil que siempre y ×64 sale 1 de cada 128. Con esto, en las reglas el variocolor pasa a «Variocolor intercambiable».', 'Raises how often shinies show up: ×2 is half as hard as usual and ×64 is 1 in 128. With this on, the shiny rule becomes “Swappable shiny”.')
               : noDisponible} />
+          {#if !esDS}
+            <Opcion
+              etiqueta={t('Físico y especial', 'Physical and special')}
+              opciones={SI_NO}
+              bind:value={ajustes.mejoras.fisicoEspecial}
+              disabled={!hayMejoras.fisicoEspecial}
+              ayuda={hayMejoras.fisicoEspecial ? t('Cada ataque es físico o especial por sí mismo, como desde Diamante y Perla, y no por su tipo: Puño Fuego pasa a físico y Bola Sombra a especial. Vale para tu partida de siempre. El riesgo de Lockedex ya lo tiene en cuenta; En combate, al elegir ataque, se ve cuál es cuál; en Rubí, Zafiro y Esmeralda, también en los datos del Pokémon.', 'Each move is physical or special on its own, as since Diamond and Pearl, not because of its type: Fire Punch becomes physical and Shadow Ball special. Works with your current save. Lockedex risk already accounts for it; In battle, the move menu shows which is which; in Ruby, Sapphire and Emerald, so does the summary screen.') : noDisponible} />
+          {/if}
           <Opcion
             etiqueta={t('Actualizar movimientos', 'Update moves')}
             opciones={[
@@ -1034,7 +1050,7 @@
             ]}
             bind:value={ajustes.mejoras.movimientos}
             disabled={!hayMejoras.movimientos}
-            ayuda={hayMejoras.movimientos ? t('Los ataques tienen la potencia de generaciones posteriores, también los tuyos. El tipo no cambia' + (esDS ? ' y la clase (físico o especial) ya es la de cada movimiento' : ', y en esta generación la clase (físico o especial) sigue yendo por el tipo') + '. El riesgo de Lockedex ya usa estos valores.', 'Moves get later-generation values, yours included. Type does not change' + (esDS ? ' and the class (physical or special) is already per move' : ', and in this generation the class (physical or special) still follows the type') + '. Lockedex risk already uses these values.') : noDisponible} />
+            ayuda={hayMejoras.movimientos ? t('Los ataques tienen la potencia de generaciones posteriores, también los tuyos. El tipo no cambia' + (esDS || ajustes.mejoras.fisicoEspecial ? ' y la clase (físico o especial) ya es la de cada movimiento' : ', y la clase (físico o especial) sigue yendo por el tipo salvo que actives «Físico y especial»') + '. El riesgo de Lockedex ya usa estos valores.', 'Moves get later-generation values, yours included. Type does not change' + (esDS || ajustes.mejoras.fisicoEspecial ? ' and the class (physical or special) is already per move' : ', and the class (physical or special) still follows the type unless you turn “Physical and special” on') + '. Lockedex risk already uses these values.') : noDisponible} />
           <Opcion
             etiqueta={t('Lo difícil que es capturar', 'How hard it is to catch')}
             opciones={[
@@ -1278,7 +1294,7 @@
           <Opcion etiqueta={t('Sin Superguarda', 'No Wonder Guard')} opciones={SI_NO} bind:value={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} />
           <Opcion etiqueta={t('Sin habilidades malas', 'No bad abilities')} opciones={SI_NO} bind:value={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} ayuda={t('Las que no hacen nada en combate: Hedor, Más, Menos, Fuga, Ausente…', 'Those that do nothing in battle: Stench, Plus, Minus, Run Away, Truant…')} />
           <Opcion etiqueta={t('Sin habilidades trampa', 'No trapping abilities')} opciones={SI_NO} bind:value={ajustes.habilidades.sinTrampa} disabled={ajustes.habilidades.modo === 'mantener'} ayuda={t('Las que no te dejan cambiar: Trampa Arena, Sombra Trampa e Imán.', 'Those that stop you switching out: Arena Trap, Shadow Tag and Magnet Pull.')} />
-          <Opcion etiqueta={t('Evolucionar sin intercambiar', 'Evolve without trading')} opciones={SI_NO} bind:value={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} ayuda={esDS ? t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto (Onix, Scyther, Rhydon…), subiendo de nivel de noche con él equipado.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones (Onix, Scyther, Rhydon…) by levelling up at night while holding it.') : t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20.')} />
+          <Opcion etiqueta={t('Evolucionar sin intercambiar', 'Evolve without trading')} opciones={SI_NO} bind:value={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} ayuda={esDS ? t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto (Onix, Scyther, Rhydon…), subiendo de nivel de noche con él equipado. Porygon pasa a Porygon2 al Nv. 18.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones (Onix, Scyther, Rhydon…) by levelling up at night while holding it. Porygon becomes Porygon2 at Lv. 18.') : t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20; Porygon al Nv. 18.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20; Porygon at Lv. 18.')} />
           {#if cambiaDatos}<p class="lx-rnd-nota">{t('El riesgo y el asistente de combate usarán los tipos, habilidades y movimientos de la ROM nueva.', 'Risk and the battle assistant will use the types, abilities and moves of the new ROM.')}</p>{/if}
         {:else if seccion === 'movimientos'}
           <h3>{t('Movimientos por nivel', 'Level-up moves')}</h3>

@@ -57,11 +57,12 @@ export const esUtilizable = (m, gen4 = false) => !!m && +m.potencia >= 20 && !EX
 // pool: [{ id, tipo, potencia, precision, en }]; base: { tipos: [..nombres], atq, aep }; tope: potencia máxima (Infinity = sin tope)
 // gen4: en DS la categoría la decide el movimiento (m.clase: 'physical' | 'special', como en movimientos.json) y no su tipo,
 // y hay más golpes que dejar fuera o penalizar
+// porMovimiento: ROM de 3.ª gen con la división físico/especial puesta (fisicoEspecial.js): la categoría también es la del movimiento
 // relleno: movimientos de siempre (los últimos que sabría por nivel) por si no hay cuatro buenos
-export const elegirMoveset = ({ pool, tipos, atq, aep, tope = Infinity, relleno = [], gen4 = false }) => {
+export const elegirMoveset = ({ pool, tipos, atq, aep, tope = Infinity, relleno = [], gen4 = false, porMovimiento = false }) => {
   const candidatos = pool.filter((m) => esUtilizable(m, gen4) && m.potencia <= tope)
   const puntuar = (m) => {
-    const fisico = gen4 && m.clase ? m.clase === 'physical' : TIPOS_FISICOS.includes(m.tipo)
+    const fisico = (gen4 || porMovimiento) && m.clase ? m.clase === 'physical' : TIPOS_FISICOS.includes(m.tipo)
     const stab = tipos.includes(m.tipo) ? 1.5 : 1
     return m.potencia * ((+m.precision || 100) / 100) * stab * (fisico ? atq : aep) * (PENALIZADOS.get(norm(m.en || '')) ?? (gen4 ? PENALIZADOS_GEN4.get(norm(m.en || '')) : undefined) ?? 1)
   }

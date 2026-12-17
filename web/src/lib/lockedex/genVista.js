@@ -3,6 +3,7 @@
 // el tipo (Puño Hielo es especial en Esmeralda), no el movimiento
 import { partidaActiva } from './partida.js'
 import { claseSegunGen } from './jefes.js'
+import { divisionRun } from './random/registro.js'
 import { LegacyMoveMap } from '$lib/data/legacy'
 
 let genAnalista = null
@@ -36,4 +37,5 @@ export const tipoVista = (nombre, tipo, gen = genVista()) => {
   return TIPOS_ANTES[gen < 2 ? 1 : gen < 5 ? 4 : 5][sinGuiones(nombre)] || tipo
 }
 
-export const claseVista = (clase, tipo, gen = genVista()) => claseSegunGen(clase, tipo, gen)
+// En el Analista manda el juego elegido; en el resto, también la ROM de la run (división físico/especial)
+export const claseVista = (clase, tipo, gen = genVista()) => claseSegunGen(clase, tipo, gen, typeof window !== 'undefined' && !enAnalista() && divisionRun())

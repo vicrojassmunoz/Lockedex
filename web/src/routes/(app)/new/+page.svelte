@@ -262,6 +262,8 @@
         on:click={() => {
           reglasNuevas = { ...p.reglas, plantilla: k }
           ajustesExtra = {}
+          // «A mi manera» no trae ninguna regla puesta: se abre el editor para elegirlas
+          if (k === 'libre') personalizar = true
         }}>{es ? p.es : p.en}</button
       >
     {/each}
@@ -303,17 +305,15 @@
     </section>
   {/if}
   {#if personalizar}
-    {#key reglasNuevas.plantilla}
-      <div class="lx-reglas-editor">
-        <Reglas
-          borrador
-          ocultas={conRandomizer ? (randomlocke ? ['entrenadoresAleatorios', 'nivelesJefes', 'datosAleatorios', 'evoIntercambio'] : ['nivelesJefes']) : []}
-          reglas={{ ...reglasNuevas }}
-          on:cambio={(e) => (reglasNuevas = { ...e.detail })}
-          on:ajuste={(e) => (ajustesExtra = { ...ajustesExtra, [e.detail.indice]: e.detail.valor })}
-        />
-      </div>
-    {/key}
+    <div class="lx-reglas-editor">
+      <Reglas
+        borrador
+        ocultas={conRandomizer ? (randomlocke ? ['entrenadoresAleatorios', 'nivelesJefes', 'datosAleatorios', 'evoIntercambio'] : ['nivelesJefes']) : []}
+        reglas={{ ...reglasNuevas }}
+        on:cambio={(e) => (reglasNuevas = { ...e.detail })}
+        on:ajuste={(e) => (ajustesExtra = { ...ajustesExtra, [e.detail.indice]: e.detail.valor })}
+      />
+    </div>
   {/if}
 
   <div class="lx-buscar-juego hidden sm:flex" data-lx-original>

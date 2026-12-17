@@ -43,6 +43,17 @@ export const nivelVariocolor = (id) => {
   const n = +(leerMejoras(id)?.mejoras?.variocolores ?? leerRandom(id)?.mejoras?.variocolores ?? 0)
   return n > 0 && n <= 7 ? n : 0
 }
+// ¿La ROM de esta run separa físico y especial por movimiento? (mejora de 3.ª gen, fisicoEspecial.js). Se pregunta
+// por cada movimiento que se pinta: se recuerda mientras no cambie lo guardado
+let divisionVista = { id: null, a: null, b: null, v: false }
+export const divisionRun = (id = idActivo()) => {
+  if (typeof localStorage === 'undefined' || !id) return false
+  const a = localStorage.getItem(claveMejoras(id))
+  const b = localStorage.getItem(clave(id))
+  if (divisionVista.id !== id || divisionVista.a !== a || divisionVista.b !== b)
+    divisionVista = { id, a, b, v: !!(leerMejoras(id)?.mejoras?.fisicoEspecial ?? leerRandom(id)?.mejoras?.fisicoEspecial) }
+  return divisionVista.v
+}
 export const guardarMejoras = (id, m) => localStorage.setItem(claveMejoras(id), JSON.stringify(m))
 export const borrarMejoras = (id) => localStorage.removeItem(claveMejoras(id))
 export const idActivo = () => (typeof localStorage === 'undefined' ? null : localStorage.getItem('nuzlocke'))

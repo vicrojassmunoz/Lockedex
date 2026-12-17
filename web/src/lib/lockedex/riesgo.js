@@ -8,6 +8,7 @@ import { movimientos, habilidades, tipos as tiposEs, norm, aprendizaje, clavePok
 import { idioma } from './idioma.js'
 import { efectividad } from './tiposHabilidad.js'
 import { opcionesCalc, jefeConDatosRun, equipoConDatosRun } from './random/datosRun.js'
+import { divisionRun } from './random/registro.js'
 import { nombreParaCalc, opcionesMovCalc } from './poderOculto.js'
 
 const es = () => idioma() === 'es'
@@ -80,6 +81,8 @@ const riesgoPorTipos = (jefe, equipo, tt, gen = 9) => {
 const riesgoConCalculadora = async (jefe, equipo, gen, cap, random = null) => {
   const calc = await import('@smogon/calc')
   const g = calc.Generations.get(gen)
+  // ROM con la división físico/especial: se le dice a la calculadora la categoría de cada movimiento
+  const porMovimiento = divisionRun() ? calc : null
   const [movs, habs] = await Promise.all([movimientos(), habilidades()])
   const movPorId = {}
   for (const m of Object.values(movs)) movPorId[m.id] = m.en
@@ -135,7 +138,7 @@ const riesgoConCalculadora = async (jefe, equipo, gen, cap, random = null) => {
   }
   const daño = (atq, def, mov) => {
     try {
-      const r = calc.calculate(g, atq, def, new calc.Move(g, mov, opcionesMovCalc(mov, atq, gen)), campo)
+      const r = calc.calculate(g, atq, def, new calc.Move(g, mov, opcionesMovCalc(mov, atq, gen, porMovimiento)), campo)
       const [min, max] = r.range()
       const ps = def.maxHP()
       return { min: min / ps, max: max / ps }
@@ -230,7 +233,7 @@ const riesgoConCalculadora = async (jefe, equipo, gen, cap, random = null) => {
     let especial = 0
     for (const m of movsJefe) {
       try {
-        const mv = new calc.Move(g, m, opcionesMovCalc(m, pb, gen))
+        const mv = new calc.Move(g, m, opcionesMovCalc(m, pb, gen, porMovimiento))
         if (mv.category === 'Physical') fisico += (mv.bp || 0) * pb.stats.atk
         else if (mv.category === 'Special') especial += (mv.bp || 0) * pb.stats.spa
       } catch {}
@@ -318,6 +321,7 @@ export const calcularRiesgo = (args) => {
     cap,
     grupo,
     random?.firma || null,
+    divisionRun(),
     idioma()
   ])
   if (!cacheRiesgo.has(firma)) cacheRiesgo.set(firma, calcularRiesgoSinCache(args))

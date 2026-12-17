@@ -8,6 +8,7 @@
   import { completarConAprendizaje } from './riesgo.js'
   import { datosRunActiva, opcionesCalc, jefeConDatosRun, equipoConDatosRun } from './random/datosRun.js'
   import { nombreParaCalc, opcionesMovCalc } from './poderOculto.js'
+  import { divisionRun } from './random/registro.js'
   import { tipoVista } from './genVista.js'
   import { COLOR_TIPO } from './colores.js'
   import { efectoNaturaleza } from './naturalezas.js'
@@ -174,7 +175,7 @@
     const campo = clima ? new calc.Field({ weather: clima }) : undefined
     const golpe = (atq, def, mov) => {
       try {
-        const m = new calc.Move(g, mov, opcionesMovCalc(mov, atq, gen))
+        const m = new calc.Move(g, mov, opcionesMovCalc(mov, atq, gen, divisionRun() ? calc : null))
         const r = calc.calculate(g, atq, def, m, campo)
         const [min, max] = r.range()
         const vida = def.curHP()
