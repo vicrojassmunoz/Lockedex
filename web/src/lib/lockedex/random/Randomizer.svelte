@@ -1039,7 +1039,7 @@
               opciones={SI_NO}
               bind:value={ajustes.mejoras.fisicoEspecial}
               disabled={!hayMejoras.fisicoEspecial}
-              ayuda={hayMejoras.fisicoEspecial ? t('Cada ataque es físico o especial por sí mismo, como desde Diamante y Perla, y no por su tipo: Puño Fuego pasa a físico y Bola Sombra a especial. Vale para tu partida de siempre. El riesgo de Lockedex ya lo tiene en cuenta; En combate, al elegir ataque, se ve cuál es cuál; en Rubí, Zafiro y Esmeralda, también en los datos del Pokémon.', 'Each move is physical or special on its own, as since Diamond and Pearl, not because of its type: Fire Punch becomes physical and Shadow Ball special. Works with your current save. Lockedex risk already accounts for it; In battle, the move menu shows which is which; in Ruby, Sapphire and Emerald, so does the summary screen.') : noDisponible} />
+              ayuda={hayMejoras.fisicoEspecial ? t('Cada ataque es físico o especial por sí mismo, como desde Diamante y Perla, y no por su tipo: Puño Fuego pasa a físico y Bola Sombra a especial. Vale para tu partida de siempre. El riesgo de Lockedex ya lo tiene en cuenta; En combate, al elegir ataque, se ve cuál es cuál; y en los datos del Pokémon.', 'Each move is physical or special on its own, as since Diamond and Pearl, not because of its type: Fire Punch becomes physical and Shadow Ball special. Works with your current save. Lockedex risk already accounts for it; In battle, the move menu shows which is which; and so does the summary screen.') : noDisponible} />
           {/if}
           <Opcion
             etiqueta={t('Actualizar movimientos', 'Update moves')}
