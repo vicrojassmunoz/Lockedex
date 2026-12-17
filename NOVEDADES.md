@@ -1,3 +1,7 @@
+## Novedades de la 1.64.0
+
+- **Físico y especial en los datos del Pokémon, también en Rojo Fuego y Verde Hoja:** junto a la potencia sale FÍS, ESP o EST. Con esto está en los cinco juegos de GBA. Si ya tienes una ROM con la división, vuelve a crearla desde la original.
+
 ## Novedades de la 1.63.0
 
 - **Recordador de movimientos gratis:** nueva mejora en «Personalizar partida». Empiezas la partida con 999 de lo que cobra (Escamas Corazón, o Setas Grandes en Rojo Fuego y Verde Hoja). Solo aparece al empezar partida nueva.

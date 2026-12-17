@@ -62,7 +62,8 @@ const buscarMarca = (b, tabla) => {
 
 // --- El rótulo en los datos del Pokémon: «POTENC.» pasa a «POT.FÍS», «POT.ESP» o «POT.EST» según el movimiento ---
 // pret, pokemon_summary_screen.c. En Esmeralda (PrintMovePowerAndAccuracy) y en Rubí y Zafiro el rótulo es texto y se
-// vuelve a escribir cada vez que se pinta la potencia. En Rojo Fuego y Verde Hoja no sale de esta rutina: ahí no se toca
+// vuelve a escribir cada vez que se pinta la potencia. En Rojo Fuego y Verde Hoja (PokeSum_PrintRightPaneText) el rótulo es
+// parte del fondo: ahí se escribe «FÍS», «ESP» o «EST» a la derecha del número
 const buscarRotulo = (b, tabla) => {
   const bl = (o) => o + 4 + ((((u16(b, o) & 0x7ff) << 21) >> 9) + ((u16(b, o + 2) & 0x7ff) << 1))
   const esBL = [(h) => (h & 0xf800) === 0xf000, (h) => (h & 0xf800) === 0xf800]
@@ -77,7 +78,18 @@ const buscarRotulo = (b, tabla) => {
     return { modo: 'ventana', o, ventana: u16(b, o - 12) & 0xff, borrar: bl(o - 4), escribir: bl(numero + 4) }
   }
   const rubi = uno(sitios(0x0061, 0x1908))
-  if (rubi === null) return null
+  if (rubi === null) {
+    // «movs r1, #2; movs r2, #57; movs r3, #1; bl» (la potencia) y lo que prepara la precisión, que es lo que se desvía
+    const potencia = uno(todos(b, [0x2102, 0x2239, 0x2301, ...esBL, 0x683b, 0x1918, 0x7800, 0x9600, 0x9501]))
+    if (potencia === null) return null
+    const o = potencia + 10
+    const ldrR4 = (h) => (h & 0xff00) === 0x4c00
+    const ventana = todos(b, [ldrR4], o - 0x30, o).pop()
+    // «ldr r4, =movimientos del resumen; adds r2, r2, r4; adds r2, r2, r1; ldrh r1, [r2]; subs r1, #1»
+    const lista = todos(b, [ldrR4, 0x1912, 0x1852, 0x8811, 0x3901], o, o + 0x60)[0]
+    if (ventana === undefined || lista === undefined) return null
+    return { modo: 'lado', o, ventana: literal(b, ventana), movimientos: literal(b, lista), escribir: bl(potencia + 6) }
+  }
   // donde se pinta por primera vez: «ldr r0, =rótulo; movs r1, #13; movs r2, #1; movs r3, #15; bl»
   const primero = uno(
     todos(b, [(h) => (h & 0xff00) === 0x4800, 0x210d, 0x2201, 0x230f, ...esBL]).filter((o) => {
@@ -217,7 +229,7 @@ export const prepararDivision = (b, s, donde, idioma = 'español') => {
   // letras en la tabla de caracteres de la 3.ª gen
   const LETRA = { A: 0xbb, C: 0xbd, E: 0xbf, F: 0xc0, H: 0xc2, O: 0xc9, P: 0xca, S: 0xcd, T: 0xce, Y: 0xd3, Í: 0x5a, '.': 0xad }
   // los rótulos de los datos van delante del código, como datos: 8 bytes cada uno, acabados en 0xFF
-  const textosRotulo = (ingles ? ['PHYS.', 'SPEC.', 'STAT.'] : ['POT.FÍS', 'POT.ESP', 'POT.EST']).map((texto) => {
+  const textosRotulo = (s.rotulo?.modo === 'lado' ? (ingles ? ['PHY', 'SPE', 'STA'] : ['FÍS', 'ESP', 'EST']) : ingles ? ['PHYS.', 'SPEC.', 'STAT.'] : ['POT.FÍS', 'POT.ESP', 'POT.EST']).map((texto) => {
     const dir = a.entrada()
     const c = [...texto].map((ch) => LETRA[ch])
     while (c.length < 8) c.push(0xff)
@@ -370,7 +382,7 @@ export const prepararDivision = (b, s, donde, idioma = 'español') => {
 
   // El rótulo de los datos del Pokémon
   const r = s.rotulo
-  if (r) {
+  if (r && r.modo !== 'lado') {
     const enVentana = r.modo === 'ventana'
     const mov = enVentana ? 5 : 4 // registro con el movimiento
     const salto = enVentana ? 4 : 5 // registro libre para llamar a las funciones del juego
@@ -432,6 +444,59 @@ export const prepararDivision = (b, s, donde, idioma = 'español') => {
     a.ir(r.o + 8, 3)
     a.aqui('porReg')
     a.op(0x4700 | (salto << 3))
+  }
+
+  if (r && r.modo === 'lado') {
+    entradas.rotulo = a.entrada()
+    // el movimiento bajo el cursor: r7 = dónde está el puntero al resumen, r8 = dónde está el cursor
+    a.op(0x6838) // ldr r0, [r7]
+    a.op(0x4641) // mov r1, r8
+    a.op(0x7809) // ldrb r1, [r1]
+    a.op(0x0049) // lsls r1, r1, #1
+    a.op(0x1840) // adds r0, r0, r1
+    a.cargar(1, r.movimientos)
+    a.op(0x1840)
+    a.op(0x8800) // ldrh r0, [r0]
+    a.op(0x0041)
+    a.op(0x1809)
+    a.op(0x0089)
+    a.cargar(0, s.tabla)
+    a.op(0x1809)
+    a.op(0x7848) // potencia
+    a.op(0x2800)
+    a.salto(BEQ, 'ladoEstado')
+    a.op(0x7a48) // categoría
+    a.op(0x2800)
+    a.salto(BNE, 'ladoEspecial')
+    const texto = (k) => {
+      a.cargar(1, textosRotulo[k])
+      a.salto(0xe000, 'ladoEscrito')
+    }
+    texto(0)
+    a.aqui('ladoEspecial')
+    texto(1)
+    a.aqui('ladoEstado')
+    texto(2)
+    a.aqui('ladoEscrito')
+    // AddTextPrinterParameterized3(ventana, fuente 2, x 80, y 1, colores (r6), velocidad (r5), texto)
+    a.op(0x9102) // str r1, [sp, #8]
+    a.op(0x9600) // str r6, [sp]
+    a.op(0x9501) // str r5, [sp, #4]
+    a.cargar(0, ROM + r.escribir + 1)
+    a.op(0x4684) // mov ip, r0
+    a.op(0x6838)
+    a.cargar(1, r.ventana)
+    a.op(0x1840)
+    a.op(0x7800) // ldrb r0, [r0]
+    a.op(0x2102)
+    a.op(0x2250)
+    a.op(0x2301)
+    a.llamar('porIP')
+    // lo que pisa el desvío
+    copiar(r.o, r.o + 10)
+    a.ir(r.o + 10, 1)
+    a.aqui('porIP')
+    a.op(0x4760) // bx ip
   }
 
   const rutina = a.bytes()
