@@ -1,3 +1,8 @@
+## Novedades de la 1.62.1
+
+- **Habilidades, más sencillo:** la lista de habilidades vetadas se cambia por dos opciones, «Sin habilidades malas» y «Sin habilidades trampa» (Trampa Arena, Sombra Trampa e Imán, las que no te dejan cambiar).
+- **Triángulo de iniciales más variado:** ya no sale casi siempre Planta, Fuego y Agua; puede tocar Hielo, Volador y Lucha, por ejemplo. Es la opción «Triángulo» de «Iniciales». «Usar su semilla» sigue repitiendo las ROM de antes.
+
 ## Novedades de la 1.62.0
 
 - **Habilidades vetadas en el Randomizer.** En «Tipos, habilidades y evoluciones» (con habilidades aleatorias) puedes elegir qué habilidades no quieres que salgan, con buscador, y hay un botón «Vetar las más abusivas» (Potencia, Energía Pura, Trampa Arena, Sombra Trampa, Imán, Impulso, Velo Arena y Manto Níveo). Valen para todos los Pokémon, también los tuyos.
