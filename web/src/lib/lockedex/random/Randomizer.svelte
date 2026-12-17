@@ -16,7 +16,6 @@
   import Games from '$lib/data/games.json'
   import { leerReglas, guardarReglas } from '../reglas.js'
   import { cargar } from '../datos.js'
-  import { HABILIDADES_ABUSIVAS } from './constantes.js'
   import { t, idioma, traducirNombre } from '../idioma.js'
 
   export let id = ''
@@ -56,7 +55,7 @@
     if ((!conAzar || soloMejoras(ajustes)) && previo.ajustes) {
       const suyos = ajustesDe(previo)
       // como abajo: una ROM sin ese dato se hizo antes de la 1.46.8
-      suyos.iniciales = { ...suyos.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true }
+      suyos.iniciales = { ...suyos.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true, trianguloRepartido: previo.ajustes?.iniciales?.trianguloRepartido === true }
       const mejoras = Object.fromEntries(Object.entries(suyos.mejoras).map(([k, v]) => [k, typeof v === 'number' ? Math.max(v, ajustes.mejoras[k] || 0) : v || ajustes.mejoras[k]]))
       const capturas = ajustes.capturas.modo !== 'mantener' ? { ...ajustes.capturas } : suyos.capturas
       // la dificultad puesta ahora se suma también (no mueve nada de lo sorteado)
@@ -64,9 +63,11 @@
       const dificultad = { subirNivel: d.subirNivel, evolucionados: d.evolucionados, evoNivel: d.evoNivel, mejorMoveset: d.mejorMoveset, mejorMovsTodos: d.mejorMovsTodos, mejorMovsSoloNivel: d.mejorMovsSoloNivel, extraJefes: d.extraJefes, extraResto: d.extraResto, objetos: d.objetos, objetosClase: d.objetosClase }
       const hay = hayDificultad(ajustes)
       ajustes = { ...suyos, semilla: previo.semilla, mejoras, capturas, ...(hay ? { entrenadores: { ...suyos.entrenadores, ...dificultad }, salvajes: { ...suyos.salvajes, subirNivel: ajustes.salvajes.subirNivel } } : {}) }
-    } else ajustes = { ...ajustes, semilla: previo.semilla, iniciales: { ...ajustes.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true } }
+    } else ajustes = { ...ajustes, semilla: previo.semilla, iniciales: { ...ajustes.iniciales, rivalFuerte: previo.ajustes?.iniciales?.rivalFuerte === true, trianguloRepartido: previo.ajustes?.iniciales?.trianguloRepartido === true } }
     conAzar = true
   }
+
+  const otraSemilla = () => (ajustes = { ...ajustes, semilla: semillaNueva(), iniciales: { ...ajustes.iniciales, trianguloRepartido: true } })
 
   onMount(async () => {
     partida = leerPartida(id)
@@ -511,24 +512,6 @@
   // --- Presentación: menú de secciones a la izquierda (como el menú de opciones del juego) y sus filas ---
   import Opcion from './Opcion.svelte'
   let seccion = 'salvajes'
-  // Habilidades vetadas: las que el usuario no quiere que salgan (solo con habilidades aleatorias)
-  let habilidadesJuego = []
-  let verVetadas = false
-  let buscaHab = ''
-  const abrirVetadas = async () => {
-    verVetadas = !verVetadas
-    if (verVetadas && !habilidadesJuego.length) {
-      const h = (await cargar('habilidades.json')) || {}
-      habilidadesJuego = Object.values(h).map((x) => ({ id: x.id, es: x.es, en: x.en }))
-    }
-  }
-  $: habsMostradas = habilidadesJuego
-    .filter((h) => h.id <= (esDS ? 123 : 76) && h.id !== 121 && h.id !== 25)
-    .filter((h) => !buscaHab || (es ? h.es : h.en).toLowerCase().includes(buscaHab.toLowerCase()))
-    .sort((a, b) => (es ? a.es : a.en).localeCompare(es ? b.es : b.en))
-  $: vetadas = ajustes.habilidades.vetadas || []
-  const ponerVetada = (id, si) => (ajustes.habilidades.vetadas = si ? [...new Set([...vetadas, id])] : vetadas.filter((x) => x !== id))
-  const vetarAbusivas = () => (ajustes.habilidades.vetadas = [...new Set([...vetadas, ...HABILIDADES_ABUSIVAS])])
   const SI_NO = [
     [true, t('Sí', 'Yes')],
     [false, t('No', 'No')]
@@ -880,7 +863,7 @@
       {/if}
       <span class="lx-rnd-fila">
         {#if lx?.mostrarArchivo}<button on:click={() => lx.mostrarArchivo(resultado.ruta)}>{t('Ver en la carpeta', 'Show in folder')}</button>{/if}
-        <button on:click={() => { estado = 'listo'; ajustes = { ...ajustes, semilla: semillaNueva() } }}>{t('Hacer otra', 'Make another')}</button>
+        <button on:click={() => { estado = 'listo'; otraSemilla() }}>{t('Hacer otra', 'Make another')}</button>
         <button class="lx-rnd-principal" on:click={close}>{t('Listo', 'Done')}</button>
       </span>
     </div>
@@ -1293,22 +1276,8 @@
             ]}
             bind:value={ajustes.habilidades.modo} />
           <Opcion etiqueta={t('Sin Superguarda', 'No Wonder Guard')} opciones={SI_NO} bind:value={ajustes.habilidades.sinSuperguarda} disabled={ajustes.habilidades.modo === 'mantener'} />
-          <Opcion etiqueta={t('Sin habilidades inútiles', 'No useless abilities')} opciones={SI_NO} bind:value={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} ayuda={t('Las que no hacen nada en combate: Hedor, Más, Menos, Fuga, Ausente…', 'Those that do nothing in battle: Stench, Plus, Minus, Run Away, Truant…')} />
-          <div class="lx-vetadas" class:lx-vetadas-off={ajustes.habilidades.modo === 'mantener'}>
-            <span>{t('Habilidades vetadas', 'Banned abilities')}: <b>{vetadas.length}</b></span>
-            <button type="button" disabled={ajustes.habilidades.modo === 'mantener'} on:click={abrirVetadas}>{verVetadas ? t('Cerrar', 'Close') : t('Elegir', 'Choose')}</button>
-            <button type="button" disabled={ajustes.habilidades.modo === 'mantener'} on:click={vetarAbusivas}>{t('Vetar las más abusivas', 'Ban the nastiest')}</button>
-            {#if vetadas.length}<button type="button" on:click={() => (ajustes.habilidades.vetadas = [])}>{t('Quitar todas', 'Clear')}</button>{/if}
-            <small>{t('Potencia, Energía Pura, Trampa Arena, Sombra Trampa, Imán, Impulso, Velo Arena y Manto Níveo. Las vetadas no salen en ningún Pokémon (aparte de Superguarda e inútiles).', 'Huge Power, Pure Power, Arena Trap, Shadow Tag, Magnet Pull, Speed Boost, Sand Veil and Snow Cloak. Banned abilities appear on no Pokémon (besides Wonder Guard and useless ones).')}</small>
-            {#if verVetadas}
-              <input type="search" bind:value={buscaHab} placeholder={t('Buscar habilidad…', 'Search ability…')} />
-              <div class="lx-vetadas-lista">
-                {#each habsMostradas as h (h.id)}
-                  <label><input type="checkbox" checked={vetadas.includes(h.id)} on:change={(e) => ponerVetada(h.id, e.currentTarget.checked)} /> {es ? h.es : h.en}</label>
-                {/each}
-              </div>
-            {/if}
-          </div>
+          <Opcion etiqueta={t('Sin habilidades malas', 'No bad abilities')} opciones={SI_NO} bind:value={ajustes.habilidades.sinMalas} disabled={ajustes.habilidades.modo === 'mantener'} ayuda={t('Las que no hacen nada en combate: Hedor, Más, Menos, Fuga, Ausente…', 'Those that do nothing in battle: Stench, Plus, Minus, Run Away, Truant…')} />
+          <Opcion etiqueta={t('Sin habilidades trampa', 'No trapping abilities')} opciones={SI_NO} bind:value={ajustes.habilidades.sinTrampa} disabled={ajustes.habilidades.modo === 'mantener'} ayuda={t('Las que no te dejan cambiar: Trampa Arena, Sombra Trampa e Imán.', 'Those that stop you switching out: Arena Trap, Shadow Tag and Magnet Pull.')} />
           <Opcion etiqueta={t('Evolucionar sin intercambiar', 'Evolve without trading')} opciones={SI_NO} bind:value={ajustes.evoluciones.imposibles} disabled={!analisis.evoluciones} ayuda={esDS ? t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto (Onix, Scyther, Rhydon…), subiendo de nivel de noche con él equipado.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones (Onix, Scyther, Rhydon…) by levelling up at night while holding it.') : t('Kadabra, Machoke, Graveler y Haunter al Nv. 37; los de objeto, por nivel o con Piedra Agua; Feebas al Nv. 20.', 'Kadabra, Machoke, Graveler and Haunter at Lv. 37; item ones by level or Water Stone; Feebas at Lv. 20.')} />
           {#if cambiaDatos}<p class="lx-rnd-nota">{t('El riesgo y el asistente de combate usarán los tipos, habilidades y movimientos de la ROM nueva.', 'Risk and the battle assistant will use the types, abilities and moves of the new ROM.')}</p>{/if}
         {:else if seccion === 'movimientos'}
@@ -1402,7 +1371,7 @@
       <label class:lx-rnd-oculto={!conAzar} title={t('Misma semilla y mismos ajustes = misma ROM.', 'Same seed and settings = same ROM.')}>
         <span>{t('Semilla', 'Seed')}</span>
         <input class="lx-rnd-semilla" bind:value={ajustes.semilla} maxlength="24" />
-        <button on:click={() => (ajustes = { ...ajustes, semilla: semillaNueva() })} title={t('Otra semilla', 'New seed')} aria-label={t('Otra semilla', 'New seed')}>🎲</button>
+        <button on:click={otraSemilla} title={t('Otra semilla', 'New seed')} aria-label={t('Otra semilla', 'New seed')}>🎲</button>
       </label>
       <label class="lx-rnd-nombre" title={t('Se guarda en la carpeta de tu ROM, sin tocar la original. El .sav del emulador suele llevar el mismo nombre que la ROM.', 'Saved next to your ROM, without touching the original. Emulator saves usually share the ROM name.')}>
         <span>{t('Archivo', 'File')}</span>
@@ -1491,42 +1460,6 @@
   }
   .lx-rnd-nota {
     margin-top: 8px;
-  }
-  .lx-vetadas {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 12px;
-    padding: 7px 0;
-    border-bottom: 2px dotted #c8d0dc;
-  }
-  .lx-vetadas-off {
-    opacity: 0.5;
-  }
-  .lx-vetadas button {
-    padding: 0 6px;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    background: transparent;
-    color: #8090a4;
-    font: inherit;
-    line-height: 22px;
-    cursor: pointer;
-  }
-  .lx-vetadas button:hover:not(:disabled) {
-    color: #283850;
-  }
-  .lx-vetadas small,
-  .lx-vetadas input[type='search'],
-  .lx-vetadas-lista {
-    flex-basis: 100%;
-  }
-  .lx-vetadas-lista {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 2px 10px;
-    max-height: 190px;
-    overflow-y: auto;
   }
   .lx-rnd-falta {
     color: #c03828;

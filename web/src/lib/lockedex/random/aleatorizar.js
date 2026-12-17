@@ -7,6 +7,7 @@
 //   salvajes:     { modo: 'mantener' | 'unoAuno' | 'zona' | 'fuerza', mismaEtapa, sinLegendarios, subirNivel (%),
 //                   objeto (todos los salvajes con un objeto de combate, el mismo por especie) },
 //   iniciales:    { modo: 'mantener' | 'azar' | 'tresEtapas', triangulo: 'no' | 'clasico' | 'cualquiera', sinLegendarios,
+//                   trianguloRepartido (con 'cualquiera': primero se sortean los tipos; false = como antes de la 1.62.1),
 //                   rivalFuerte (con 'cualquiera': el rival lleva el que gana al tuyo),
 //                   objeto (tu inicial lleva un objeto de combate), objetoRegalos (y los Pokémon de regalo) },
 //   entrenadores: { modo: 'mantener' | 'azar' | 'fuerza', mismaEtapa, rivalInicial, sinLegendarios, subirNivel (%),
@@ -18,7 +19,7 @@
 //                   objetos: 'mantener' | 'jefes' | 'importantes' | 'todos', objetosClase: 'bayas' | 'sensatos',
 //                   extraJefes, extraResto (Pokémon de más), nombres (mezclar los nombres) },
 //   tipos:        { modo: 'mantener' | 'linea' | 'azar' },
-//   habilidades:  { modo: 'mantener' | 'linea' | 'azar', sinSuperguarda, sinMalas, vetadas (números de habilidad que no salen) },
+//   habilidades:  { modo: 'mantener' | 'linea' | 'azar', sinSuperguarda, sinMalas, sinTrampa (las que impiden cambiar) },
 //   movimientos:  { modo: 'mantener' | 'azar', mismoTipo (%), danino (% de ataques buenos), sinMalos },
 //   mt:           { modo: 'mantener' | 'azar', danino (%), campo (mantener Excavar y Daño Secreto) },
 //   tutores:      { modo: 'mantener' | 'azar' },
@@ -40,6 +41,7 @@ import {
   HABILIDADES,
   SUPERGUARDA,
   HABILIDADES_MALAS,
+  HABILIDADES_TRAMPA,
   NUM_ESPECIES,
   INICIALES,
   CLASES,
@@ -96,11 +98,39 @@ const FUERTE = {
 }
 const pegaFuerte = (a, b) => (FUERTE[a] || []).includes(b)
 
+// Triángulo de iniciales. Sorteando tres especies hasta que cuadren salía casi siempre Planta, Fuego y Agua, que
+// son los tipos con más líneas. Aquí se sortea primero un tipo (todos con la misma probabilidad), luego uno de los
+// círculos en los que entra y al final las especies, mejor las que lo tienen como primer tipo. Cada una gana a la
+// siguiente y esa no le gana a ella. Devuelve null si no hay ninguno. Con su propio azar
+export const trianguloDeTipos = ({ candidatas, tiposDe, semilla }) => {
+  const azar = crearAzar(`${semilla}|triangulo`)
+  const gana = (x, y) => tiposDe(x).some((a) => tiposDe(y).some((c) => pegaFuerte(a, c)))
+  const vence = (x, y) => x !== y && gana(x, y) && !gana(y, x)
+  const tipos = Object.keys(FUERTE)
+  const circulos = tipos.flatMap((a) => FUERTE[a].flatMap((b) => FUERTE[b].filter((c) => new Set([a, b, c]).size === 3 && pegaFuerte(c, a)).map((c) => [a, b, c])))
+  const deTipo = (t) => {
+    const suyas = azar.barajar(candidatas.filter((i) => tiposDe(i).includes(t)))
+    return [...suyas.filter((i) => tiposDe(i)[0] === t), ...suyas.filter((i) => tiposDe(i)[0] !== t)]
+  }
+  for (const tipo of azar.barajar(tipos)) {
+    for (const circulo of azar.barajar(circulos.filter((c) => c.includes(tipo)))) {
+      const [as, bs, cs] = circulo.map(deTipo)
+      for (const x of as)
+        for (const y of bs) {
+          if (!vence(x, y)) continue
+          const z = cs.find((z) => vence(y, z) && vence(z, x))
+          if (z !== undefined) return [x, y, z]
+        }
+    }
+  }
+  return null
+}
+
 const TOTAL = (e) => e.stats.reduce((s, x) => s + x, 0)
 
 export const AJUSTES_POR_DEFECTO = {
   salvajes: { modo: 'unoAuno', mismaEtapa: true, sinLegendarios: true, subirNivel: 0, objeto: false },
-  iniciales: { modo: 'tresEtapas', triangulo: 'clasico', sinLegendarios: true, rivalFuerte: true, objeto: false, objetoRegalos: false },
+  iniciales: { modo: 'tresEtapas', triangulo: 'clasico', sinLegendarios: true, rivalFuerte: true, trianguloRepartido: true, objeto: false, objetoRegalos: false },
   entrenadores: {
     modo: 'azar',
     mismaEtapa: true,
@@ -121,7 +151,7 @@ export const AJUSTES_POR_DEFECTO = {
     nombres: false
   },
   tipos: { modo: 'mantener' },
-  habilidades: { modo: 'mantener', sinSuperguarda: true, sinMalas: true, vetadas: [] },
+  habilidades: { modo: 'mantener', sinSuperguarda: true, sinMalas: true, sinTrampa: false },
   movimientos: { modo: 'mantener', mismoTipo: 40, danino: 60, sinMalos: true },
   mt: { modo: 'mantener', danino: 60, campo: true },
   tutores: { modo: 'mantener' },
@@ -636,7 +666,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   // --- 2. Habilidades ---
   if (ajustes.habilidades.modo !== 'mantener') {
     const permitidas = HABILIDADES.map((h, i) => (h ? i : 0)).filter(
-      (i) => i && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA) && !(ajustes.habilidades.sinMalas && HABILIDADES_MALAS.includes(i)) && !(ajustes.habilidades.vetadas || []).includes(i)
+      (i) => i && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA) && !(ajustes.habilidades.sinMalas && HABILIDADES_MALAS.includes(i)) && !(ajustes.habilidades.sinTrampa && HABILIDADES_TRAMPA.includes(i))
     )
     const elegir = (n) => {
       const a = azar.elegir(permitidas)
@@ -764,7 +794,10 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     } else if (ajustes.iniciales.triangulo === 'cualquiera') {
       // A le gana a B, B a C y C a A (por alguno de sus tipos)
       const gana = (x, y) => tiposDe(x).some((a) => tiposDe(y).some((c) => pegaFuerte(a, c)))
-      for (let intento = 0; intento < 4000 && !elegidas; intento++) {
+      // false: una ROM de antes de la 1.62.1, que se rehace con el sorteo de entonces
+      const repartido = ajustes.iniciales.trianguloRepartido !== false
+      if (repartido) elegidas = trianguloDeTipos({ candidatas, tiposDe, semilla: ajustes.semilla })
+      for (let intento = 0; !repartido && intento < 4000 && !elegidas; intento++) {
         const [x, y, z] = [azar.elegir(candidatas), azar.elegir(candidatas), azar.elegir(candidatas)]
         if (new Set([x, y, z]).size === 3 && gana(x, y) && gana(y, z) && gana(z, x) && !gana(y, x) && !gana(z, y) && !gana(x, z)) elegidas = [x, y, z]
       }

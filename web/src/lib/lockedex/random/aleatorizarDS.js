@@ -28,7 +28,7 @@
 // el mismo código que el maletín de Perla) y las tablas del ARM9 (MT, objetos ocultos, tiendas y fósiles; tampoco
 // va comprimido). Los que vagan (Mesprit, Cresselia, las aves) salen del código: todavía no.
 import { crearAzar } from './azar.js'
-import { ordenDelRival, especieDelRival, otraQueNoSea, sinInicialRepetido, sinRepetirAlRival, exigirDatos, completarAjustes, sinAleatorizar, hayDificultad } from './aleatorizar.js'
+import { ordenDelRival, especieDelRival, otraQueNoSea, sinInicialRepetido, trianguloDeTipos, sinRepetirAlRival, exigirDatos, completarAjustes, sinAleatorizar, hayDificultad } from './aleatorizar.js'
 import { t as tx } from '../idioma.js'
 import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
 import { leerTextos, escribirTextos, cambiarNombres } from './textoDS.js'
@@ -38,7 +38,7 @@ import { buscarTextoDS, aplicarTextoInstantaneoDS } from './textoInstantaneoDS.j
 import { buscarGastoMTDS, aplicarMTInfinitasDS } from './mtDS.js'
 import { buscarMochilaInicialDS, aplicarMochilaInicialDS, OBJETOS_MOCHILA_DS } from './mochilaDS.js'
 import { actualizarMovimientosDS, RUTA_WAZA } from './movimientosDS.js'
-import { SUPERGUARDA, HABILIDADES_MALAS, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
+import { SUPERGUARDA, HABILIDADES_MALAS, HABILIDADES_TRAMPA, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
 
 const NUM_ESPECIES = 494 // 1–493
 // Los salvajes especiales de Sinnoh (arc/encdata_ex.narc, especies de 32 bits; pret/pokeplatinum): miembro 0, Feebas
@@ -860,7 +860,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   // --- Habilidades (bytes 22 y 23); el segundo hueco nunca vacío ---
   const nombresHab = datos.habilidades || []
   if (ajustes.habilidades?.modo && ajustes.habilidades.modo !== 'mantener' && nombresHab.length > 1) {
-    const permitidas = nombresHab.map((h, i) => (h ? i : 0)).filter((i) => i && i !== 121 && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA) && !(ajustes.habilidades.sinMalas && HABILIDADES_MALAS_DS.includes(i)) && !(ajustes.habilidades.vetadas || []).includes(i))
+    const permitidas = nombresHab.map((h, i) => (h ? i : 0)).filter((i) => i && i !== 121 && !(ajustes.habilidades.sinSuperguarda && i === SUPERGUARDA) && !(ajustes.habilidades.sinMalas && HABILIDADES_MALAS_DS.includes(i)) && !(ajustes.habilidades.sinTrampa && HABILIDADES_TRAMPA.includes(i)))
     const elegir = (n) => {
       const a = azar.elegir(permitidas)
       if (n < 2) return [a, 0]
@@ -1054,7 +1054,9 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       } else if (ajustes.iniciales.triangulo === 'cualquiera') {
         const FUERTE = { fighting: ['normal', 'rock', 'steel', 'ice', 'dark'], flying: ['fighting', 'bug', 'grass'], poison: ['grass'], ground: ['poison', 'rock', 'steel', 'fire', 'electric'], rock: ['flying', 'bug', 'fire', 'ice'], bug: ['grass', 'psychic', 'dark'], ghost: ['ghost', 'psychic'], steel: ['rock', 'ice'], fire: ['bug', 'steel', 'grass', 'ice'], water: ['ground', 'rock', 'fire'], grass: ['ground', 'rock', 'water'], electric: ['flying', 'water'], psychic: ['fighting', 'poison'], ice: ['flying', 'ground', 'grass', 'dragon'], dragon: ['dragon'], dark: ['ghost', 'psychic'] }
         const gana = (x, y) => tiposDe(x).some((a) => tiposDe(y).some((c) => (FUERTE[a] || []).includes(c)))
-        for (let intento = 0; intento < 4000 && !elegidas; intento++) {
+        const repartido = ajustes.iniciales.trianguloRepartido !== false
+        if (repartido) elegidas = trianguloDeTipos({ candidatas, tiposDe, semilla: ajustes.semilla })
+        for (let intento = 0; !repartido && intento < 4000 && !elegidas; intento++) {
           const [x, y, z] = [azar.elegir(candidatas), azar.elegir(candidatas), azar.elegir(candidatas)]
           if (new Set([x, y, z]).size === 3 && gana(x, y) && gana(y, z) && gana(z, x) && !gana(y, x) && !gana(z, y) && !gana(x, z)) elegidas = [x, y, z]
         }

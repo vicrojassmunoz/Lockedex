@@ -19,11 +19,8 @@ export const HABILIDADES = [
 export const SUPERGUARDA = 25
 // Habilidades que en un combate normal (individual) no hacen nada o perjudican: Hedor, Iluminación, Fuga,
 // Recogida, Más, Menos, Ausente, Predicción, Pararrayos (en la 3.ª gen solo atrae en dobles) y Cacofonía
-// Las que más estropean una partida cuando las lleva un rival (números de PokéAPI, los mismos en 3.ª y 4.ª gen): Potencia (37) y
-// Energía Pura (74) duplican el Ataque; Trampa Arena (71), Sombra Trampa (23) e Imán (42) te impiden huir o cambiar;
-// Impulso (3) sube la Velocidad cada turno; Velo Arena (8) y Manto Níveo (81) suben la evasión
-export const HABILIDADES_ABUSIVAS = [37, 74, 71, 23, 42, 3, 8, 81]
 export const HABILIDADES_MALAS = [1, 35, 50, 53, 57, 58, 54, 59, 31, 76] // Wonder Guard
+export const HABILIDADES_TRAMPA = [23, 42, 71] // Sombra Trampa, Imán y Trampa Arena: no dejan cambiar
 
 // Juegos por el código de la cabecera (0xAC, 4 letras; la última es el idioma)
 export const JUEGOS = {
