@@ -19,6 +19,7 @@ import { leerParejas, parejaDe } from './parejas.js'
 import { cargarLiga } from './partida.js'
 import { calcularRiesgo, probablesANivel } from './riesgo.js'
 import { datosRun } from './random/datosRun.js'
+import { divisionRun } from './random/registro.js'
 import { jefeParaCalculo } from './jefes.js'
 import { cargarObjetosJuego } from './objetosJuego.js'
 import { efectoNaturaleza } from './naturalezas.js'
@@ -29,7 +30,8 @@ export const tiposDeGen = (gen = 3) => TODOS.filter((t) => !(gen < 2 && ['dark',
 
 // Hasta la 3.ª gen la categoría (físico/especial) va por el tipo del movimiento
 const ESPECIALES_GEN3 = ['fire', 'water', 'grass', 'electric', 'ice', 'psychic', 'dragon', 'dark']
-const categoria = (m, gen) => (gen <= 3 ? (ESPECIALES_GEN3.includes(m.tipo) ? 'special' : 'physical') : m.clase)
+// (porMovimiento: la ROM de la run separa físico y especial por movimiento, random/fisicoEspecial.js)
+const categoria = (m, gen, porMovimiento = false) => (gen <= 3 && !porMovimiento ? (ESPECIALES_GEN3.includes(m.tipo) ? 'special' : 'physical') : m.clase)
 
 // Físico o especial: la categoría de su mejor ataque (potencia, STAB y la estadística que usa)
 const rol = (m) => {
@@ -124,13 +126,13 @@ export const prepararCandidatos = async (partida, resumen) => {
     const ataques = ids
       .map((id) => movimientoConTipo(movPorId[id], s?.ivs, gen))
       .filter((m) => m && m.clase !== 'status' && (m.potencia || 0) > 0)
-      .map((m) => ({ tipo: m.tipo, potencia: m.potencia, clase: categoria(m, gen), clave: m.clave, es: m.es, en: m.en }))
+      .map((m) => ({ tipo: m.tipo, potencia: m.potencia, clase: categoria(m, gen, divisionRun(partida.id)), clave: m.clave, es: m.es, en: m.en }))
     // ataques que aprenderá por nivel más adelante (para los consejos: «aprende Terremoto al Nv. 45»)
     const aprendeLuego = (porNivel[clavePokemon(p.alias || e.pokemon, porNivel)] || [])
       .filter(([nv]) => nv > nivelCalc && nv <= nivelCalc + 15)
       .map(([nv, k]) => ({ nivel: nv, m: movs[k] }))
       .filter(({ m }) => m && m.clase !== 'status' && (m.potencia || 0) >= 60 && !ataques.some((a) => a.clave === m.clave))
-      .map(({ nivel: nv, m }) => ({ nivel: nv, tipo: m.tipo, potencia: m.potencia, clase: categoria(m, gen), es: m.es, en: m.en }))
+      .map(({ nivel: nv, m }) => ({ nivel: nv, tipo: m.tipo, potencia: m.potencia, clase: categoria(m, gen, divisionRun(partida.id)), es: m.es, en: m.en }))
       .slice(0, 8)
     return {
       lugar: e.lugar,

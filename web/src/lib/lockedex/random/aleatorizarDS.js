@@ -781,7 +781,9 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       if (i >= NUM_ESPECIES) return
       for (const x of evos[i]) {
         let nuevo = null
-        if (x.metodo === 5) nuevo = [4, 37]
+        // Porygon evoluciona dos veces por intercambio: la primera, pronto; Porygon2 → Porygon-Z sigue como los de objeto
+        if (alias(i) === 'porygon' && x.metodo === 6) nuevo = [4, 18]
+        else if (x.metodo === 5) nuevo = [4, 37]
         else if (x.metodo === 6) nuevo = [19, x.param]
         if (!nuevo) continue
         pon16(e, x.k * 6, nuevo[0])
@@ -1827,13 +1829,14 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   }
 
   // --- Mochila inicial: la ÚLTIMA fase que toca el NARC de guiones (parte del que ya haya en `cambiados`) ---
-  if (mej.pcObjetos || mej.pcCaramelos) {
-    const objetos = [...(mej.pcObjetos ? [[OBJETOS_MOCHILA_DS.repelenteMaximo, 999], [OBJETOS_MOCHILA_DS.ultraBall, 999]] : []), ...(mej.pcCaramelos ? [[OBJETOS_MOCHILA_DS.carameloRaro, 999]] : [])]
+  if (mej.pcObjetos || mej.pcCaramelos || mej.recordador) {
+    const objetos = [...(mej.pcObjetos ? [[OBJETOS_MOCHILA_DS.repelenteMaximo, 999], [OBJETOS_MOCHILA_DS.ultraBall, 999]] : []), ...(mej.pcCaramelos ? [[OBJETOS_MOCHILA_DS.carameloRaro, 999]] : []), ...(mej.recordador ? [[OBJETOS_MOCHILA_DS.escamaCorazon, 999]] : [])]
     try {
       if (!an.mochila) throw new Error('sin hallazgo')
       aplicarMochilaInicialDS(nds, an, an.mochila, objetos, cambiados, { idioma: an.juego.idioma, caracteres: datos?.caracteres })
       if (mej.pcObjetos) mejorasHechas.pcObjetos = true
       if (mej.pcCaramelos) mejorasHechas.pcCaramelos = true
+      if (mej.recordador) mejorasHechas.recordador = true
     } catch {
       avisos.push(tx('No he podido añadir objetos a la mochila inicial en esta ROM.', 'Could not add items to the starting bag in this ROM.'))
     }
@@ -1887,6 +1890,7 @@ export const mejorasDisponiblesDS = (an) => ({
   mtInfinitas: !!an?.mtInfinitas,
   pcObjetos: !!an?.mochila,
   pcCaramelos: !!an?.mochila,
+  recordador: !!an?.mochila,
   textoInstantaneo: !!an?.textoGradual,
   variocolores: !!an?.variocolor,
   movimientos: an?.tablaMovs !== null && an?.tablaMovs !== undefined
@@ -1949,7 +1953,7 @@ export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, n
     r.mt.forEach((id, k) => L.push(`MT${String(k + 1).padStart(2, '0')}: ${nombreMov(id)}`))
   }
   if (r.mejoras && Object.keys(r.mejoras).length) {
-    const NOMBRES = { mtInfinitas: 'MT infinitas', pcObjetos: '999 Repelentes Máximos y 999 Ultra Balls en la mochila al empezar', pcCaramelos: '999 Caramelos Raros en la mochila al empezar', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores', movimientos: 'movimientos actualizados', capturas: 'capturas más fáciles', dificultad: 'dificultad' }
+    const NOMBRES = { mtInfinitas: 'MT infinitas', pcObjetos: '999 Repelentes Máximos y 999 Ultra Balls en la mochila al empezar', pcCaramelos: '999 Caramelos Raros en la mochila al empezar', recordador: 'Escamas Corazón para el recordador de movimientos', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores', movimientos: 'movimientos actualizados', capturas: 'capturas más fáciles', dificultad: 'dificultad' }
     L.push('', '== MEJORAS ==')
     for (const [k, v] of Object.entries(r.mejoras)) L.push(`${NOMBRES[k] || k}${typeof v === 'number' || typeof v === 'string' ? ` (${v})` : ''}`)
   }

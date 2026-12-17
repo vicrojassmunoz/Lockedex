@@ -28,10 +28,19 @@ export const nombreParaCalc = (en, ivs, gen = 3) => {
 }
 
 /** Opciones de calc.Move: la potencia de verdad del Poder Oculto (la calculadora pone 70 hasta la 5.ª gen) */
-export const opcionesMovCalc = (mov, atacante, gen = 3) => {
-  if (!String(mov).startsWith('Hidden Power ') || gen >= 6) return undefined
-  const po = poderOculto(atacante?.ivs, gen)
-  return po ? { overrides: { basePower: po.potencia } } : undefined
+// calc: solo si la ROM de la run separa físico y especial por movimiento (random/fisicoEspecial.js). La calculadora
+// de la 3.ª gen decide por el tipo, así que se le da la categoría de la 4.ª, que es la del movimiento
+export const opcionesMovCalc = (mov, atacante, gen = 3, calc = null) => {
+  const overrides = {}
+  if (calc && gen === 3) {
+    const categoria = calc.Generations.get(4).moves.get(String(mov).toLowerCase().replace(/[^a-z0-9]/g, ''))?.category
+    if (categoria) overrides.category = categoria
+  }
+  if (String(mov).startsWith('Hidden Power ') && gen < 6) {
+    const po = poderOculto(atacante?.ivs, gen)
+    if (po) overrides.basePower = po.potencia
+  }
+  return Object.keys(overrides).length ? { overrides } : undefined
 }
 
 const TIPO_ES = {

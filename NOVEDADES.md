@@ -1,3 +1,11 @@
+## Novedades de la 1.63.0
+
+- **Recordador de movimientos gratis:** nueva mejora en «Personalizar partida». Empiezas la partida con 999 de lo que cobra (Escamas Corazón, o Setas Grandes en Rojo Fuego y Verde Hoja). Solo aparece al empezar partida nueva.
+- **Porygon evoluciona antes.** Con «Evolucionar sin intercambiar», pasa a Porygon2 al Nv. 18, sin objeto (en Diamante, Perla y Platino, la segunda evolución sigue siendo con el Disco Extraño, de noche). Hay que volver a crear la ROM.
+- **Físico y especial por movimiento en los juegos de GBA.** Mejora nueva en «Personalizar partida»: cada ataque es físico o especial por sí mismo, como desde Diamante y Perla (Puño Fuego pasa a físico, Bola Sombra a especial). Para tenerla en tu partida, vuelve a crear la ROM desde la original activándola. En combate, al elegir ataque, sale FÍS., ESP. o EST. donde ponía TIPO (en Rubí y Zafiro, una F, E o S detrás del tipo). En Rubí, Zafiro y Esmeralda también se ve en los datos del Pokémon: «POTENC.» pasa a «POT.FÍS», «POT.ESP» o «POT.EST». El riesgo contra los jefes y el «Mejor moveset» ya la tienen en cuenta.
+- **Nueva partida, «A mi manera»:** al elegirla se abre directamente el editor de reglas, sin tener que pulsar «Personalizar».
+- El editor de reglas de esa pantalla ya no salta al primer grupo al cambiar una regla.
+
 ## Novedades de la 1.62.1
 
 - **Habilidades, más sencillo:** la lista de habilidades vetadas se cambia por dos opciones, «Sin habilidades malas» y «Sin habilidades trampa» (Trampa Arena, Sombra Trampa e Imán, las que no te dejan cambiar).

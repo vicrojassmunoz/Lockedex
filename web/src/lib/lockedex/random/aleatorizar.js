@@ -74,6 +74,7 @@ import {
 } from './constantes.js'
 import { leerBase, leerEvoluciones, leerAprendizaje, leerEntrenadores, leerEntrenador, pon16, pon32, u16, u32, BASE_ROM, TAM_OBJETO, buscarTodas } from './rom.js'
 import { rutinaNueva } from './textoInstantaneo.js'
+import { aplicarDivision, TAM_RUTINA } from './fisicoEspecial.js'
 import { elegirMoveset, topeDeMedallas } from './mejorMoveset.js'
 
 // Tabla de tipos de la 3.ª gen: a quién pega fuerte cada tipo (para el triángulo de iniciales)
@@ -162,7 +163,7 @@ export const AJUSTES_POR_DEFECTO = {
   capturas: { modo: 'mantener', legendarios: false },
   estaticos: { modo: 'azar', legendarios: true },
   // Mejoras de comodidad: no aleatorizan nada ni tiran del azar
-  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false, mochila999: false, variocolores: 0, movimientos: 0 }
+  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false, mochila999: false, recordador: false, variocolores: 0, movimientos: 0, fisicoEspecial: false }
 }
 
 // El rival coge el inicial del hueco siguiente al tuyo, y en el juego original ese le gana al tuyo (pret:
@@ -353,11 +354,17 @@ export const soloMejoras = (ajustesEntrada) => {
 const REPELENTE_MAXIMO = 84
 const ULTRA_BALL = 2
 const CARAMELO_RARO = 68
-export const EXTRAS_PC = { pcObjetos: [[REPELENTE_MAXIMO, 999], [ULTRA_BALL, 999]], pcCaramelos: [[CARAMELO_RARO, 999]] }
+// Lo que cobra el recordador de movimientos: una Escama Corazón (RS y E) o dos Minisetas o una Seta Grande (FRLG)
+const ESCAMA_CORAZON = 111
+const SETA_GRANDE = 104
+export const EXTRAS_PC = { pcObjetos: [[REPELENTE_MAXIMO, 999], [ULTRA_BALL, 999]], pcCaramelos: [[CARAMELO_RARO, 999]], recordador: [[ESCAMA_CORAZON, 999]] }
+const extrasPC = (k, familia) => (k === 'recordador' && familia === 'frlg' ? [[SETA_GRANDE, 999]] : EXTRAS_PC[k])
 // La tabla nueva (hasta cuatro objetos y el final) va cerca del final del espacio libre: los equipos con Pokémon
 // de más lo llenan desde el principio, así que no se pisan y lo aleatorio no cambia de sitio
 export const sitioTablaPC = (analisis) => (analisis.libre ? (analisis.libre.fin - 0x120) & ~15 : null)
 const TAM_TABLA_PC = 32
+// la rutina de la división físico/especial, justo antes
+export const sitioDivision = (analisis) => (analisis.libre ? sitioTablaPC(analisis) - TAM_RUTINA : null)
 
 // Qué mejoras admite esta ROM
 // Más variocolores. Nivel 0: como siempre (8 de 65536, 1/8192). Del 1 al 7 se duplica la proporción cada vez: ×2
@@ -370,7 +377,7 @@ export const mejorasDisponibles = (analisis) => {
   // (la tabla del PC es igual en toda la 3.ª gen; en Rubí y Zafiro, como en Esmeralda: el gasto de MT y el variocolor
   // salen con el mismo código compilado; el texto instantáneo tiene su propia firma, porque su motor de texto es otro)
   const pc = !!(['frlg', 'e', 'rs'].includes(analisis?.juego?.familia) && analisis.objetoPC && analisis.libre)
-  return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, textoInstantaneo: !!analisis?.textoGradual, mochila999: !!analisis?.mochila999, variocolores: !!analisis?.variocolor, movimientos: analisis?.tablaMovs !== null && analisis?.tablaMovs !== undefined }
+  return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, recordador: pc, textoInstantaneo: !!analisis?.textoGradual, mochila999: !!analisis?.mochila999, variocolores: !!analisis?.variocolor, movimientos: analisis?.tablaMovs !== null && analisis?.tablaMovs !== undefined, fisicoEspecial: !!(analisis?.division && analisis.libre) }
 }
 
 // La tabla del PC no tiene sitio para más: se escribe otra y se cambia la dirección que usa el juego. Se conserva
@@ -437,6 +444,10 @@ export const aplicarMejoras = (b, analisis, mejoras = {}, datos = null) => {
       hechas.movimientos = nivelMovs
     } else avisos.push(tx('No encuentro en esta ROM la tabla de movimientos: irán como siempre.', 'Cannot find the move table in this ROM: moves will be as usual.'))
   }
+  if (mejoras.fisicoEspecial) {
+    if (aplicarDivision(b, analisis.division, datos?.movimientos, sitioDivision(analisis), analisis.juego.idioma)) hechas.fisicoEspecial = true
+    else avisos.push(tx('No he podido separar físico y especial en esta ROM: seguirá yendo por el tipo.', 'Could not split physical and special in this ROM: the type still decides.'))
+  }
   if (mejoras.mtInfinitas) {
     if (analisis.gastoMT) {
       // se quita el «bl» que la saca de la mochila: dos «nop» (mov r8, r8)
@@ -458,7 +469,7 @@ export const aplicarMejoras = (b, analisis, mejoras = {}, datos = null) => {
   }
   const pedidos = Object.keys(EXTRAS_PC).filter((k) => mejoras[k])
   if (pedidos.length) {
-    if (mejorasDisponibles(analisis).pcObjetos && ponerObjetosPC(b, analisis, pedidos.flatMap((k) => EXTRAS_PC[k]))) for (const k of pedidos) hechas[k] = true
+    if (mejorasDisponibles(analisis).pcObjetos && ponerObjetosPC(b, analisis, pedidos.flatMap((k) => extrasPC(k, analisis.juego.familia)))) for (const k of pedidos) hechas[k] = true
     else avisos.push(tx('No he podido añadir objetos al PC en esta ROM.', 'Could not add items to the PC in this ROM.'))
   }
   if (mejoras.textoInstantaneo) {
@@ -607,7 +618,9 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       const conObjeto = lista.filter((e) => e.metodo === 6)
       lista.forEach((e, k) => {
         let nuevo = null
-        if (e.metodo === 5) nuevo = { metodo: 4, param: 37 }
+        // Porygon evoluciona dos veces por intercambio (la segunda, desde la 4.ª gen): la primera, pronto
+        if (alias(i) === 'porygon' && e.metodo === 6) nuevo = { metodo: 4, param: 18 }
+        else if (e.metodo === 5) nuevo = { metodo: 4, param: 37 }
         else if (e.metodo === 6) {
           if (lista.some((x) => x.metodo === 4)) nuevo = { metodo: 7, param: PIEDRA_AGUA }
           else if (conObjeto.length > 1) nuevo = conObjeto[0] === e ? { metodo: 4, param: 30 } : { metodo: 7, param: PIEDRA_AGUA }
@@ -904,7 +917,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
   // Espacio libre del final de la ROM: para los equipos con Pokémon de más y los textos que crecen
   const libre = analisis.libre ? { ...analisis.libre } : null
   // (sin llegar a la tabla del PC de las mejoras, que va cerca del final: libre.fin - 0x120)
-  const topeLibre = libre ? Math.min(libre.fin, sitioTablaPC(analisis)) : 0
+  const topeLibre = libre ? Math.min(libre.fin, mejorasPosibles(ajustes, analisis).mejoras.fisicoEspecial ? sitioDivision(analisis) : sitioTablaPC(analisis)) : 0
   const reservar = (n) => {
     if (!libre || libre.inicio + n > topeLibre) return null
     const o = libre.inicio
@@ -1463,7 +1476,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
     for (const [id, m] of Object.entries(datos.movimientos || {})) {
       // potencia y precisión de la ROM (las de la 3.ª gen), si se encuentra su tabla
       const oM = analisis.tablaMovs !== null && analisis.tablaMovs !== undefined && +id >= 1 && +id < 355 ? analisis.tablaMovs + (+id - 1) * 12 : null
-      infoMov.set(+id, { id: +id, en: m.en, tipo: m.tipo === 'fairy' ? 'normal' : m.tipo, potencia: oM !== null ? b[oM + 1] : +m.potencia || 0, precision: oM !== null ? b[oM + 3] || 100 : +m.precision || 100 })
+      infoMov.set(+id, { id: +id, en: m.en, tipo: m.tipo === 'fairy' ? 'normal' : m.tipo, clase: m.clase, potencia: oM !== null ? b[oM + 1] : +m.potencia || 0, precision: oM !== null ? b[oM + 3] || 100 : +m.precision || 100 })
     }
     // medallas que se llevan: los líderes originales (uno por nombre) con menos nivel que este entrenador
     const nivelesLideres = new Map()
@@ -1499,7 +1512,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
       const tope = modoMoveset === 'tope' ? topeDeMedallas(medallasDe(i, clase)) : Infinity
       const datosEq = e.miembros.map((m) => {
         const tipos = base[m.esp].tipos.map(nombreTipo)
-        const nuevo = elegirMoveset({ pool: poolDe(m.esp, m.nivel), tipos, atq: base[m.esp].stats[1], aep: base[m.esp].stats[4], tope, relleno: m.movs || movimientosA(m.esp, m.nivel) })
+        const nuevo = elegirMoveset({ pool: poolDe(m.esp, m.nivel), tipos, atq: base[m.esp].stats[1], aep: base[m.esp].stats[4], tope, relleno: m.movs || movimientosA(m.esp, m.nivel), porMovimiento: mejorasPosibles(ajustes, analisis).mejoras.fisicoEspecial })
         return { iv: u16(b, m.o), nivel: m.nivel, esp: m.esp, objeto: m.objeto, movs: nuevo }
       })
       const flags = e.flags | 1
@@ -1792,7 +1805,7 @@ const texto = (bytes, tabla) => {
   return s.trim()
 }
 
-const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '999 Repelentes Máximos y 999 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', textoInstantaneo: 'texto instantáneo', mochila999: '999 objetos por hueco en la mochila', variocolores: 'más variocolores', movimientos: 'movimientos actualizados' }
+const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '999 Repelentes Máximos y 999 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', recordador: 'objetos para el recordador de movimientos', textoInstantaneo: 'texto instantáneo', mochila999: '999 objetos por hueco en la mochila', variocolores: 'más variocolores', movimientos: 'movimientos actualizados', fisicoEspecial: 'físico/especial por movimiento' }
 
 // Registro en texto, para guardarlo junto a la ROM
 export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nombreMov = (id) => `#${id}`) => {

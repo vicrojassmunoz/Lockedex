@@ -2,6 +2,7 @@
 import { movimientos } from './datos.js'
 import { leerRandom, leerMejoras, equiposDelRandom, tiposDelRandom } from './random/registro.js'
 import { datosRun } from './random/datosRun.js'
+import { divisionRun } from './random/registro.js'
 import { cargarCalc } from './analista.js'
 import { cargarObjetosJuego } from './objetosJuego.js'
 
@@ -68,8 +69,9 @@ export const guardarEquipoJefe = (partidaId, jefeId, equipo) => {
 // Hasta la 3.ª gen la clase del movimiento (físico/especial) la decide su tipo; la división por
 // movimiento llega con Diamante y Perla (4.ª gen)
 const TIPOS_FISICOS = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel']
-export const claseSegunGen = (clase, tipo, gen) =>
-  gen && gen <= 3 && clase && clase !== 'status' && tipo
+// porMovimiento: la ROM de la run separa físico y especial por movimiento (fisicoEspecial.js)
+export const claseSegunGen = (clase, tipo, gen, porMovimiento = false) =>
+  !porMovimiento && gen && gen <= 3 && clase && clase !== 'status' && tipo
     ? TIPOS_FISICOS.includes(String(tipo).toLowerCase()) ? 'physical' : 'special'
     : clase
 
@@ -94,7 +96,7 @@ export const comoJefe = async (nombre, equipo, datosCalc, random = null) => {
         moves: (p.movimientos || [])
           .map((m) => movs[norm(m)])
           .filter(Boolean)
-          .map((m) => ({ name: m.en, type: m.tipo, damage_class: claseSegunGen(m.clase, m.tipo, datosCalc?.g?.num), power: m.potencia }))
+          .map((m) => ({ name: m.en, type: m.tipo, damage_class: claseSegunGen(m.clase, m.tipo, datosCalc?.g?.num, divisionRun()), power: m.potencia }))
       }
     })
   }
