@@ -40,7 +40,7 @@ import { buscarGastoMTDS, aplicarMTInfinitasDS } from './mtDS.js'
 import { HUECOS_VAGANTES, buscarVagantesDS, aplicarVagantesDS, buscarNombresInicialDS, aplicarNombresInicialDS, buscarDemoDS, aplicarDemoDS, buscarCuevaVerazDS, marcarVistosDS, enseniarAntesDS } from './codigoDS.js'
 import { buscarMochilaInicialDS, aplicarMochilaInicialDS, OBJETOS_MOCHILA_DS } from './mochilaDS.js'
 import { actualizarMovimientosDS, RUTA_WAZA } from './movimientosDS.js'
-import { JUEGOS_HGSS, CLASES_HGSS, TIPO_JEFE_HGSS, SIN_NOMBRE_HGSS, INICIALES_HGSS, soloHGSS, analizarHGSS, ponerInicialesHGSS, salvajesHGSS, textosInicialesHGSS } from './hgssDS.js'
+import { JUEGOS_HGSS, CLASES_HGSS, TIPO_JEFE_HGSS, SIN_NOMBRE_HGSS, INICIALES_HGSS, soloHGSS, analizarHGSS, arm9HGSS, ponerInicialesHGSS, arm9ConParchesHGSS, salvajesHGSS, especiesSalvajesHGSS, parchearOverlayHGSS, textosInicialesHGSS } from './hgssDS.js'
 import { SUPERGUARDA, HABILIDADES_MALAS, HABILIDADES_TRAMPA, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
 
 const NUM_ESPECIES = 494 // 1–493
@@ -187,7 +187,7 @@ const FAMILIAS = {
     tamMiembro: [8, 16, 10, 18],
     sello: true,
     fuerzaSexo: true,
-    bancos: null,
+    bancos: { nombres: 237, entrenadores: 729 },
     sinNombre: SIN_NOMBRE_HGSS,
     clases: CLASES_HGSS,
     tipoJefe: TIPO_JEFE_HGSS,
@@ -747,10 +747,13 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   const d = leerDatos(nds, an)
   const F = FAMILIAS[an.juego.familia]
   const azar = crearAzar(ajustes.semilla)
+  // El ARM9 de donde se leen las tablas (en HGSS va comprimido: el descomprimido, y los parches se ponen sobre él)
+  const codigo9 = esHGSS ? arm9HGSS(nds)?.datos : arm9De(nds)
   const alias = (i) => datos.especies?.[i]?.p || `#${i}`
   const legendario = (i) => datos.legendarios?.has(alias(i))
   const avisos = []
   const cambiados = new Map() // archivo → datos nuevos
+  const sueltos = [] // overlays que dejan de ir comprimidos (HGSS)
   const { base, evos } = d
 
   // --- Mejoras de comodidad (sin azar: no tocan el azar principal, así que apagadas la ROM sale igual que siempre) ---
@@ -986,9 +989,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   }
 
   // --- MT (tabla del ARM9; las MO no cambian) y quién aprende cada una (bytes 28–43 de las estadísticas base) ---
-  const rom0 = nds.rom
-  const arm9Base = u32(rom0, 0x20)
-  const mtMovs = an.mt ? Array.from({ length: NUM_MT_DS + NUM_MO_DS }, (_, k) => u16(rom0, arm9Base + an.mt.o + k * 2)) : null
+  const mtMovs = an.mt ? Array.from({ length: NUM_MT_DS + NUM_MO_DS }, (_, k) => u16(codigo9, an.mt.o + k * 2)) : null
   let mtCambiadas = false
   if (mtMovs && ajustes.mt?.modo === 'azar' && movs.length) {
     const fijos = ajustes.mt.campo ? MT_CAMPO_DS : []
@@ -1131,7 +1132,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         iniciales = [...INICIALES]
         inicialesTirada = null
       } else {
-        arm9.push([0, puestos.arm9])
+        arm9.push(puestos.parche)
         cambiados.set(puestos.overlay.archivo, puestos.overlay.datos)
         if (an.comparaInicial?.length) {
           const guiones = leerNARC(nds.leer(an.guiones))
@@ -1341,10 +1342,10 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const guiones = cambiados.has(an.guiones) ? leerNARC(cambiados.get(an.guiones)) : leerNARC(nds.leer(an.guiones))
     const cambio = new Map()
     const usadas = new Set()
-    const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i))
+    const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i) && !(esHGSS && i === UNOWN))
     const legendarios = todas.filter(legendario)
     // En Platino van con su propio azar: activarlos al rehacer una ROM con su semilla no cambia nada más
-    const azarFijos = an.juego.familia === 'pt' ? crearAzar(`${ajustes.semilla}|estaticos`) : azar
+    const azarFijos = an.juego.familia !== 'dp' ? crearAzar(`${ajustes.semilla}|estaticos`) : azar
     for (const x of an.estaticos) {
       if (!cambio.has(x.especie)) {
         const esLeg = legendario(x.especie) && ajustes.estaticos.legendarios
@@ -1361,7 +1362,8 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       }
       const n = cambio.get(x.especie)
       puestosFijos.add(n)
-      pon16(guiones.archivos[x.guion], x.o + 2, n)
+      // en HGSS la especie va escrita en varias órdenes del guion (su grito, su dibujo, lo que se compara)
+      for (const o of x.sitios || [x.o + 2]) pon16(guiones.archivos[x.guion], o, n)
       // una entrada por sitio: a Giratina se la encuentra en el Mundo Distorsión y en la Cueva Retorno
       const zona = zonaEnLaApp(x.zona, datos.zonasApp)
       if (!registroEstaticos.some((r) => r.antes === alias(x.especie) && r.zona === zona))
@@ -1386,9 +1388,13 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         usadas.add(n)
         puestosFijos.add(n)
         pon16(bytes, k * 4 + 2, n)
-        registroEstaticos.push({ antes: alias(viejo), ahora: alias(n), tipo: 'regalo', nivel: 20, zona: zonaEnLaApp('Oreburgh City', datos.zonasApp) })
+        registroEstaticos.push({ antes: alias(viejo), ahora: alias(n), tipo: 'regalo', nivel: 20, zona: zonaEnLaApp(an.fosiles.zona || 'Oreburgh City', datos.zonasApp) })
       }
-      arm9.push([an.fosiles.o, bytes])
+      if (an.fosiles.overlay !== undefined) {
+        const x = parchearOverlayHGSS(nds, an.fosiles.overlay, an.fosiles.o, bytes)
+        cambiados.set(x.archivo, x.datos)
+        if (x.suelto) sueltos.push(x.id)
+      } else arm9.push([an.fosiles.o, bytes])
     }
     // los diálogos del mapa que nombran al de antes («¡Cuida bien de EEVEE!»)
     if (an.textos !== null && an.textos !== undefined) {
@@ -1421,12 +1427,13 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   if (ajustes.estaticos?.vagantes && ajustes.estaticos.modo !== 'mantener') {
     const familia = an.juego.familia
     const azarV = crearAzar(`${ajustes.semilla}|vagantes`)
-    const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i))
+    const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i) && !(esHGSS && i === UNOWN))
     const legendarios = todas.filter(legendario)
     const usadas = new Set(puestosFijos)
     // Al acabar un combate salvaje el juego busca al vagante POR ESPECIE (RoamerAfterBattle): si la suya saliera
     // además en la hierba, capturar al salvaje daría por capturado al vagante. Fuera las que salgan en algún sitio
     const enSalvajes = new Set(iniciales)
+    if (esHGSS) for (const e of especiesSalvajesHGSS(nds, an, d.salvajes.archivos, cambiados)) enSalvajes.add(e)
     for (const t of d.salvajes.archivos)
       if (t.length >= TAM_ENCUENTRO) for (const o of huecos) if (u32(t, o) > 0 && u32(t, o) < NUM_ESPECIES) enSalvajes.add(u32(t, o))
     if (an.especiales !== null && an.especiales !== undefined) {
@@ -1454,7 +1461,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         if (n !== viejo) apuntar(viejo, n, 'errante', nivel, '')
         return n
       })
-      arm9.push(...aplicarVagantesDS(arm9De(nds), familia, an.vagantes, nuevas))
+      arm9.push(...aplicarVagantesDS(codigo9, familia, an.vagantes, nuevas))
       if (familia === 'pt' && (!an.cuevaVeraz || an.guiones === null))
         avisos.push(tx('Ojo con la Pokédex Nacional: pide haber visto a Uxie, Mesprit, Azelf y Giratina, y al cambiarlos puede que no los llegues a ver.', 'Mind the National Pokédex: it requires having seen Uxie, Mesprit, Azelf and Giratina, and with them replaced you may never see them.'))
     } else avisos.push(tx('No encuentro en esta ROM el código de los que vagan: saldrán los de siempre.', 'Cannot find the roaming Pokémon code in this ROM: the original ones will roam.'))
@@ -1578,8 +1585,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   }
   // los ocultos (tabla del ARM9)
   if (ajustes.objetosSuelo?.modo && ajustes.objetosSuelo.modo !== 'mantener' && ajustes.objetosSuelo.ocultos && an.ocultos) {
-    const a9b = u32(nds.rom, 0x20)
-    const bytes = nds.rom.slice(a9b + an.ocultos.o, a9b + an.ocultos.o + an.ocultos.n * 8)
+    const bytes = codigo9.slice(an.ocultos.o, an.ocultos.o + an.ocultos.n * 8)
     const ks = Array.from({ length: an.ocultos.n }, (_, k) => k).filter((k) => !NO_TOCAR_DS(u16(bytes, k * 8)))
     const ant = ks.map((k) => u16(bytes, k * 8))
     const nue = ajustes.objetosSuelo.modo === 'mezclar' ? azar2.barajar(ant) : ant.map(() => azar2.elegir(buenos))
@@ -1598,15 +1604,14 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   if (ajustes.tiendas?.modo === 'azar' && an.tiendas) {
     const idObj = new Map(Object.entries(datos.objetosGen4 || {}).map(([id, k]) => [k, +id]))
     const venta = PARA_TIENDA_DS.map((k) => idObj.get(k)).filter(Boolean)
-    const a9b = u32(nds.rom, 0x20)
     const cambiar = (o, n, paso) => {
       const bytes = new Uint8Array(n * paso)
-      bytes.set(nds.rom.subarray(a9b + o, a9b + o + n * paso))
+      bytes.set(codigo9.subarray(o, o + n * paso))
       const usados = new Set()
       for (let k = 0; k < n; k++) {
         const x = u16(bytes, k * paso)
         // en Platino, las tiendas de MT se quedan (qué enseña cada una ya se aleatoriza en «MT»)
-        if (ES_CARTA_DS(x) || (ajustes.tiendas.basicos && BASICOS_DS.includes(x)) || (an.juego.familia === 'pt' && ES_MT_DS(x))) {
+        if (ES_CARTA_DS(x) || (ajustes.tiendas.basicos && BASICOS_DS.includes(x)) || (an.juego.familia !== 'dp' && ES_MT_DS(x))) {
           usados.add(x)
           continue
         }
@@ -2044,7 +2049,14 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   }
 
   const rom = escribirNDS(nds, cambiados)
-  for (const [o, bytes] of arm9) rom.set(bytes, u32(rom, 0x20) + o)
+  // tabla de overlays (32 bytes cada uno): en +28, el tamaño comprimido y la marca de comprimido
+  for (const id of sueltos) rom.fill(0, nds.cabecera.ovl9 + nds.overlays.findIndex((x) => x.id === id) * 32 + 28, nds.cabecera.ovl9 + nds.overlays.findIndex((x) => x.id === id) * 32 + 32)
+  if (esHGSS && arm9.length) {
+    // todo lo del código junto, y vuelto a comprimir en su mismo tamaño
+    const nuevo = arm9ConParchesHGSS(nds, arm9)
+    if (!nuevo) throw new Error(tx('El código cambiado de esta ROM no cabe al volver a comprimirlo. Prueba con otra semilla.', 'The patched code does not fit in this ROM when recompressed. Try another seed.'))
+    rom.set(nuevo, u32(rom, 0x20))
+  } else for (const [o, bytes] of arm9) rom.set(bytes, u32(rom, 0x20) + o)
   const registro = {
     version: 2,
     formato: 'nds',

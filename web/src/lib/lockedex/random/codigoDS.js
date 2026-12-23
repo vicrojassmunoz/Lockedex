@@ -17,7 +17,8 @@ const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 
 /** Huecos de vagantes de cada familia: [especie original, nivel] */
 export const HUECOS_VAGANTES = {
   dp: [[481, 50], [488, 50], [491, 40]],
-  pt: [[481, 50], [488, 50], [491, 40], [146, 60], [145, 60], [144, 60]]
+  pt: [[481, 50], [488, 50], [491, 40], [146, 60], [145, 60], [144, 60]],
+  hgss: [[243, 40], [244, 40], [380, 35], [381, 35]]
 }
 const DARKRAI = 491
 
@@ -67,11 +68,38 @@ const DEMO = [0x9001, 0x2202, 0x9202, 0x9003, ['lit', 399], 0x1c30, 0x2320]
 
 /** { activar, estado } (posiciones en el ARM9) o null. En Platino hacen falta las dos */
 export const buscarVagantesDS = (arm9, familia) => {
+  if (familia === 'hgss') return buscarVagantesHGSS(arm9)
   const activar = unica(arm9, ACTIVAR[familia])
   if (activar === null) return null
   if (familia !== 'pt') return { activar, estado: null }
   const estado = unica(arm9, ESTADO_PT, 4)
   return estado === null ? null : { activar, estado }
+}
+// HeartGold y SoulSilver (pret/pokeheartgold, src/field_roamer.c, en el ARM9 descomprimido): Raikou y Entei (Nv. 40) y
+// Latias y Latios (Nv. 35). Dos sitios: el «switch» de Save_CreateRoamerByID (especie en r6, nivel en r5) y
+// SpeciesToRoamerIdx, que al acabar un combate busca al vagante POR ESPECIE. null = no se toca
+const CREAR_HGSS = [0x2803, 'x', 0x1800, 0x4478, 0x88c0, 0x0400, 0x1400, 0x4487, 0x0006, 0x000c, 0x0012, 0x001a, 0x26f3, 0x2528, 'x', 0x26f4, 0x2528, 'x', 0x265f, 0x00b6, 0x2523, 'x', 'x', 0x2523]
+const BUSCAR_HGSS = [0xb508, 0x215f, 0x0089, 0x4288, 'x', 'x', 0x28f4, 'x', 0x28f3, 'x', 'x', 0x28f4, 'x', 'x', 0x1c49, 0x4288, 'x', 'x', 0x2000, 0xbd08, 0x2001, 0xbd08, 0x2003, 0xbd08, 0x2002, 0xbd08, 'bl', 0x2004, 0xbd08]
+const buscarVagantesHGSS = (arm9) => {
+  const crear = unica(arm9, CREAR_HGSS)
+  const buscar = unica(arm9, BUSCAR_HGSS, 4)
+  return crear === null || crear % 4 || buscar === null ? null : { crear, buscar }
+}
+const aplicarVagantesHGSS = (arm9, { crear, buscar }, especies) => {
+  const niveles = HUECOS_VAGANTES.hgss.map(([, n]) => n)
+  // Desde el «cmp r0, #3» (48 bytes hasta el aviso de error, que se queda): tabla (especie, nivel) → r6, r5
+  const c = trozo(arm9, crear, 0x30)
+  const T = 0x10
+  c.pon(0, 0x2803, si(MAYOR, crear + 2, crear + 0x32), 0x0081, adr(2, crear + 6, crear + T), 0x1852, 0x8816, 0x8855, salto(crear + 14, crear + 0x3a))
+  c.pon(T, ...especies.flatMap((e, k) => [e, niveles[k]]))
+  // SpeciesToRoamerIdx: recorre la tabla; el aviso de «no es ninguno» (bl) se queda
+  const b = trozo(arm9, buscar, 0x3a)
+  const TB = 0x24
+  b.pon(0, 0xb508, adr(2, buscar + 2, buscar + TB), 0x2100, 0x004b, 0x5ad3, 0x4298, si(IGUAL, buscar + 12, buscar + 0x1e), 0x3101, 0x2904, 0xd3f8)
+  const aviso = destinoBL(arm9, buscar + 0x34)
+  b.pon(20, ...bl(buscar + 20, aviso), 0x2004, 0xbd08, 0x46c0, 0x1c08, 0xbd08)
+  b.pon(TB, ...especies)
+  return [[crear, c.bytes], [buscar, b.bytes]]
 }
 export const buscarNombresInicialDS = (arm9) => unica(arm9, NOMBRES_INICIAL, 4)
 /** La posición de la constante 399 de la demostración de captura, o null */
@@ -116,6 +144,7 @@ const trozo = (arm9, o, largo) => {
 export const aplicarVagantesDS = (arm9, familia, hallazgo, especies) => {
   const huecos = HUECOS_VAGANTES[familia]
   const final = huecos.map(([original], k) => (original === DARKRAI ? DARKRAI : especies[k] || original))
+  if (familia === 'hgss') return aplicarVagantesHGSS(arm9, hallazgo, final)
   const tabla = final.flatMap((e, k) => [e, huecos[k][1]])
   const a = hallazgo.activar
   const out = []
