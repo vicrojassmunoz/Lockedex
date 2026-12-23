@@ -1,3 +1,7 @@
+## Novedades de la 1.68.1
+
+- **Veloz Ball al empezar en DS:** en Diamante, Perla, Platino, HeartGold y SoulSilver, la mejora de objetos da ahora 999 Veloz Balls en vez de Ultra Balls. **Qué tienes que hacer:** crear la ROM de nuevo con la misma semilla. Los objetos solo llegan si aún no has pasado la escena de tu madre.
+
 ## Novedades de la 1.68.0
 
 - **Randomizer en HeartGold y SoulSilver:** salvajes (también Golpe Roca, Golpe Cabeza, Concurso de Bichos y Safari), iniciales, entrenadores, tipos, habilidades, movimientos, MT, objetos, tiendas, Pokémon fijos, de regalo y los que vagan.

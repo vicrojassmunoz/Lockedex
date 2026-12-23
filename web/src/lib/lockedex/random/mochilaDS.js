@@ -65,7 +65,7 @@ const MT_ULTIMA = 427
 const MAX_OBJETO = 467
 
 /** Los objetos de la mejora: id de la 4.ª gen (objetos-gen4.json) y cantidad en la mochila */
-export const OBJETOS_MOCHILA_DS = Object.freeze({ repelenteMaximo: 77, ultraBall: 2, carameloRaro: 50, escamaCorazon: 93 })
+export const OBJETOS_MOCHILA_DS = Object.freeze({ repelenteMaximo: 77, velozBall: 15, carameloRaro: 50, escamaCorazon: 93 })
 
 const i32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) | 0
 const pone32 = (b, o, v) => { b[o] = v & 0xff; b[o + 1] = (v >> 8) & 0xff; b[o + 2] = (v >> 16) & 0xff; b[o + 3] = (v >> 24) & 0xff }
