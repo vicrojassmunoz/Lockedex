@@ -33,6 +33,10 @@ export const nivelDeRegla = (reglas) => {
  *  en la 4.ª, su clave de objetos.json */
 export const evolucionesPorIntercambio = async (partidaId = null, gen = 3) => {
   if (gen === 4) {
+    // En HeartGold y SoulSilver aún no se puede escribir en la partida: no se ofrece
+    try {
+      if (JSON.parse(localStorage.getItem(`lockedex.sav.${partidaId}`) || 'null')?.juego === 'hgss') return []
+    } catch {}
     const d4 = await cargar('evoluciones-gen4.json')
     // con una ROM aleatoria de Lockedex que las cambió («Evolucionar sin intercambiar»), esas ya no son por
     // intercambio: evolucionan por nivel o subiendo de nivel con el objeto

@@ -1,5 +1,4 @@
-// Lector de partidas de 4.ª generación (NDS): Diamante, Perla y Platino. HeartGold/SoulSilver tienen los
-// bloques de otro tamaño y se reconocen para avisar.
+// Lector de partidas de 4.ª generación (NDS): Diamante, Perla, Platino, HeartGold y SoulSilver.
 //
 // Formato (comprobado con una partida real de Diamante y con pret/pokeplatinum):
 //  · 512 KB en dos mitades de 256 KB. DeSmuME (.dsv) añade al final un pie de texto de 122 bytes.
@@ -15,9 +14,15 @@
 import { t } from '../idioma.js'
 import { aliasDeForma } from './formas.js'
 
+//  · HeartGold/SoulSilver (pret/pokeheartgold, src/save.c): los bloques tienen un pie de 0x10 (contador, tamaño,
+//    firma, número de bloque y CRC), el del PC empieza en 0xF700 y cada caja ocupa 0x1000.
+
 const TAM_MITAD = 0x40000
 const FIRMA = 0x20060623
 const PIE = 0x14
+const PIE_HGSS = 0x10
+const PC_HGSS = 0xf700 // el bloque del PC empieza en la siguiente página de 0x100 tras el general
+const CAJA_HGSS = 0x1000 // 30 × 136 y 16 bytes de relleno (PC_BOX)
 // Tamaño del bloque general y del PC de cada juego (para reconocerlos)
 export const JUEGOS_DS = {
   dp: { general: 0xc100, pc: 0x121e0 },
@@ -65,16 +70,41 @@ export const PT = {
   // Lugar de captura del inicial: Ruta 201 (comprobado en una partida real)
   lugarInicial: 16
 }
-export const GENERAL = { dp: DP, pt: PT }
+// Bloque general de HeartGold/SoulSilver: las posiciones salen de los tamaños de pret/pokeheartgold
+// (src/save_arrays.c: info del sistema, jugador, equipo, mochila, variables y posición en el mapa)
+export const HGSS = {
+  nombre: 0x64,
+  id: 0x74,
+  genero: 0x7c,
+  medallas: 0x7e, // Johto; las de Kanto, aparte (PlayerProfile)
+  medallasKanto: 0x83,
+  pasado: 0x81, // bit 0: «gameClear», ya ganaste la Liga
+  horas: 0x86,
+  minutos: 0x88,
+  tamEquipo: 0x94,
+  equipo: 0x98,
+  ubicacion: 0x1234,
+  // VAR_PLAYER_STARTER (0x4030, con la especie); las variables empiezan en 0xDE4
+  varInicial: 0xde4 + (0x4030 - 0x4000) * 2,
+  lugarInicial: 126 // Pueblo Primavera
+}
+export const GENERAL = { dp: DP, pt: PT, hgss: HGSS }
 // Bit de la medalla de cada gimnasio, por su orden en la historia (la app cuenta así a los líderes). El .sav
 // guarda siempre Lignito, Bosque, Adoquín, Ciénaga, Reliquia… (generated/badges.txt de pokeplatinum), pero
 // en Platino Fantina (Reliquia) es la tercera
-const ORDEN_MEDALLAS = { dp: [0, 1, 2, 3, 4, 5, 6, 7], pt: [0, 1, 4, 2, 3, 5, 6, 7] }
+const ORDEN_MEDALLAS = { dp: [0, 1, 2, 3, 4, 5, 6, 7], pt: [0, 1, 4, 2, 3, 5, 6, 7], hgss: [0, 1, 2, 3, 4, 5, 6, 7] }
+// Los líderes de Kanto en el orden de la app (k1 Lt. Surge … k8 Azul) → su bit (include/constants/badge.h)
+const MEDALLAS_KANTO = [2, 5, 3, 4, 1, 0, 6, 7]
 // Huevos de regalo de la 4.ª gen: quién te lo dio (lugar especial del .sav) → la zona donde está
 const HUEVOS_REGALO = {
   2009: 'Hearthome City', // el montañero de Ciudad Corazón (Happiny, DP)
   2010: 'Iron Island', // Riley (Riolu)
   2011: 'Eterna City' // Cynthia (Togepi, Platino)
+}
+// En HeartGold y SoulSilver los dos huevos de regalo se recogen en el Centro Pokémon de Ciudad Malva
+const HUEVOS_REGALO_HGSS = {
+  2013: 'Violet City', // Sr. Pokémon (Togepi)
+  2014: 'Violet City' // Primo (Mareep, Wooper y Slugma)
 }
 // Edificios con zona propia que van dentro de una ciudad o ruta (para decir dónde estás)
 const EDIFICIOS = {
@@ -106,7 +136,12 @@ const EDIFICIOS = {
   'Footstep House': 'Route 213',
   'Grand Lake': 'Route 213',
   Café: 'Route 210',
-  Restaurant: 'Valor Lakefront'
+  Restaurant: 'Valor Lakefront',
+  // los de HeartGold y SoulSilver
+  'Radio Tower': 'Goldenrod City',
+  'Goldenrod Tunnel': 'Goldenrod City',
+  Lighthouse: 'Olivine City',
+  'Team Rocket HQ': 'Rocket Hideout'
 }
 const CAJAS = 18
 const HUECOS = 30
@@ -165,7 +200,15 @@ export const datosCartucho = (buffer) => {
 }
 
 // Bloque bueno: firma, tamaño y CRC. Devuelve { o, cuenta, enlace } o null
-export const bloque = (b, v, o, tam) => {
+export const bloque = (b, v, o, tam, juego = 'dp') => {
+  if (juego === 'hgss') {
+    const pie = o + tam - PIE_HGSS
+    if (o + tam > b.length) return null
+    if (v.getUint32(pie + 0x08, true) !== FIRMA || v.getUint32(pie + 0x04, true) !== tam) return null
+    if (crc16(b, o, pie) !== v.getUint16(pie + 0x0e, true)) return null
+    const cuenta = v.getUint32(pie, true)
+    return { o, cuenta, global: cuenta }
+  }
   const pie = o + tam - PIE
   if (pie + PIE > b.length) return null
   if (v.getUint32(pie + 0x0c, true) !== FIRMA || v.getUint32(pie + 0x08, true) !== tam) return null
@@ -181,6 +224,13 @@ export const bloque = (b, v, o, tam) => {
  */
 export const bloquesBuenos = (b, v, juego = 'dp') => {
   const tams = JUEGOS_DS[juego]
+  if (juego === 'hgss') {
+    // Save_GetSaveFilesStatus: vale la mitad más nueva cuyo general y PC llevan el mismo contador
+    const mitades = [0, TAM_MITAD].map((m) => ({ g: bloque(b, v, m, tams.general, juego), pc: bloque(b, v, m + PC_HGSS, tams.pc, juego) }))
+    const enteras = mitades.filter((x) => x.g && x.pc && x.g.cuenta === x.pc.cuenta).sort((x, y) => y.g.cuenta - x.g.cuenta)
+    if (!enteras.length) throw new Error(t('La partida está dañada: ninguna copia cuadra con su comprobación.', 'The save is damaged: no copy passes its check.'))
+    return { g: enteras[0].g.o, pc: enteras[0].pc, tamGeneral: tams.general, tamPC: tams.pc }
+  }
   const orden = (x, y) => y.global - x.global || y.cuenta - x.cuenta
   const generales = [0, TAM_MITAD].map((m) => bloque(b, v, m, tams.general)).filter(Boolean).sort(orden)
   const pcs = [0, TAM_MITAD].map((m) => bloque(b, v, m + tams.general, tams.pc)).filter(Boolean).sort(orden)
@@ -201,13 +251,15 @@ export const juegoDeDS = (buffer) => {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   for (const [juego, t] of Object.entries(JUEGOS_DS))
     for (const mitad of [0, TAM_MITAD]) {
-      const pie = mitad + t.general - PIE
-      if (v.getUint32(pie + 0x0c, true) === FIRMA && v.getUint32(pie + 0x08, true) === t.general) return juego
+      // HeartGold/SoulSilver: firma y tamaño 4 bytes antes en un pie 4 bytes más corto
+      const pie = mitad + t.general - (juego === 'hgss' ? PIE_HGSS : PIE)
+      const [firma, tam] = juego === 'hgss' ? [0x08, 0x04] : [0x0c, 0x08]
+      if (v.getUint32(pie + firma, true) === FIRMA && v.getUint32(pie + tam, true) === t.general) return juego
     }
   return null
 }
 
-const leerPokemon = (v, o, completo, tablas) => {
+const leerPokemon = (v, o, completo, tablas, huevosRegalo = HUEVOS_REGALO) => {
   const pv = v.getUint32(o, true)
   const suma = v.getUint16(o + 6, true)
   const banderas = v.getUint16(o + 4, true)
@@ -273,7 +325,7 @@ const leerPokemon = (v, o, completo, tablas) => {
     lugarCaptura: lugar && lugar !== '----' ? lugar : null,
     idLugarCaptura: idLugar,
     idLugarHuevo: idHuevo || null,
-    lugarHuevoRegalo: HUEVOS_REGALO[idHuevo] || (idHuevo > 0 && idHuevo < 2000 ? nombreLugar(idHuevo) || null : null),
+    lugarHuevoRegalo: huevosRegalo[idHuevo] || (idHuevo > 0 && idHuevo < 2000 ? nombreLugar(idHuevo) || null : null),
     huevo
   }
   if (completo) {
@@ -298,7 +350,10 @@ export const leerPartidaGen4 = (buffer, tablas) => {
   const juego = juegoDeDS(buffer)
   if (!juego) throw new Error(t('No parece una partida de Pokémon de DS.', 'This does not look like a DS Pokémon save.'))
   const D = GENERAL[juego]
-  if (!D) throw new Error(t('Las partidas de HeartGold y SoulSilver todavía no se pueden leer (de momento, Diamante, Perla y Platino).', 'HeartGold and SoulSilver saves cannot be read yet (only Diamond, Pearl and Platinum for now).'))
+  const hgss = juego === 'hgss'
+  // HGSS tiene su propia lista de lugares (la de Sinnoh más Johto y Kanto) y sus lugares especiales
+  if (hgss) tablas = { ...tablas, lugares: tablas.lugaresHG, lugaresEspeciales: tablas.lugaresEspecialesHG }
+  const huevosRegalo = hgss ? HUEVOS_REGALO_HGSS : HUEVOS_REGALO
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   const { g, pc } = bloquesBuenos(b, v, juego)
 
@@ -311,16 +366,21 @@ export const leerPartidaGen4 = (buffer, tablas) => {
   }
   // Dónde estás: número de mapa → su zona (tablas de pret/pokediamond y pret/pokeplatinum)
   const mapa = v.getUint32(g + D.ubicacion, true)
-  const zona = tablas.lugares?.[(juego === 'pt' ? tablas.mapasPt : tablas.mapasDP)?.[mapa]]
+  const zona = tablas.lugares?.[{ dp: tablas.mapasDP, pt: tablas.mapasPt, hgss: tablas.mapasHG }[juego]?.[mapa]]
   const ubicacion = zona && zona !== 'Mystery Zone' ? { mapa, lugar: EDIFICIOS[zona] || zona } : null
 
   const bits = v.getUint8(g + D.medallas)
   const medallas = ORDEN_MEDALLAS[juego].map((bit) => !!((bits >> bit) & 1))
+  if (hgss) {
+    const kanto = v.getUint8(g + D.medallasKanto)
+    medallas.push(...MEDALLAS_KANTO.map((bit) => !!((kanto >> bit) & 1)))
+  }
+  const campeon = hgss && !!(v.getUint8(g + D.pasado) & 1)
 
   const equipo = []
   const tam = Math.min(6, v.getUint32(g + D.tamEquipo, true))
   for (let i = 0; i < tam; i++) {
-    const p = leerPokemon(v, g + D.equipo + i * TAM_EQUIPO_MON, true, tablas)
+    const p = leerPokemon(v, g + D.equipo + i * TAM_EQUIPO_MON, true, tablas, huevosRegalo)
     if (p && !p.huevo) equipo.push({ ...p, posicion: i })
   }
 
@@ -330,12 +390,14 @@ export const leerPartidaGen4 = (buffer, tablas) => {
   if (pc) {
     for (let c = 0; c < CAJAS; c++)
       for (let i = 0; i < HUECOS; i++) {
-        const p = leerPokemon(v, pc.o + 4 + (c * HUECOS + i) * TAM_CAJA_MON, false, tablas)
+        const o = hgss ? pc.o + c * CAJA_HGSS + i * TAM_CAJA_MON : pc.o + 4 + (c * HUECOS + i) * TAM_CAJA_MON
+        const p = leerPokemon(v, o, false, tablas, huevosRegalo)
         if (!p) continue
         if (p.huevo) huevos.push({ caja: c + 1, hueco: i + 1 })
         else cajas.push({ ...p, caja: c + 1, hueco: i + 1 })
       }
-    const o = pc.o + 4 + CAJAS * HUECOS * TAM_CAJA_MON
+    // los nombres: tras las cajas (en HGSS, tras la caja abierta y la marca de cajas cambiadas)
+    const o = hgss ? pc.o + CAJAS * CAJA_HGSS + 8 : pc.o + 4 + CAJAS * HUECOS * TAM_CAJA_MON
     for (let c = 0; c < CAJAS; c++) nombresCajas.push(texto(v, o + c * 40, 20, tablas.caracteres) || `CAJA ${c + 1}`)
   }
 
@@ -345,5 +407,5 @@ export const leerPartidaGen4 = (buffer, tablas) => {
   const especieInicial = numeroInicial ? tablas.especies[numeroInicial]?.p : null
   const inicial = especieInicial ? { especie: especieInicial, lugar: D.lugarInicial, otid: v.getUint32(g + D.id, true) } : null
 
-  return { gen: 4, juego, entrenador, ubicacion, medallas, campeon: false, equipo, cajas, huevos, nombresCajas, inicial }
+  return { gen: 4, juego, entrenador, ubicacion, medallas, campeon, equipo, cajas, huevos, nombresCajas, inicial }
 }

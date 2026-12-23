@@ -34,7 +34,7 @@
   let vigilando = false
   let entrada
 
-  const JUEGOS = { esmeralda: 'Esmeralda', rz: 'Rubí / Zafiro', rfvh: 'RojoFuego / VerdeHoja', dp: 'Diamante / Perla', pt: 'Platino' }
+  const JUEGOS = { esmeralda: 'Esmeralda', rz: 'Rubí / Zafiro', rfvh: 'RojoFuego / VerdeHoja', dp: 'Diamante / Perla', pt: 'Platino', hgss: 'HeartGold / SoulSilver' }
 
   onMount(async () => {
     partida = partidaActiva()
@@ -179,8 +179,8 @@
       <h1>{es ? 'Partida del emulador' : 'Emulator save'}</h1>
       <p>
         {es
-          ? 'Importa el archivo .sav de tu emulador para traer tu equipo y tus cajas con niveles, movimientos, naturalezas e IVs. Funciona con Rubí, Zafiro, Esmeralda, RojoFuego y VerdeHoja (y los ROM hacks que mantienen su formato), y con Diamante, Perla y Platino (en DeSmuME, el .dsv de la carpeta Battery).'
-          : 'Import your emulator .sav to bring in your team and boxes with levels, moves, natures and IVs. Works with Ruby, Sapphire, Emerald, FireRed and LeafGreen (and ROM hacks that keep their format), and with Diamond, Pearl and Platinum (in DeSmuME, the .dsv in the Battery folder).'}
+          ? 'Importa el archivo .sav de tu emulador para traer tu equipo y tus cajas con niveles, movimientos, naturalezas e IVs. Funciona con Rubí, Zafiro, Esmeralda, RojoFuego y VerdeHoja (y los ROM hacks que mantienen su formato), y con Diamante, Perla, Platino, HeartGold y SoulSilver (en DeSmuME, el .dsv de la carpeta Battery).'
+          : 'Import your emulator .sav to bring in your team and boxes with levels, moves, natures and IVs. Works with Ruby, Sapphire, Emerald, FireRed and LeafGreen (and ROM hacks that keep their format), and with Diamond, Pearl, Platinum, HeartGold and SoulSilver (in DeSmuME, the .dsv in the Battery folder).'}
       </p>
       {#if !partida}
         <p class="lx-error">{es ? 'Primero carga o crea una partida en Lockedex.' : 'Load or create a run in Lockedex first.'}</p>

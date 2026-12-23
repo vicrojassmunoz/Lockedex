@@ -14,6 +14,10 @@ const ALIAS = {
   'Ruin Maniac Cave': ["Ruin Maniac's Cave"],
   'Maniac Tunnel': ["Ruin Maniac's Tunnel"],
   'Route 219': ['Routes 219'],
+  // HeartGold y SoulSilver
+  'Team Rocket HQ': ['Rocket Hideout'],
+  'Mt. Silver Cave': ['Mt. Silver'],
+  'Goldenrod Tunnel': ['Goldenrod City'],
   'Magma Hideout': ['Team Magma Hideout'],
   'Aqua Hideout': ['Team Aqua Hideout'],
   // Islas Sete (RojoFuego y VerdeHoja)

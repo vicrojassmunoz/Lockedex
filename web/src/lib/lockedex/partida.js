@@ -69,8 +69,8 @@ export const nivelMaximo = (jefe) => {
 }
 
 // Medallas de la partida del emulador (.sav importado o vinculado) si es del mismo juego que la run.
-// Solo los juegos originales (3.ª gen, Diamante, Perla y Platino): los hacks pueden mover las banderas de sitio.
-export const SAV_DE_JUEGO = { fr: 'rfvh', lg: 'rfvh', em: 'esmeralda', ruby: 'rz', saph: 'rz', d: 'dp', p: 'dp', pt: 'pt' }
+// Solo los juegos originales (3.ª gen y 4.ª gen): los hacks pueden mover las banderas de sitio.
+export const SAV_DE_JUEGO = { fr: 'rfvh', lg: 'rfvh', em: 'esmeralda', ruby: 'rz', saph: 'rz', d: 'dp', p: 'dp', pt: 'pt', hg: 'hgss', ss: 'hgss' }
 const medallasDelSav = (partida) => {
   if (typeof window === 'undefined' || !partida?.id) return null
   const esperado = SAV_DE_JUEGO[partida.juego]
@@ -144,7 +144,11 @@ export const resumirPartida = (partida, rutas = []) => {
   // Sabrina es la 6 aunque en la lista vaya antes que Koga, la 5)
   const delSav = (j) => {
     if (!sav) return false
-    if (j.group === 'gym-leader') return /^[1-8]$/.test(String(j.value)) && !!sav.medallas[+j.value - 1]
+    if (j.group === 'gym-leader') {
+      // los de Kanto en HeartGold y SoulSilver van tras los ocho de Johto («k1» → novena)
+      const [, kanto, n] = String(j.value).match(/^(k?)([1-8])$/) || []
+      return !!n && !!sav.medallas[+n - 1 + (kanto ? 8 : 0)]
+    }
     if (j.group === 'elite-four') return sav.campeon
     return false
   }
