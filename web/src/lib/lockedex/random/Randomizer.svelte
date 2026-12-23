@@ -144,7 +144,7 @@
   // (reactivo: en DS los objetos de inicio van a la mochila)
   $: NOMBRE_MEJORA = {
     mtInfinitas: ['MT infinitas', 'infinite TMs'],
-    pcObjetos: esDS ? ['Repelentes y Ultra Balls en la mochila', 'Repels and Ultra Balls in the bag'] : ['Repelentes y Ultra Balls en el PC', 'Repels and Ultra Balls in the PC'],
+    pcObjetos: esDS ? ['Repelentes y Veloz Balls en la mochila', 'Repels and Quick Balls in the bag'] : ['Repelentes y Ultra Balls en el PC', 'Repels and Ultra Balls in the PC'],
     pcCaramelos: esDS ? ['Caramelos Raros en la mochila', 'Rare Candies in the bag'] : ['Caramelos Raros en el PC', 'Rare Candies in the PC'],
     recordador: ['recordador de movimientos gratis', 'free move reminder'],
     textoInstantaneo: ['texto instantáneo', 'instant text'],
@@ -996,7 +996,7 @@
             opciones={SI_NO}
             bind:value={ajustes.mejoras.pcObjetos}
             disabled={!hayMejoras.pcObjetos}
-            ayuda={!hayMejoras.pcObjetos ? noDisponible : esDS ? t('999 Repelentes Máximos y 999 Ultra Balls en la mochila al empezar una partida nueva.', '999 Max Repels and 999 Ultra Balls in your bag when you start a new game.') : t('999 Repelentes Máximos y 999 Ultra Balls en tu PC al empezar una partida nueva.', '999 Max Repels and 999 Ultra Balls in your PC when you start a new game.')} />
+            ayuda={!hayMejoras.pcObjetos ? noDisponible : esDS ? t('999 Repelentes Máximos y 999 Veloz Balls en la mochila al empezar una partida nueva.', '999 Max Repels and 999 Quick Balls in your bag when you start a new game.') : t('999 Repelentes Máximos y 999 Ultra Balls en tu PC al empezar una partida nueva.', '999 Max Repels and 999 Ultra Balls in your PC when you start a new game.')} />
           <Opcion
             etiqueta={esDS ? t('Caramelos Raros en la mochila', 'Rare Candies in the bag') : t('Caramelos Raros en el PC', 'Rare Candies in the PC')}
             opciones={SI_NO}

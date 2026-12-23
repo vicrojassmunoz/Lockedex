@@ -2046,7 +2046,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
 
   // --- Mochila inicial: la ÚLTIMA fase que toca el NARC de guiones (parte del que ya haya en `cambiados`) ---
   if (mej.pcObjetos || mej.pcCaramelos || mej.recordador) {
-    const objetos = [...(mej.pcObjetos ? [[OBJETOS_MOCHILA_DS.repelenteMaximo, 999], [OBJETOS_MOCHILA_DS.ultraBall, 999]] : []), ...(mej.pcCaramelos ? [[OBJETOS_MOCHILA_DS.carameloRaro, 999]] : []), ...(mej.recordador ? [[OBJETOS_MOCHILA_DS.escamaCorazon, 999]] : [])]
+    const objetos = [...(mej.pcObjetos ? [[OBJETOS_MOCHILA_DS.repelenteMaximo, 999], [OBJETOS_MOCHILA_DS.velozBall, 999]] : []), ...(mej.pcCaramelos ? [[OBJETOS_MOCHILA_DS.carameloRaro, 999]] : []), ...(mej.recordador ? [[OBJETOS_MOCHILA_DS.escamaCorazon, 999]] : [])]
     try {
       if (!an.mochila) throw new Error('sin hallazgo')
       aplicarMochilaInicialDS(nds, an, an.mochila, objetos, cambiados, { idioma: an.juego.idioma, caracteres: datos?.caracteres })
@@ -2180,7 +2180,7 @@ export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, n
   if (r.mejoras && Object.keys(r.mejoras).length) {
     const NOMBRES = {
       mtInfinitas: tx('MT infinitas', 'infinite TMs'),
-      pcObjetos: tx('999 Repelentes Máximos y 999 Ultra Balls en la mochila al empezar', '999 Max Repels and 999 Ultra Balls in the bag at the start'),
+      pcObjetos: tx('999 Repelentes Máximos y 999 Veloz Balls en la mochila al empezar', '999 Max Repels and 999 Quick Balls in the bag at the start'),
       pcCaramelos: tx('999 Caramelos Raros en la mochila al empezar', '999 Rare Candies in the bag at the start'),
       recordador: tx('Escamas Corazón para el recordador de movimientos', 'Heart Scales for the move reminder'),
       textoInstantaneo: tx('texto instantáneo', 'instant text'),
