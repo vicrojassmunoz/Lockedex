@@ -10,6 +10,7 @@
   import { semillaNueva } from './azar.js'
   import { leerRandom, guardarRandom, borrarRandom, emparejarJefes, leerMejoras, guardarMejoras, borrarMejoras } from './registro.js'
   import { esRomDS, analizarDS, aleatorizarDS, crearRomMejorasDS, mejorasDisponiblesDS, mejorasPosiblesDS, entrenadoresOriginalesDS, usarZonasDeLaApp, registroEnTextoDS } from './aleatorizarDS.js'
+  import { soloHGSS } from './hgssDS.js'
   import { zonaDeLaLista } from '../lugares.js'
   import { leerPartida, cargarLiga, cargarRutas } from '../partida.js'
   import { leerSavGuardado, vincularSav } from '../equipo.js'
@@ -94,9 +95,11 @@
     try {
       if (esRomDS(r.datos)) {
         const [g4, pt] = await Promise.all([cargar('gen4.json'), cargar('random-pt.json')])
-        const an = analizarDS(r.datos, { mapasDP: g4?.mapasDP, lugares: g4?.lugares, pt })
+        const an = analizarDS(r.datos, { mapasDP: g4?.mapasDP, lugares: g4?.lugares, mapasHG: g4?.mapasHG, lugaresHG: g4?.lugaresHG, pt })
         // con la forma del análisis de GBA que usa la pantalla (lo que no hay en DS, sin poner: esas secciones no salen)
-        analisis = { ...an, juego: { ...an.juego, compatible: true }, base: true, evoluciones: true, aprendizaje: true, compatMT: an.mt ? true : null, libre: { inicio: 0, fin: 0 }, objetosOcultos: an.ocultos ? { length: an.ocultos.n } : null, regalos: an.regalos }
+        // (en HGSS, las evoluciones y los movimientos todavía no se cambian)
+        const hgss = an.juego.familia === 'hgss'
+        analisis = { ...an, juego: { ...an.juego, compatible: true }, base: true, evoluciones: hgss ? null : true, aprendizaje: hgss ? null : true, compatMT: an.mt ? true : null, libre: { inicio: 0, fin: 0 }, objetosOcultos: an.ocultos ? { length: an.ocultos.n } : null, regalos: an.regalos }
       } else analisis = analizarRom(r.datos)
     } catch (e) {
       analisis = { juego: null, problemas: [String(e?.message || e)] }
@@ -108,18 +111,22 @@
   // `mejorasPosiblesDS`. Los ajustes de la ventana no se tocan (al elegir después otra ROM siguen como estaban), pero
   // lo guardado en la run dice lo que de verdad cambió (y «Usar su semilla» dará la misma ROM cuando se puedan
   // cambiar)
-  const soloDS = (aj) => ({
-    ...aj,
-    tutores: { ...aj.tutores, modo: 'mantener' },
-    objetosSuelo: { ...aj.objetosSuelo, pc: false }
-  })
+  const soloDS = (aj, hgss = esHGSS) =>
+    hgss
+      ? soloHGSS(aj)
+      : {
+          ...aj,
+          tutores: { ...aj.tutores, modo: 'mantener' },
+          objetosSuelo: { ...aj.objetosSuelo, pc: false }
+        }
   $: esDS = analisis?.formato === 'nds'
   $: esPt = analisis?.juego?.familia === 'pt'
+  $: esHGSS = analisis?.juego?.familia === 'hgss'
   // El juego del que habla la ventana: el de la ROM elegida o, sin ROM, el de la run
   // (con una ROM o una run de otro juego, sin inventar: «DS» o nada)
   $: titulo = analisis
-    ? esPt ? t('Platino', 'Platinum') : esDS ? (analisis.juego?.familia === 'dp' ? t('Diamante y Perla', 'Diamond and Pearl') : 'DS') : t('3.ª gen', 'Gen 3')
-    : juegoRun === 'pt' ? t('Platino', 'Platinum') : ['d', 'p'].includes(juegoRun) ? t('Diamante y Perla', 'Diamond and Pearl') : ['ruby', 'saph', 'em', 'fr', 'lg'].includes(juegoRun) ? t('3.ª gen', 'Gen 3') : ''
+    ? esPt ? t('Platino', 'Platinum') : esHGSS ? t('HeartGold y SoulSilver', 'HeartGold and SoulSilver') : esDS ? (analisis.juego?.familia === 'dp' ? t('Diamante y Perla', 'Diamond and Pearl') : 'DS') : t('3.ª gen', 'Gen 3')
+    : juegoRun === 'pt' ? t('Platino', 'Platinum') : ['hg', 'ss'].includes(juegoRun) ? t('HeartGold y SoulSilver', 'HeartGold and SoulSilver') : ['d', 'p'].includes(juegoRun) ? t('Diamante y Perla', 'Diamond and Pearl') : ['ruby', 'saph', 'em', 'fr', 'lg'].includes(juegoRun) ? t('3.ª gen', 'Gen 3') : ''
 
   $: juegoRun = partida?.juego
   $: coincide = !!(analisis?.juego?.clave && juegoRun && analisis.juego.clave === juegoRun)
@@ -129,7 +136,7 @@
   // lo que de verdad se va a crear
   $: efectivos = conAzar ? ajustes : sinAleatorizar(ajustes)
   // lo que de verdad llega al motor (en DS, sin lo que aún no cambia)
-  $: motor = esDS ? soloDS(efectivos) : efectivos
+  $: motor = esDS ? soloDS(efectivos, esHGSS) : efectivos
   $: sinAzar = soloMejoras(motor)
   // sin nada que sortear y sin ninguna mejora que esta ROM admita, no habría nada que cambiar
   $: nada = !!analisis && sinSorteo(motor) && !soloMejoras(esDS ? mejorasPosiblesDS(motor, analisis) : mejorasPosibles(efectivos, analisis))
@@ -151,7 +158,7 @@
     capturas: ['capturas más fáciles', 'easier catching']
   }
   const nombresMejoras = (claves) => claves.map((k) => t(...NOMBRE_MEJORA[k])).join(', ')
-  $: cambiaDatos = ['tipos', 'habilidades', 'movimientos'].some((k) => efectivos[k].modo !== 'mantener')
+  $: cambiaDatos = ['tipos', 'habilidades', 'movimientos'].some((k) => motor[k].modo !== 'mantener')
 
   const ENCONTRADO = [
     ['salvajes', 'Pokémon salvajes', 'Wild Pokémon', (a) => (a.salvajes ? `${a.salvajes.cabeceras.length} ${t('zonas', 'areas')}` : null)],
@@ -185,7 +192,9 @@
     ['regalos', 'Objetos que dan los personajes', 'NPC item gifts', (a) => (a.regalos ? `${a.regalos.length}` : null)],
     ['capturas', 'Ratio de captura', 'Catch rate', () => '✓']
   ]
-  $: listaEncontrado = esPt ? [...ENCONTRADO_DS, ['tiendas', 'Tiendas', 'Shops', (a) => (a.tiendas ? '✓' : null)]] : esDS ? ENCONTRADO_DS : ENCONTRADO
+  // en HGSS, solo lo que ya se puede cambiar
+  const EN_HGSS = ['salvajes', 'iniciales', 'entrenadores', 'capturas']
+  $: listaEncontrado = esPt ? [...ENCONTRADO_DS, ['tiendas', 'Tiendas', 'Shops', (a) => (a.tiendas ? '✓' : null)]] : esHGSS ? ENCONTRADO_DS.filter(([k]) => EN_HGSS.includes(k)) : esDS ? ENCONTRADO_DS : ENCONTRADO
   const marca = (v) => (v === 'na' ? '–' : v ? '✓' : '✗')
   const detalle = (v) => (v === 'na' ? t('no tiene', 'none') : v && v !== '✓' ? v : '')
 
@@ -526,7 +535,7 @@
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''
   }
   // en DS, el menú resume lo que de verdad va a cambiar
-  $: a = esDS ? soloDS(ajustes) : ajustes
+  $: a = esDS ? soloDS(ajustes, esHGSS) : ajustes
   $: secciones = analisis
     ? [
         {
@@ -550,7 +559,7 @@
         {
           id: 'especies',
           nombre: t('Especies', 'Species'),
-          hay: analisis.base !== null,
+          hay: analisis.base !== null && !esHGSS,
           cambia: a.tipos.modo !== 'mantener' || a.habilidades.modo !== 'mantener' || a.evoluciones.imposibles,
           resumen: juntar(a.tipos.modo !== 'mantener' && t('tipos', 'types'), a.habilidades.modo !== 'mantener' && t('habilidades', 'abilities'), a.evoluciones.imposibles && t('evoluciones', 'evolutions')) || IGUAL
         },
@@ -573,7 +582,7 @@
     : []
   $: actual = secciones.find((x) => x.id === seccion)
   // por qué una mejora está apagada: otro juego o, en RojoFuego y VerdeHoja, una ROM que no es la de siempre
-  $: noDisponible = analisis?.juego?.familia === 'frlg' || esDS ? t('No la puedo poner en esta ROM: puede que ya la lleve. Elige tu ROM original.', 'I cannot add it to this ROM: it may already have it. Choose your original ROM.') : t('De momento, solo en RojoFuego y VerdeHoja.', 'FireRed and LeafGreen only for now.')
+  $: noDisponible = esHGSS ? t('Todavía no en HeartGold y SoulSilver.', 'Not on HeartGold and SoulSilver yet.') : analisis?.juego?.familia === 'frlg' || esDS ? t('No la puedo poner en esta ROM: puede que ya la lleve. Elige tu ROM original.', 'I cannot add it to this ROM: it may already have it. Choose your original ROM.') : t('De momento, solo en RojoFuego y VerdeHoja.', 'FireRed and LeafGreen only for now.')
   $: puestas = [...Object.keys(ajustes.mejoras).filter((k) => ajustes.mejoras[k] && hayMejoras[k]), ...(ajustes.capturas.modo !== 'mantener' ? ['capturas'] : [])]
 
   // Ajustes rápidos: puntos de partida que luego se pueden retocar
@@ -640,6 +649,11 @@
       }
     }
   ]
+  // En HGSS los ajustes rápidos solo aplican salvajes, iniciales, entrenadores y capturas: que digan eso
+  const AYUDA_HGSS = {
+    randomlocke: t('Salvajes (con objeto), iniciales y entrenadores al azar; los líderes con su tipo y un poco más fuertes. En HeartGold y SoulSilver, lo demás todavía no se cambia.', 'Random wild Pokémon (holding items), starters and trainers; leaders keep their type and are a bit stronger. On HeartGold and SoulSilver, the rest cannot be changed yet.'),
+    caos: t('Salvajes por zona, iniciales y entrenadores al azar; jefes de otro tipo y con un Pokémon de más. En HeartGold y SoulSilver, lo demás todavía no se cambia.', 'Random wild Pokémon per area, starters and trainers; bosses of another type with an extra Pokémon. On HeartGold and SoulSilver, the rest cannot be changed yet.')
+  }
   let rapido = ''
   let rapidoTexto = ''
   let temporizadorRapido
@@ -880,7 +894,7 @@
       </svg>
       <div class="lx-rnd-inicio-texto">
         <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
-        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante y Perla (todo menos la Poción del PC y Dialga y Palkia) y Platino (todo menos la Poción del PC y los Pokémon que vagan). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond and Pearl (everything except the PC Potion and Dialga and Palkia) and Platinum (everything except the PC Potion and roaming Pokémon). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante y Perla (todo menos la Poción del PC y Dialga y Palkia), Platino (todo menos la Poción del PC y los Pokémon que vagan) y HeartGold y SoulSilver (de momento, salvajes, iniciales, entrenadores y capturas). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond and Pearl (everything except the PC Potion and Dialga and Palkia), Platinum (everything except the PC Potion and roaming Pokémon) and HeartGold and SoulSilver (for now, wild, starters, trainers and catching). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
           <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba o .nds)…', 'Choose ROM (.gba or .nds)…')}</button>
           {#if rom}<small>{rom.nombre}</small>{/if}
@@ -936,7 +950,7 @@
         {t('Mejoras', 'Improvements')} <small>{puestas.length || t('ninguna', 'none')}</small>
       </button>
       <button role="tab" aria-selected={bloque === 'dificultad'} class:lx-on={bloque === 'dificultad'} on:click={() => (bloque = 'dificultad')}>
-        {t('Dificultad', 'Difficulty')} <small>{hayDificultad(efectivos) ? t('sí', 'yes') : t('no', 'no')}</small>
+        {t('Dificultad', 'Difficulty')} <small>{hayDificultad(motor) ? t('sí', 'yes') : t('no', 'no')}</small>
       </button>
       <button role="tab" aria-selected={bloque === 'aleatorizar'} class:lx-on={bloque === 'aleatorizar'} on:click={() => (bloque = 'aleatorizar')}>
         {t('Aleatorizar', 'Randomize')} <small>{conAzar ? t('sí', 'yes') : t('no', 'no')}</small>
@@ -947,7 +961,7 @@
       <span>{t('Empezar desde', 'Start from')}</span>
       {#if bloque === 'aleatorizar'}
         {#each RAPIDOS as r}
-          <button class:lx-on={rapido === r.id} title={r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
+          <button class:lx-on={rapido === r.id} title={(esHGSS && AYUDA_HGSS[r.id]) || r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
         {/each}
       {:else if bloque === 'mejoras'}
         <button on:click={() => todasLasMejoras(true)}>{t('Todas', 'All')}</button>
@@ -1015,7 +1029,7 @@
             opciones={SI_NO}
             bind:value={ajustes.mejoras.mochila999}
             disabled={!hayMejoras.mochila999}
-            ayuda={hayMejoras.mochila999 ? t('La mochila admite 999 de cada objeto en un hueco, en vez de 99. Vale para tu partida de siempre: los montones que ya tengas se juntan metiéndolos en el PC y sacándolos. La tienda vende de 99 en 99.', 'The bag holds 999 of each item per slot instead of 99. Works with your current save: deposit your existing stacks in the PC and withdraw them to merge. The shop still sells up to 99 at a time.') : esDS || analisis?.juego?.familia === 'frlg' ? t('Este juego ya admite 999 por hueco.', 'This game already holds 999 per slot.') : noDisponible} />
+            ayuda={hayMejoras.mochila999 ? t('La mochila admite 999 de cada objeto en un hueco, en vez de 99. Vale para tu partida de siempre: los montones que ya tengas se juntan metiéndolos en el PC y sacándolos. La tienda vende de 99 en 99.', 'The bag holds 999 of each item per slot instead of 99. Works with your current save: deposit your existing stacks in the PC and withdraw them to merge. The shop still sells up to 99 at a time.') : (esDS && !esHGSS) || analisis?.juego?.familia === 'frlg' ? t('Este juego ya admite 999 por hueco.', 'This game already holds 999 per slot.') : noDisponible} />
           <Opcion
             etiqueta={t('Más variocolores', 'More shinies')}
             opciones={[
@@ -1091,19 +1105,19 @@
               ['mejor', t('Lo mejor', 'The best'), t('Lo mismo, sin tope de potencia en ningún jefe.', 'The same, with no power cap for any boss.')]
             ]}
             bind:value={ajustes.entrenadores.mejorMoveset}
-            disabled={!analisis?.entrenadores || !analisis?.libre}
-            ayuda={esDS ? t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. En DS se eligen entre los de nivel, las MT, los de tutor (Platino) y los de huevo.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. On DS they are picked among level-up, TM, tutor (Platinum) and egg moves.') : t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. Los equipos se copian al espacio libre de la ROM.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. Teams are copied to the ROM free space.')} />
+            disabled={!analisis?.entrenadores || !analisis?.libre || esHGSS}
+            ayuda={esHGSS ? t('Todavía no en HeartGold y SoulSilver.', 'Not on HeartGold and SoulSilver yet.') : esDS ? t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. En DS se eligen entre los de nivel, las MT, los de tutor (Platino) y los de huevo.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. On DS they are picked among level-up, TM, tutor (Platinum) and egg moves.') : t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. Los equipos se copian al espacio libre de la ROM.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. Teams are copied to the ROM free space.')} />
           <Opcion
             etiqueta={t('Mejor moveset: a quién', 'Best moveset: who')}
             opciones={[[false, t('Solo los jefes', 'Bosses only')], [true, t('Todos los entrenadores', 'All trainers')]]}
             bind:value={ajustes.entrenadores.mejorMovsTodos}
-            disabled={!analisis?.entrenadores || !analisis?.libre || ajustes.entrenadores.mejorMoveset === 'no'}
+            disabled={!analisis?.entrenadores || !analisis?.libre || esHGSS || ajustes.entrenadores.mejorMoveset === 'no'}
             ayuda={t('Con «Todos», cada entrenador de la ROM lleva sus mejores ataques (con el tope de las medallas, si lo elegiste).' + (esDS ? '' : ' Ocupa más espacio libre de la ROM.'), 'With “All”, every trainer in the ROM gets their best moves (with the badge cap, if chosen).' + (esDS ? '' : ' Uses more free ROM space.'))} />
           <Opcion
             etiqueta={t('Mejor moveset: de dónde', 'Best moveset: from')}
             opciones={[[false, t('Todo lo que aprende', 'Everything it learns')], [true, t('Solo por nivel', 'Level-up only')]]}
             bind:value={ajustes.entrenadores.mejorMovsSoloNivel}
-            disabled={!analisis?.entrenadores || !analisis?.libre || ajustes.entrenadores.mejorMoveset === 'no'}
+            disabled={!analisis?.entrenadores || !analisis?.libre || esHGSS || ajustes.entrenadores.mejorMoveset === 'no'}
             ayuda={t('«Solo por nivel» elige entre los movimientos que aprende subiendo de nivel, como en el juego original, sin MT, tutor ni huevo.', '“Level-up only” picks among the moves it learns by levelling up, as in the original game, without TMs, tutors or egg moves.')} />
           <Opcion
             etiqueta={t('Objetos equipados', 'Held items')}
@@ -1149,14 +1163,14 @@
         {#each secciones as sec}
           <button class:lx-sel={seccion === sec.id} class:lx-cambia={sec.hay && sec.cambia} disabled={!sec.hay} aria-current={seccion === sec.id ? 'true' : undefined} on:click={() => (seccion = sec.id)}>
             <span>{sec.nombre}</span>
-            <small>{sec.hay ? sec.resumen : sec.falta ? sec.falta : esPt ? t('Todavía no en Platino', 'Not on Platinum yet') : esDS ? t('Aún no en DS', 'Not on DS yet') : t('No está en la ROM', 'Not in this ROM')}</small>
+            <small>{sec.hay ? sec.resumen : sec.falta ? sec.falta : esHGSS ? t('Aún no en HGSS', 'Not on HGSS yet') : esPt ? t('Todavía no en Platino', 'Not on Platinum yet') : esDS ? t('Aún no en DS', 'Not on DS yet') : t('No está en la ROM', 'Not in this ROM')}</small>
           </button>
         {/each}
       </nav>
 
       <div class="lx-rnd-panel">
         {#if actual && !actual.hay}
-          <p class="lx-rnd-nota">{esPt ? t('En Platino esto todavía no se puede cambiar.', 'This cannot be changed in Platinum yet.') : esDS ? t('En Diamante y Perla esto todavía no se puede cambiar.', 'This cannot be changed in Diamond and Pearl yet.') : t('Esto no lo he encontrado en tu ROM.', 'I could not find this in your ROM.')}</p>
+          <p class="lx-rnd-nota">{esHGSS ? t('En HeartGold y SoulSilver esto todavía no se puede cambiar.', 'This cannot be changed in HeartGold and SoulSilver yet.') : esPt ? t('En Platino esto todavía no se puede cambiar.', 'This cannot be changed in Platinum yet.') : esDS ? t('En Diamante y Perla esto todavía no se puede cambiar.', 'This cannot be changed in Diamond and Pearl yet.') : t('Esto no lo he encontrado en tu ROM.', 'I could not find this in your ROM.')}</p>
         {:else if seccion === 'salvajes'}
           <h3>{t('Pokémon salvajes', 'Wild Pokémon')}</h3>
           <Opcion
@@ -1215,6 +1229,9 @@
                   ? t('Mesprit, Cresselia, Moltres, Zapdos y Articuno pasan a ser otros (que no salgan en la hierba), y el Bidoof de la demostración de captura también cambia. En los lagos y en las escenas seguirás viendo a los de siempre. Mesprit, Uxie, Azelf y Giratina se apuntan como vistos al echar a volar el primero, para la Pokédex. No lo cambies a mitad de partida si ya los has soltado.', 'Mesprit, Cresselia, Moltres, Zapdos and Articuno become others (ones that do not appear in the grass), and the catching demo Bidoof changes too. Lakes and cutscenes still show the original ones. Mesprit, Uxie, Azelf and Giratina are marked as seen when the first one flies off, for the Pokédex. Do not change this mid-game once they are roaming.')
                   : t('El de la Columna Lanza, Mesprit, Cresselia y el Bidoof de la demostración de captura pasan a ser otros. No lo cambies a mitad de partida si ya vagan.', 'The Spear Pillar one, Mesprit, Cresselia and the catching demo Bidoof become others. Do not change this mid-game once they are roaming.')} />
             {/if}
+          {/if}
+          {#if esHGSS}
+            <p class="lx-rnd-nota">{t('En HeartGold y SoulSilver cambian la hierba, el surf, las cañas, Golpe Roca, Golpe Cabeza y el Concurso de Bichos. El Safari, los que vagan, los regalos y los fijos siguen como siempre.', 'In HeartGold and SoulSilver grass, surf, rods, Rock Smash, Headbutt and the Bug Contest change. The Safari Zone, roamers, gifts and static Pokémon stay as usual.')}</p>
           {/if}
           {#if esPt}
             <p class="lx-rnd-nota">{t('En Platino no cambian todavía los árboles de miel, los diarios del Gran Pantano y del Jardín Trofeo ni los Feebas.', 'On Platinum, Honey Trees, the Great Marsh and Trophy Garden dailies and Feebas are not changed yet.')}</p>

@@ -41,7 +41,10 @@ export const CLASES = {
   // Diamante y Perla (aleatorizarDS.js)
   dp: { lider: [62, 64, 74, 75, 76, 77, 78, 79], altoMando: [65, 66, 67, 68], campeon: [69], importante: [63, 72, 86, 87, 88, 95, 96] },
   // Platino: los mismos números (pret/pokeplatinum, generated/trainer_classes.txt)
-  pt: { lider: [62, 64, 74, 75, 76, 77, 78, 79], altoMando: [65, 66, 67, 68], campeon: [69], importante: [63, 72, 86, 87, 88, 95, 96] }
+  pt: { lider: [62, 64, 74, 75, 76, 77, 78, 79], altoMando: [65, 66, 67, 68], campeon: [69], importante: [63, 72, 86, 87, 88, 95, 96] },
+  // HeartGold y SoulSilver (pret/pokeheartgold, trainer_class.h). Además de los del motor (hgssDS.js), Eusine, Elder Li
+  // y las Kimono, que también son jefes de Lockedex
+  hgss: { lider: [66, 67, 70, 72, 73, 74, 75, 76, 98, 103, 104, 105, 106, 107, 108, 110], altoMando: [87, 88, 89, 112], campeon: [86, 109], importante: [23, 119, 124, 114, 116, 117, 118, 120, 111, 47] }
 }
 
 // Especies internas: 1–251 como en la Pokédex nacional, 252–276 vacías y 277–411 las de Hoenn

@@ -1,4 +1,4 @@
-// Randomizer de Diamante, Perla y Platino (4.ª gen, NDS). Trabaja sobre una copia de la ROM: desmonta los paquetes
+// Randomizer de Diamante, Perla, Platino, HeartGold y SoulSilver (4.ª gen, NDS; lo propio de estos dos, en hgssDS.js). Trabaja sobre una copia de la ROM: desmonta los paquetes
 // NARC que cambia (salvajes, entrenadores, estadísticas base, evoluciones), los vuelve a montar y monta la ROM
 // con ellos (nds.js). Los iniciales se cambian en los dos overlays donde están (el que te los da y la
 // animación del título); el maletín dibuja los suyos con números calculados en el código, así que ese trozo se
@@ -40,6 +40,7 @@ import { buscarGastoMTDS, aplicarMTInfinitasDS } from './mtDS.js'
 import { HUECOS_VAGANTES, buscarVagantesDS, aplicarVagantesDS, buscarNombresInicialDS, aplicarNombresInicialDS, buscarDemoDS, aplicarDemoDS, buscarCuevaVerazDS, marcarVistosDS, enseniarAntesDS } from './codigoDS.js'
 import { buscarMochilaInicialDS, aplicarMochilaInicialDS, OBJETOS_MOCHILA_DS } from './mochilaDS.js'
 import { actualizarMovimientosDS, RUTA_WAZA } from './movimientosDS.js'
+import { JUEGOS_HGSS, CLASES_HGSS, TIPO_JEFE_HGSS, SIN_NOMBRE_HGSS, INICIALES_HGSS, soloHGSS, analizarHGSS, ponerInicialesHGSS, salvajesHGSS, textosInicialesHGSS } from './hgssDS.js'
 import { SUPERGUARDA, HABILIDADES_MALAS, HABILIDADES_TRAMPA, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
 
 const NUM_ESPECIES = 494 // 1–493
@@ -180,6 +181,18 @@ const FAMILIAS = {
     bancos: { nombres: 412, categorias: 711, escena: 360, entrenadores: 618 },
     // los que luchan a tu lado (Cintia aparte: es la campeona): Malta, Quinoa, Bulgur… se quedan su nombre
     sinNombre: [90, 91, 92, 93, 94]
+  },
+  // HeartGold y SoulSilver (hgssDS.js): trpoke como el de Platino, con el sexo y la habilidad forzados en el 2.º byte
+  hgss: {
+    tamMiembro: [8, 16, 10, 18],
+    sello: true,
+    fuerzaSexo: true,
+    bancos: null,
+    sinNombre: SIN_NOMBRE_HGSS,
+    clases: CLASES_HGSS,
+    tipoJefe: TIPO_JEFE_HGSS,
+    contrapartes: [],
+    iniciales: INICIALES_HGSS
   }
 }
 const IDIOMAS = { E: 'en', S: 'es', F: 'fr', D: 'de', I: 'it', J: 'ja', K: 'ko' }
@@ -435,15 +448,14 @@ function textosMaletin(msg, iniciales, tipoDe, bancos) {
 export const analizarDS = (datosRom, datos = {}) => {
   const nds = leerNDS(datosRom)
   const codigo = nds.cabecera.codigo
+  const hg = JUEGOS_HGSS[codigo.slice(0, 3)]
   const j = JUEGOS_DS[codigo.slice(0, 3)]
-  if (!j) {
-    throw new Error(
-      /^IP[KG]/.test(codigo)
-        ? tx('De momento el Randomizer de DS es solo para Diamante, Perla y Platino (HeartGold y SoulSilver, más adelante).', 'For now the DS Randomizer only supports Diamond, Pearl and Platinum (HeartGold and SoulSilver, later).')
-        : tx('No es una ROM de Pokémon Diamante, Perla o Platino.', 'This is not a Pokémon Diamond, Pearl or Platinum ROM.')
-    )
+  if (!j && !hg) throw new Error(tx('No es una ROM de Pokémon Diamante, Perla, Platino, HeartGold o SoulSilver.', 'This is not a Pokémon Diamond, Pearl, Platinum, HeartGold or SoulSilver ROM.'))
+  if (codigo[3] === 'J' || codigo[3] === 'K') throw new Error(tx('Las ROM japonesas y coreanas de DS no se pueden aleatorizar (de momento).', 'Japanese and Korean DS ROMs cannot be randomized (for now).'))
+  if (hg) {
+    exigirDatos({ 'gen4.json': datos.mapasHG, 'gen4.json:lugares': datos.lugaresHG })
+    return analizarHGSS(nds, datos, IDIOMAS[codigo[3]] || 'en')
   }
-  if (codigo[3] === 'J' || codigo[3] === 'K') throw new Error(tx('Las ROM japonesas y coreanas de Diamante, Perla y Platino no se pueden aleatorizar (de momento).', 'Japanese and Korean Diamond, Pearl and Platinum ROMs cannot be randomized (for now).'))
   exigirDatos(j.familia === 'dp' ? { 'gen4.json': datos.mapasDP, 'gen4.json:lugares': datos.lugares } : { 'random-pt.json': datos.pt?.zonas })
   const F = FAMILIAS[j.familia]
   // lo que se busca por su forma en el ARM9 y en los guiones solo está comprobado en Diamante y Perla
@@ -724,7 +736,12 @@ export const entrenadoresOriginalesDS = (datosRom, an, datos) => {
  * datos = { especies (gen4.json), legendarios (Set de alias), objetosGen4 (número → clave), zonasApp (nombres
  * de las zonas de la run, para el registro) }. Devuelve { rom, registro }.
  */
+const UNOWN = 201
+
 export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
+  // en HGSS, lo que todavía no se cambia queda como está (y así se apunta)
+  const esHGSS = an.juego.familia === 'hgss'
+  if (esHGSS) ajustes = mejorasPosiblesDS(soloHGSS(completarAjustes(ajustes)), an)
   exigirDatos({ 'gen4.json': datos?.especies, 'especies.json': datos?.legendarios, 'movimientos.json': datos?.movimientos, 'objetos-gen4.json': datos?.objetosGen4, 'habilidades.json': datos?.habilidades })
   const nds = leerNDS(datosRom instanceof Uint8Array ? datosRom.slice() : new Uint8Array(datosRom))
   const d = leerDatos(nds, an)
@@ -1067,7 +1084,8 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   }
 
   // --- Iniciales ---
-  let iniciales = [...INICIALES_DP]
+  const INICIALES = F.iniciales || INICIALES_DP
+  let iniciales = [...INICIALES]
   let inicialesTirada = null // el orden de la búsqueda, si luego se le da la vuelta
   if (ajustes.iniciales.modo !== 'mantener') {
     if (!an.iniciales) avisos.push(tx('No encuentro los iniciales en la ROM: se quedan los de siempre.', 'Starters not found in the ROM: they stay the original ones.'))
@@ -1104,6 +1122,28 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       }
       if (!elegidas) elegidas = azar.barajar(candidatas).slice(0, 3)
       iniciales = elegidas
+    }
+    // HGSS: van en el código comprimido (hgssDS.js); si no caben al volver a comprimirlo, los de siempre
+    if (esHGSS && an.iniciales) {
+      const puestos = ponerInicialesHGSS(nds, an.iniciales, iniciales)
+      if (!puestos) {
+        avisos.push(tx('No he podido cambiar los iniciales en esta ROM: se quedan los de siempre.', 'Could not change the starters in this ROM: they stay the original ones.'))
+        iniciales = [...INICIALES]
+        inicialesTirada = null
+      } else {
+        arm9.push([0, puestos.arm9])
+        cambiados.set(puestos.overlay.archivo, puestos.overlay.datos)
+        if (an.comparaInicial?.length) {
+          const guiones = leerNARC(nds.leer(an.guiones))
+          for (const x of an.comparaInicial) pon16(guiones.archivos[x.guion], x.o, iniciales[x.k])
+          cambiados.set(an.guiones, escribirNARC(guiones))
+        } else avisos.push(tx('No encuentro en los guiones dónde se mira tu inicial: tu rival puede llevar el mismo que tú.', 'Cannot find where scripts check your starter: your rival may carry the same one as you.'))
+        const r = textosInicialesHGSS(nds.leer(an.textos), iniciales, (i) => base[i].tipos.map(nombreTipo), an.juego.idioma, datos.caracteres)
+        if (r) cambiados.set(an.textos, r.msg)
+        if (!r) avisos.push(tx('No encuentro los textos de las tres Poké Balls: dirán los nombres de siempre.', 'Poké Ball screen texts not found: they will say the original names.'))
+        else if (r.tipoViejo) avisos.push(tx('En la pantalla de las tres Poké Balls, el tipo que dice el texto puede ser el del inicial de antes.', 'On the Poké Ball screen, the type named in the text may be the original starter’s.'))
+      }
+    } else if (!esHGSS && an.iniciales) {
       const porArchivo = new Map()
       for (const x of an.iniciales) {
         const b = porArchivo.get(x.archivo) || nds.leer(x.archivo)
@@ -1141,11 +1181,14 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   const registroEspeciales = []
   {
     const { modo, sinLegendarios, subirNivel, mismaEtapa } = ajustes.salvajes
-    const destino = pool(sinLegendarios)
+    // En HGSS, Unown no puede salir en sitio de otro: sin los puzles de las Ruinas Alfa no hay combate, y en el Concurso
+    // de Bichos el juego elegiría su letra de una lista vacía (pret/pokeheartgold, encounter_check.c)
+    const destino = esHGSS ? pool(sinLegendarios).filter((i) => i !== UNOWN) : pool(sinLegendarios)
     const mult = 1 + Math.max(0, +subirNivel || 0) / 100
     const azarMismo = crearAzar(`${ajustes.semilla}|mismo`)
+    // «1 a 1» y «por fuerza»: a cada especie de antes, siempre la misma nueva en toda la ROM
     let global = null
-    if (modo === 'unoAuno' || modo === 'fuerza') {
+    const repartir = (originales) => {
       global = new Map()
       const usadas = new Set()
       const barajadas = {}
@@ -1156,8 +1199,6 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         siguiente[c] = (siguiente[c] || 0) + 1
         return barajadas[c][(siguiente[c] - 1) % barajadas[c].length]
       }
-      const originales = new Set()
-      for (const t of d.salvajes.archivos) if (t.length >= TAM_ENCUENTRO) for (const o of huecos) if (u32(t, o) > 0 && u32(t, o) < NUM_ESPECIES) originales.add(u32(t, o))
       for (const o of [...originales].sort((a, b) => a - b)) {
         const n = modo === 'fuerza' ? azar.elegir(parecidas(o, mismaEtapa ? deSuEtapa(o, destino) : destino, usadas)) : turno(o)
         usadas.add(n)
@@ -1173,21 +1214,47 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         global.set(o, otra)
       }
     }
-    d.salvajes.archivos.forEach((t, w) => {
-      if (t.length < TAM_ENCUENTRO) return
+    // La especie nueva de cada una en una tabla («por zona»: la misma dentro de la tabla)
+    const cambiadorDe = () => {
       const local = new Map()
-      const cambiar = (o) => {
-        const orig = u32(t, o)
-        if (!orig || orig >= NUM_ESPECIES) return orig
-        let n = orig
+      return (orig) => {
         if (modo === 'zona') {
           if (!local.has(orig)) {
             const lista = mismaEtapa ? deSuEtapa(orig, destino) : destino
             const sorteada = azar.elegir(lista)
             local.set(orig, sorteada === orig ? otraQueNoSea(orig, lista, null, azarMismo) : sorteada)
           }
-          n = local.get(orig)
-        } else if (global) n = global.get(orig) ?? orig
+          return local.get(orig)
+        }
+        return global ? (global.get(orig) ?? orig) : orig
+      }
+    }
+    if (!esHGSS && (modo === 'unoAuno' || modo === 'fuerza')) {
+      const originales = new Set()
+      for (const t of d.salvajes.archivos) if (t.length >= TAM_ENCUENTRO) for (const o of huecos) if (u32(t, o) > 0 && u32(t, o) < NUM_ESPECIES) originales.add(u32(t, o))
+      repartir(originales)
+    }
+    if (esHGSS) {
+      const r = salvajesHGSS(nds, an, {
+        tablas: d.salvajes.archivos,
+        cambiados,
+        cambiadorDe: modo === 'mantener' ? null : cambiadorDe,
+        originales: (o) => (modo === 'unoAuno' || modo === 'fuerza') && repartir(o),
+        mult,
+        alias,
+        zonaApp: (z) => zonaEnLaApp(z, datos.zonasApp)
+      })
+      registroSalvajes.push(...r.salvajes)
+      registroEspeciales.push(...r.especiales)
+      if (modo !== 'mantener' || mult > 1) cambiados.set(an.archivos.salvajes, escribirNARC(d.salvajes))
+    } else {
+    d.salvajes.archivos.forEach((t, w) => {
+      if (t.length < TAM_ENCUENTRO) return
+      const nuevaDe = cambiadorDe()
+      const cambiar = (o) => {
+        const orig = u32(t, o)
+        if (!orig || orig >= NUM_ESPECIES) return orig
+        const n = nuevaDe(orig)
         pon32(t, o, n)
         return n
       }
@@ -1220,6 +1287,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       registroSalvajes.push(reg)
     })
     if (modo !== 'mantener' || mult > 1) cambiados.set(an.archivos.salvajes, escribirNARC(d.salvajes))
+    }
 
     // --- Feebas, los árboles con miel, el Jardín Trofeo y los diarios del Gran Pantano: con el mismo modo y su azar ---
     if (modo !== 'mantener' && an.especiales !== null && an.especiales !== undefined) {
@@ -1560,8 +1628,11 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   const registroEntrenadores = []
   {
     const cfg = ajustes.entrenadores
-    const claseJefe = new Set([...CLASES_DP.lider, ...CLASES_DP.altoMando, ...CLASES_DP.campeon])
-    const claseImportante = new Set(CLASES_DP.importante)
+    const CL = F.clases || CLASES_DP
+    const tipoJefe = F.tipoJefe || TIPO_JEFE_DP
+    const contrapartes = F.contrapartes || CONTRAPARTE
+    const claseJefe = new Set([...CL.lider, ...CL.altoMando, ...CL.campeon])
+    const claseImportante = new Set(CL.importante)
     const esJefe = (e) => claseJefe.has(e.clase)
     const esImportante = (e) => esJefe(e) || claseImportante.has(e.clase)
     const tiposOriginales = base.map((x) => (x ? [...x.tipos] : [0, 0]))
@@ -1588,7 +1659,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const tiposJefe = azar.barajar(TIPOS_VALIDOS)
     const temaDe = (e) => {
       if (esJefe(e)) {
-        if (cfg.jefes === 'original') return TIPO_JEFE_DP[e.clase] ?? dominante(e.miembros)
+        if (cfg.jefes === 'original') return tipoJefe[e.clase] ?? dominante(e.miembros)
         if (cfg.jefes === 'azar') {
           // cada líder (con sus revanchas: la misma clase) un tipo distinto mientras queden
           if (!tipoPorClase.has(e.clase)) tipoPorClase.set(e.clase, tiposJefe.length ? tiposJefe.shift() : azar.elegir(TIPOS_VALIDOS))
@@ -1630,7 +1701,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       return azar.elegir(libres.length ? libres : lista.length ? lista : [0])
     }
     const destino = pool(sinLegendarios)
-    const raicesIni = INICIALES_DP.map(raiz)
+    const raicesIni = INICIALES.map(raiz)
     const mult = 1 + Math.max(0, +subirNivel || 0) / 100
     const evolucionados = +cfg.evolucionados || 0
     // Evolución con el nivel (pret/pokeplatinum, include/constants/pokemon.h: EVO_LEVEL 4; Tyrogue según Ataque y Defensa
@@ -1688,12 +1759,12 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
       const p = d.trpoke.archivos[e.i]
       const tema = temaDe(e)
       const enEquipo = new Set()
-      const firma = CONTRAPARTE.includes(e.clase) ? `contraparte|${e.miembros.map((m) => `${m.esp}:${m.nivel}`).join(',')}` : null
+      const firma = contrapartes.includes(e.clase) ? `contraparte|${e.miembros.map((m) => `${m.esp}:${m.nivel}`).join(',')}` : null
       const gemelo = firma ? gemelos.get(firma) : null
       // el inicial que lleve (el de Barry, o el Infernape de Flint) se aparta antes: que nadie del equipo lo repita
       const delInicial = (m) => (rivalInicial && esImportante(e) ? raicesIni.indexOf(raiz(m.esp)) : -1)
       const tirada = inicialesTirada || iniciales
-      const inicialDe = (m, kIni) => (ajustes.iniciales.modo !== 'mantener' ? avanzar(tirada[kIni], etapa(m.esp) - etapa(INICIALES_DP[kIni])) : m.esp)
+      const inicialDe = (m, kIni) => (ajustes.iniciales.modo !== 'mantener' ? avanzar(tirada[kIni], etapa(m.esp) - etapa(INICIALES[kIni])) : m.esp)
       const antes = e.miembros.map((m) => ({ esp: m.esp, kIni: delInicial(m) }))
       if (!gemelo)
         for (const m of e.miembros) {
@@ -1734,6 +1805,11 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         }
         const cambia = n !== m.esp || nivel !== m.nivel
         if (n !== m.esp) pon16(p, m.o + 4, n) // la forma vuelve a la normal
+        // HGSS: el sexo o la habilidad forzados eran para la especie de antes
+        if (F.fuerzaSexo && n !== m.esp) {
+          m.dificultad &= 0xff
+          pon16(p, m.o, m.dificultad)
+        }
         if (nivel !== m.nivel) pon16(p, m.o + 2, nivel)
         // con movimientos propios: los que sabría a su nivel (con los de la ROM nueva, si «Qué aprenden» va al azar)
         if (m.movs && (cambia || mult > 1 || aprendizajeCambiado)) {
@@ -1759,7 +1835,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         trdataCambiado = cambiaAlguno = true
       } else if (conObjetos || extra) {
         const nivelMax = Math.max(...e.miembros.map((m) => m.nivel))
-        const dif = e.miembros[0].dificultad
+        const dif = F.fuerzaSexo ? e.miembros[0].dificultad & 0xff : e.miembros[0].dificultad
         for (; extra > 0 && e.miembros.length < 6; extra--) {
           // de una etapa que cuadre con su nivel (nada de un Glalie al Nv. 10)
           const etapaMax = nivelMax < 20 ? 1 : nivelMax < 36 ? 2 : 3
@@ -1799,6 +1875,10 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
           if (m.movs) m.movs = movimientosA(m.esp, m.nivel)
           const o = datosEq !== p ? k * F.tamMiembro[tipo] : m.o
           pon16(datosEq, o + 4, m.esp)
+          if (F.fuerzaSexo) {
+            m.dificultad &= 0xff
+            pon16(datosEq, o, m.dificultad)
+          }
           if (tipo & 2 && m.objeto) pon16(datosEq, o + 6, m.objeto)
           if (tipo & 1 && m.movs) m.movs.forEach((id, j) => pon16(datosEq, o + (tipo & 2 ? 8 : 6) + j * 2, id))
           cambiaAlguno = true
@@ -1807,7 +1887,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
           if (kIni < 0 || iniciales[kIni] === tirada[kIni]) return
           const m = e.miembros[k]
           const viejo = m.esp
-          m.esp = especieDelRival({ semilla: ajustes.semilla, inicial: iniciales[kIni], pasos: etapa(esp) - etapa(INICIALES_DP[kIni]), evolucionar: !!evolucionados && m.nivel >= evolucionados, tema, hijos, tiposDe: (i) => base[i].tipos })
+          m.esp = especieDelRival({ semilla: ajustes.semilla, inicial: iniciales[kIni], pasos: etapa(esp) - etapa(INICIALES[kIni]), evolucionar: !!evolucionados && m.nivel >= evolucionados, tema, hijos, tiposDe: (i) => base[i].tipos })
           if (cfg.evoNivel) m.esp = evoPorNivel(m.esp, m.nivel, `${e.i}|${k}|rival`)
           // el objeto de su tipo, por el del tipo nuevo
           if (d.trdata.archivos[e.i][0] & 2 && m.objeto && base[viejo].tipos.some((x) => idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(x)]) === m.objeto)) {
@@ -1857,7 +1937,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
           especie: alias(m.esp),
           nivel: m.nivel,
           // en Platino alguno trae una escala de más de 255 (el Electivire de Lectro, 2500): al riesgo, 31 como mucho
-          iv: Math.min(31, Math.floor((m.dificultad * 31) / 255)),
+          iv: Math.min(31, Math.floor(((F.fuerzaSexo ? m.dificultad & 0xff : m.dificultad) * 31) / 255)),
           ...(m.movs ? { movimientos: m.movs.filter(Boolean) } : {}),
           ...(m.objeto ? { objeto: m.objeto, ...(datos.objetosGen4?.[m.objeto] ? { objetoClave: datos.objetosGen4[m.objeto] } : {}) } : {})
         }))
@@ -1872,8 +1952,8 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     if (cfg.mejorMoveset === 'tope' || cfg.mejorMoveset === 'mejor') {
       const soloNivel = !!cfg.mejorMovsSoloNivel
       const todos = !!cfg.mejorMovsTodos
-      const lideres = new Set(CLASES_DP.lider)
-      const sinTope = new Set([...CLASES_DP.altoMando, ...CLASES_DP.campeon])
+      const lideres = new Set(CL.lider)
+      const sinTope = new Set([...CL.altoMando, ...CL.campeon])
       // potencia y precisión, las de la ROM que sale (waza_tbl: bytes 3 y 5; con «Actualizar movimientos», las nuevas)
       const waza = an.tablaMovs !== null && an.tablaMovs !== undefined ? leerNARC(cambiados.get(an.tablaMovs) || nds.leer(an.tablaMovs)).archivos : []
       const infoMov = new Map(
@@ -1937,7 +2017,8 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const w = F.bancos ? (sonNombres(msg.archivos[F.bancos.entrenadores]) ? F.bancos.entrenadores : -1) : msg.archivos.findIndex(sonNombres)
     if (w >= 0) {
       const t = leerTextos(msg.archivos[w])
-      const fijos = new Set([...CLASES_DP.lider, ...CLASES_DP.altoMando, ...CLASES_DP.campeon, ...CLASES_DP.importante, ...F.sinNombre])
+      const CL = F.clases || CLASES_DP
+      const fijos = new Set([...CL.lider, ...CL.altoMando, ...CL.campeon, ...CL.importante, ...F.sinNombre])
       const ks = d.entrenadores.filter((e) => e.miembros.length && !fijos.has(e.clase) && t.textos[e.i]?.length).map((e) => e.i)
       const azarN = crearAzar(`${ajustes.semilla}|nombres`)
       const nuevos = azarN.barajar(ks.map((k) => t.textos[k]))
@@ -2090,7 +2171,8 @@ export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, n
     for (const [k, v] of Object.entries(r.mejoras)) L.push(`${NOMBRES[k] || k}${typeof v === 'number' || typeof v === 'string' ? ` (${v})` : ''}`)
   }
   if (r.especiales?.length) {
-    titulo('MIEL, JARDÍN TROFEO, GRAN PANTANO Y FEEBAS', 'HONEY, TROPHY GARDEN, GREAT MARSH AND FEEBAS')
+    if (['hg', 'ss'].includes(r.juego?.clave)) titulo('GOLPE CABEZA, CONCURSO DE BICHOS Y PESCA NOCTURNA', 'HEADBUTT, BUG CONTEST AND NIGHT FISHING')
+    else titulo('MIEL, JARDÍN TROFEO, GRAN PANTANO Y FEEBAS', 'HONEY, TROPHY GARDEN, GREAT MARSH AND FEEBAS')
     const porSitio = new Map()
     for (const x of r.especiales) {
       const sitio = x.zonas.length > 1 ? tx('Árboles con miel', 'Honey trees') : nombreZona(x.zonas[0])
@@ -2103,10 +2185,16 @@ export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, n
   for (const s of r.salvajes || []) {
     if (!s.zonas?.length) continue
     const partes = []
-    if (s.tierra) partes.push(`${tx('hierba', 'grass')}: ${linea(s.tierra)}`)
+    if (s.tierraDia) partes.push(`${tx('mañana', 'morning')}: ${linea(s.tierra)}`, `${tx('día', 'day')}: ${linea(s.tierraDia)}`, `${tx('noche', 'night')}: ${linea(s.tierraNoche)}`)
+    else if (s.tierra) partes.push(`${tx('hierba', 'grass')}: ${linea(s.tierra)}`)
     if (s.dia?.length) partes.push(`${tx('día', 'day')}: ${linea(s.dia)}`)
     if (s.noche?.length) partes.push(`${tx('noche', 'night')}: ${linea(s.noche)}`)
     if (s.agua) partes.push(`surf: ${linea(s.agua)}`)
+    if (['hg', 'ss'].includes(r.juego?.clave)) {
+      if (s.roca) partes.push(`${tx('Golpe Roca', 'Rock Smash')}: ${linea(s.roca)}`)
+      if (s.radio?.length) partes.push(`radio: ${linea(s.radio)}`)
+      if (s.enjambre?.length) partes.push(`${tx('enjambre', 'swarm')}: ${linea(s.enjambre)}`)
+    }
     if (s.pesca) partes.push(`${tx('pesca', 'fishing')}: ${linea(s.pesca.flat())}`)
     if (s.radar?.length) partes.push(`${tx('Pokéradar', 'Poké Radar')}: ${linea(s.radar)}`)
     if (partes.length) L.push(`${s.zonas.map(nombreZona).join(' / ')}: ${partes.join(' · ')}`)

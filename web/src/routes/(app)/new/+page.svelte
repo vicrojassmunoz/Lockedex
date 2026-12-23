@@ -19,8 +19,8 @@
 
   let reglasNuevas = { ...PLANTILLAS.clasico.reglas, plantilla: 'clasico' }
   let personalizar = false
-  // «Aleatorizar mi ROM»: la partida se abre con el randomizer de Lockedex (3.ª gen de GBA y Diamante, Perla y Platino)
-  const JUEGOS_RANDOM = ['ruby', 'saph', 'em', 'fr', 'lg', 'd', 'p', 'pt']
+  // «Aleatorizar mi ROM»: la partida se abre con el randomizer de Lockedex (3.ª gen de GBA y 4.ª de DS)
+  const JUEGOS_RANDOM = ['ruby', 'saph', 'em', 'fr', 'lg', 'd', 'p', 'pt', 'hg', 'ss']
   // Con Randomlocke se elige de dónde sale la ROM: del randomizer de Lockedex (se abre al crear la partida) o de
   // otro (ya la tienes). Antes era una casilla pequeña que se pasaba por alto
   let origenRom = 'lockedex'
