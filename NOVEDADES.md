@@ -1,3 +1,7 @@
+## Novedades de la 1.67.0
+
+- **Egglocke en HeartGold y SoulSilver:** los huevos se meten directos en el PC de tu partida, como en Platino. Guarda dentro del juego, cierra DeSmuME, genera los huevos, elige la caja y vuelve a abrir el juego. Antes de escribir se hace una copia de seguridad de la partida.
+
 ## Novedades de la 1.66.0
 
 - **HeartGold y SoulSilver:** ya se puede leer la partida (equipo, cajas, capturas, caídos, las 16 medallas y tu inicial), como en los demás juegos: en «Importar» elige el .dsv de la carpeta Battery de DeSmuME.

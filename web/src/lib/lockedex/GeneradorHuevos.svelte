@@ -1,5 +1,5 @@
 <script>
-  // Generador de Egglocke: huevos al azar del juego de la run y, en la 3.ª gen y Platino, directos al PC del .sav
+  // Generador de Egglocke: huevos al azar del juego de la run y, en la 3.ª gen, Platino y HGSS, directos al PC del .sav
   import { onMount, getContext } from 'svelte'
   import { leerPartida } from './partida.js'
   import { claveRutaSav, admitirSav } from './equipo.js'
@@ -78,13 +78,13 @@
     const buffer = r.datos.buffer.slice(r.datos.byteOffset, r.datos.byteOffset + r.datos.byteLength)
     try {
       const deDS = juegoDeDS(buffer)
-      if (deDS) return { ...r, buffer, libres: deDS === 'pt' ? ds.huecosLibres(buffer) : [], juegoSav: deDS }
+      if (deDS) return { ...r, buffer, libres: deDS === 'dp' ? [] : ds.huecosLibres(buffer), juegoSav: deDS }
       return { ...r, buffer, libres: huecosLibres(buffer), juegoSav: juegoDelSav(buffer) }
     } catch {
       return { ...r, buffer, libres: null, juegoSav: null }
     }
   }
-  const SAV_DE = { fr: 'rfvh', lg: 'rfvh', ruby: 'rz', saph: 'rz', em: 'esmeralda', pt: 'pt' }
+  const SAV_DE = { fr: 'rfvh', lg: 'rfvh', ruby: 'rz', saph: 'rz', em: 'esmeralda', pt: 'pt', hg: 'hgss', ss: 'hgss' }
 
   // De quién es: no se meten huevos en la partida de otra run. Solo se comprueba (aquí no se vincula nada,
   // así que tampoco se cambia el dueño apuntado)
@@ -192,7 +192,7 @@
           {#each TIPOS.filter((x) => !(gen < 6 && x === 'fairy') && !(gen < 2 && ['dark', 'steel'].includes(x))) as x}<option value={x}>{nombreTipo(x)}</option>{/each}
         </select>
       </label>
-      <label title={t('En los .sav de la 3.ª gen y de Platino el huevo sale variocolor de verdad al eclosionar', 'In 3rd-gen and Platinum saves the egg really hatches shiny')}>{t('Variocolor', 'Shiny')}
+      <label title={t('En los .sav de la 3.ª gen, Platino y HGSS el huevo sale variocolor de verdad al eclosionar', 'In 3rd-gen, Platinum and HGSS saves the egg really hatches shiny')}>{t('Variocolor', 'Shiny')}
         <select bind:value={opciones.variocolor}>
           <option value={0}>{t('Como en el juego', 'As in the game')}</option>
           <option value={100}>{t('1 de cada 100', '1 in 100')}</option>
@@ -274,7 +274,7 @@
         </div>
       {:else}
         <p class="lx-gh-nota">
-          {t('En este juego no puedo escribir el .sav (solo RojoFuego, VerdeHoja, Rubí, Zafiro, Esmeralda y Platino, sin hacks): copia la lista y repártelos a tu manera.', 'I cannot write this game’s save (only FireRed, LeafGreen, Ruby, Sapphire, Emerald and Platinum, no hacks): copy the list and hand them out your way.')}
+          {t('En este juego no puedo escribir el .sav (solo RojoFuego, VerdeHoja, Rubí, Zafiro, Esmeralda, Platino, HeartGold y SoulSilver, sin hacks): copia la lista y repártelos a tu manera.', 'I cannot write this game’s save (only FireRed, LeafGreen, Ruby, Sapphire, Emerald, Platinum, HeartGold and SoulSilver, no hacks): copy the list and hand them out your way.')}
         </p>
       {/if}
     {:else}

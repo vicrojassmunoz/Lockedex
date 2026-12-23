@@ -1,5 +1,5 @@
 // Generador de Egglocke: reparte huevos con Pokémon al azar del juego de la run y, en la 3.ª gen y en
-// Platino, los prepara para meterlos en el PC del .sav (ver sav/huevosGen3.js y sav/huevosGen4.js).
+// Platino y HGSS, los prepara para meterlos en el PC del .sav (ver sav/huevosGen3.js y sav/huevosGen4.js).
 // «lockedex.huevos.<id>» = { fecha, lista: [{ alias, nombre, imgId, usado }], sav: { nombre, cajas } }
 import { fetchData } from '$utils/fetchers'
 import { especies, movimientos, aprendizaje, clavePokemon, norm } from './datos.js'
@@ -11,7 +11,7 @@ const TOPE = { 1: 151, 2: 251, 3: 386, 4: 493, 5: 649, 6: 721, 7: 809, 8: 905, 9
 // Juegos de la 3.ª gen (sin hacks) en los que se puede escribir el .sav
 export const JUEGOS_GEN3 = ['ruby', 'saph', 'em', 'fr', 'lg']
 // Juegos de la 4.ª gen en los que se puede
-export const JUEGOS_GEN4 = ['pt']
+export const JUEGOS_GEN4 = ['pt', 'hg', 'ss']
 
 const clave = (id) => `lockedex.huevos.${id}`
 export const leerHuevosRun = (id) => {
