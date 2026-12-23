@@ -72,6 +72,10 @@ const MOVE_IS_HM = [null, 0x4a, 0x00, 0x23, 0x59, 0x00, 0x51, 0x18, 0xb8, 0x31, 
 //   +12 cmp r0,#0   +14 bne +32   +16 ldr r0,[pc,#x]   +18 movs r2,#1   +20 ldr r1,[r5,r0]   +22 movs r3,#12 (heap)
 //   +24 ldr r0,[r1,#4] (la mochila)   +26 ldrh r1,[r1,#0x24]   +28 bl Bag_TakeItem   +32 lo que sigue
 const SITIO = [0x88, 0x8c, 0x00, 0x28, null, 0xd0, 0xc8, 0x8c, null, null, null, null, 0x00, 0x28, 0x07, 0xd1, null, 0x48, 0x01, 0x22, 0x29, 0x58, 0x0c, 0x23, 0x48, 0x68, 0x89, 0x8c, null, null, null, null]
+// HeartGold y SoulSilver (pret/pokeheartgold, party_menu_items.c, PartyMenu_LearnMoveToSlot; en el ARM9 descomprimido):
+// lo mismo, con el objeto en +0x28 y el movimiento en +0x2A
+const SITIO_HGSS = SITIO.map((x, k) => ({ 0: 0x08, 1: 0x8d, 6: 0x48, 7: 0x8d, 26: 0x09, 27: 0x8d })[k] ?? x)
+const SITIOS = [[SITIO, [0x88, 0x8c]], [SITIO_HGSS, [0x08, 0x8d]]] // firma y «ldrh r0, [r1, #objeto]»
 
 /**
  * Busca dónde se gasta la MT en el ARM9. Devuelve { o, bl, antes, destino } con desplazamientos del ARM9
@@ -83,7 +87,8 @@ export const buscarGastoMTDS = (nds, an) => {
   const b = arm9De(nds)
   const hallados = []
   for (let p = 0; p + SITIO.length <= b.length; p += 2) {
-    if (!coincide(b, p, SITIO)) continue
+    const sitio = SITIOS.find(([firma]) => coincide(b, p, firma))
+    if (!sitio) continue
     const moveIsHM = destinoBl(b, p + 8)
     const takeItem = destinoBl(b, p + 28)
     if (moveIsHM === null || takeItem === null) continue
@@ -94,7 +99,7 @@ export const buscarGastoMTDS = (nds, an) => {
     if (!coincide(b, moveIsHM, MOVE_IS_HM)) continue
     const tmhm = moveIsHM - LARGO_TMHM_GET_MOVE
     if (!coincide(b, tmhm, TMHM_GET_MOVE)) continue
-    hallados.push({ o: p + 6, bl: p + 8, antes: Array.from(b.subarray(p + 6, p + 12)), destino: tmhm })
+    hallados.push({ o: p + 6, bl: p + 8, antes: Array.from(b.subarray(p + 6, p + 12)), destino: tmhm, objeto: sitio[1] })
   }
   // tiene que salir una sola vez
   return hallados.length === 1 ? hallados[0] : null
@@ -110,7 +115,7 @@ export const aplicarMTInfinitasDS = (nds, an, hallazgo) => {
   const b = arm9De(nds)
   if (!coincide(b, hallazgo.o, hallazgo.antes) || destinoBl(b, hallazgo.bl) === null) throw new Error('MT infinitas: el código no es el esperado')
   return [
-    [hallazgo.o, new Uint8Array([0x88, 0x8c])], // ldrh r0, [r1, #0x24]: el objeto usado en vez del movimiento
+    [hallazgo.o, new Uint8Array(hallazgo.objeto)], // ldrh r0, [r1, #objeto]: el objeto usado en vez del movimiento
     [hallazgo.bl, new Uint8Array(codificarBl(hallazgo.bl, hallazgo.destino))] // bl TMHMGetMove en vez de MoveIsHM
   ]
 }

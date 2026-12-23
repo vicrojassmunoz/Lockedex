@@ -18,8 +18,12 @@
 import { leerNARC, escribirNARC } from './nds.js'
 import { leerTextos, escribirTextos, cambiarNombres, tablasTexto, textoACodigos } from './textoDS.js'
 import { descomprimirBLZ, comprimirBLZ } from './blz.js'
-import { buscarFijosHGSS, buscarSueloHGSS, buscarRegalosHGSS, buscarTablasHGSS, posicionFosiles } from './hgssFijos.js'
+import { buscarFijosHGSS, buscarDadosHGSS, buscarSueloHGSS, buscarRegalosHGSS, buscarTablasHGSS, posicionFosiles } from './hgssFijos.js'
 import { buscarVagantesDS } from './codigoDS.js'
+import { buscarGastoMTDS } from './mtDS.js'
+import { buscarVariocolorDS } from './variocolorDS.js'
+import { buscarTextoDS } from './textoInstantaneoDS.js'
+import { buscarMochilaInicialDS } from './mochilaDS.js'
 import { t as tx } from '../idioma.js'
 
 const u16 = (b, o) => b[o] | (b[o + 1] << 8)
@@ -67,8 +71,7 @@ export const soloHGSS = (a) => ({
   ...a,
   tutores: { ...a.tutores, modo: 'mantener' },
   objetosSuelo: { ...a.objetosSuelo, pc: false },
-  iniciales: { ...a.iniciales, objeto: false },
-  entrenadores: { ...a.entrenadores, evoNivel: false, mejorMoveset: 'no' }
+  iniciales: { ...a.iniciales, objeto: false }
 })
 
 // --- El código ---
@@ -186,6 +189,25 @@ export function arm9ConParchesHGSS(nds, parches) {
   return cerrar(arm9, u32(nds.rom, 0x2c))
 }
 
+/**
+ * Los módulos de las mejoras de DS (mtDS, variocolorDS, textoInstantaneoDS) leen el ARM9 de la ROM: se les da una «ROM»
+ * con la cabecera, el ARM9 descomprimido y su pie, marcado como sin comprimir. Las posiciones que devuelven son las del
+ * descomprimido, que es donde se ponen los parches (arm9ConParchesHGSS)
+ */
+export function nds9HGSS(nds, arm9 = arm9HGSS(nds)) {
+  if (!arm9) return null
+  const fin = u32(nds.rom, 0x20) + u32(nds.rom, 0x2c)
+  const rom = new Uint8Array(0x4000 + arm9.datos.length + 12)
+  rom.set(nds.rom.subarray(0, 0x200))
+  pon32(rom, 0x20, 0x4000)
+  pon32(rom, 0x2c, arm9.datos.length)
+  rom.set(arm9.datos, 0x4000)
+  rom.set(nds.rom.subarray(fin, fin + 12), 0x4000 + arm9.datos.length)
+  const params = u32(rom, 0x4000 + arm9.datos.length + 4)
+  if (params + 0x18 <= arm9.datos.length) pon32(rom, 0x4000 + params + 0x14, 0)
+  return { ...nds, rom }
+}
+
 // Zona de cada tabla de salvajes: la tabla de cabeceras de mapa del ARM9 (include/map_header.h, 24 bytes por mapa; +0
 // la tabla de salvajes, 255 ninguna; +18 el lugar). Se encuentra porque la columna de lugares tiene que ser entera la
 // de gen4.json (mapasHG)
@@ -278,6 +300,12 @@ export function analizarHGSS(nds, datos, idioma) {
   const estaticos = buscarFijosHGSS(narcGuiones)
   const codigo9 = arm9 ? buscarTablasHGSS(arm9.datos, u32(nds.rom, 0x28)) : {}
   const vagantes = arm9 ? buscarVagantesDS(arm9.datos, 'hgss') : null
+  // Las mejoras: lo que va en el código, la tabla de movimientos (a/0/1/1, como waza_tbl) y la escena de la madre
+  const copia9 = arm9 ? nds9HGSS(nds, arm9) : null
+  const idMovs = nds.porRuta(RUTA_MOVS)
+  const movs = idMovs === null ? null : leerNARC(nds.leer(idMovs)).archivos
+  const tablaMovs = movs?.length === 471 && movs.every((b) => b.length === 16) ? idMovs : null
+  const mochila = buscarMochilaInicialDS(nds, { guiones, juego: { familia: 'hgss' } })
 
   return {
     formato: 'nds',
@@ -292,28 +320,28 @@ export function analizarHGSS(nds, datos, idioma) {
     comparaInicial: buscarComparacionesHGSS(narcGuiones),
     salvajes: { n: salvajes.length, conZona: Object.keys(zonas).length },
     entrenadores: { n: trdata.length },
-    // lo que en HGSS todavía no se cambia
     safari,
     maletin: null,
     mt: codigo9.mt || null,
-    variocolor: null,
-    mtInfinitas: null,
-    mochila: null,
+    variocolor: copia9 ? buscarVariocolorDS(copia9) : null,
+    mtInfinitas: copia9 ? buscarGastoMTDS(copia9) : null,
+    mochila,
     vagantes,
     nombresInicial: null,
     demo: null,
     cuevaVeraz: null,
     dialgaPalkia: null,
-    tablaMovs: null,
+    tablaMovs,
     movsHuevo: null,
     tutoresMovs: null,
     especiales: null,
-    textoGradual: null,
+    textoGradual: copia9 ? buscarTextoDS(copia9) : null,
     objetosSuelo: buscarSueloHGSS(narcGuiones),
     tiendas: codigo9.tiendas || null,
     estaticos,
-    dados: (estaticos || []).flatMap((x) => x.dados),
-    regalos: buscarRegalosHGSS(narcGuiones, (o) => !o || o >= 420 || o === 111 || o === 397), // en HGSS, Destello es la MT70: también se queda
+    // (varias especies comparten GiveMon: cada sitio, una vez)
+    dados: estaticos ? [...estaticos.flatMap((x) => x.dados), ...buscarDadosHGSS(narcGuiones, estaticos)].filter((x, i, l) => l.findIndex((y) => y.guion === x.guion && y.o === x.o) === i) : [],
+    regalos: buscarRegalosHGSS(narcGuiones, (o) => !o || o >= 420 || o === 111 || o === 397 || (o >= 2 && o <= 15)), // en HGSS, Destello es la MT70 y las Poké Balls que te dan siguen siéndolo
     ocultos: codigo9.ocultos || null,
     fosiles: buscarFosiles(nds)
   }
@@ -322,6 +350,8 @@ export function analizarHGSS(nds, datos, idioma) {
 // Safari (a/2/3/0, un archivo por área; unk_02097268.c): cuántos Pokémon de premio hay de cada clase (hierba, surf y las
 // tres cañas) y, por clase, 30 de siempre (mañana, día y noche × 10), 3 × n de premio y n condiciones de 4 bytes
 const RUTA_SAFARI = 'a/2/3/0'
+export const RUTA_MOVS = 'a/0/1/1'
+const RUTA_HUEVO = 'a/2/2/9' // movimientos huevo: un solo archivo, como la tabla del overlay en DP y Platino
 const sitiosSafari = (b) => {
   const base = []
   const premio = []
@@ -542,4 +572,10 @@ export function textosInicialesHGSS(msg, iniciales, tipoDe, idioma, caracteres) 
   })
   narc.archivos[BANCO_ESCENA] = escribirTextos(escena)
   return { msg: escribirNARC(narc), tipoViejo }
+}
+
+/** El archivo de los movimientos huevo, o null (se lee con buscarMovsHuevoDS de aleatorizarDS.js) */
+export const archivoHuevoHGSS = (nds) => {
+  const id = nds.porRuta(RUTA_HUEVO)
+  return id === null ? null : leerNARC(nds.leer(id)).archivos[0]
 }

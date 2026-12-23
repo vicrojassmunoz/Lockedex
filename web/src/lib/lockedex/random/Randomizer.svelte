@@ -578,7 +578,7 @@
     : []
   $: actual = secciones.find((x) => x.id === seccion)
   // por qué una mejora está apagada: otro juego o, en RojoFuego y VerdeHoja, una ROM que no es la de siempre
-  $: noDisponible = esHGSS ? t('Todavía no en HeartGold y SoulSilver.', 'Not on HeartGold and SoulSilver yet.') : analisis?.juego?.familia === 'frlg' || esDS ? t('No la puedo poner en esta ROM: puede que ya la lleve. Elige tu ROM original.', 'I cannot add it to this ROM: it may already have it. Choose your original ROM.') : t('De momento, solo en RojoFuego y VerdeHoja.', 'FireRed and LeafGreen only for now.')
+  $: noDisponible = analisis?.juego?.familia === 'frlg' || esDS ? t('No la puedo poner en esta ROM: puede que ya la lleve. Elige tu ROM original.', 'I cannot add it to this ROM: it may already have it. Choose your original ROM.') : t('De momento, solo en RojoFuego y VerdeHoja.', 'FireRed and LeafGreen only for now.')
   $: puestas = [...Object.keys(ajustes.mejoras).filter((k) => ajustes.mejoras[k] && hayMejoras[k]), ...(ajustes.capturas.modo !== 'mantener' ? ['capturas'] : [])]
 
   // Ajustes rápidos: puntos de partida que luego se pueden retocar
@@ -885,7 +885,7 @@
       </svg>
       <div class="lx-rnd-inicio-texto">
         <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
-        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante y Perla (todo menos la Poción del PC y Dialga y Palkia), Platino (todo menos la Poción del PC y los Pokémon que vagan) y HeartGold y SoulSilver (todo menos las mejoras de comodidad y parte de la dificultad). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond and Pearl (everything except the PC Potion and Dialga and Palkia), Platinum (everything except the PC Potion and roaming Pokémon) and HeartGold and SoulSilver (everything except the comfort improvements and part of the difficulty). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante y Perla (todo menos la Poción del PC y Dialga y Palkia), Platino (todo menos la Poción del PC y los Pokémon que vagan) y HeartGold y SoulSilver (todo menos la Poción del PC y el objeto de tu inicial). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond and Pearl (everything except the PC Potion and Dialga and Palkia), Platinum (everything except the PC Potion and roaming Pokémon) and HeartGold and SoulSilver (everything except the PC Potion and your starter’s held item). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
           <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba o .nds)…', 'Choose ROM (.gba or .nds)…')}</button>
           {#if rom}<small>{rom.nombre}</small>{/if}
@@ -1020,7 +1020,7 @@
             opciones={SI_NO}
             bind:value={ajustes.mejoras.mochila999}
             disabled={!hayMejoras.mochila999}
-            ayuda={hayMejoras.mochila999 ? t('La mochila admite 999 de cada objeto en un hueco, en vez de 99. Vale para tu partida de siempre: los montones que ya tengas se juntan metiéndolos en el PC y sacándolos. La tienda vende de 99 en 99.', 'The bag holds 999 of each item per slot instead of 99. Works with your current save: deposit your existing stacks in the PC and withdraw them to merge. The shop still sells up to 99 at a time.') : (esDS && !esHGSS) || analisis?.juego?.familia === 'frlg' ? t('Este juego ya admite 999 por hueco.', 'This game already holds 999 per slot.') : noDisponible} />
+            ayuda={hayMejoras.mochila999 ? t('La mochila admite 999 de cada objeto en un hueco, en vez de 99. Vale para tu partida de siempre: los montones que ya tengas se juntan metiéndolos en el PC y sacándolos. La tienda vende de 99 en 99.', 'The bag holds 999 of each item per slot instead of 99. Works with your current save: deposit your existing stacks in the PC and withdraw them to merge. The shop still sells up to 99 at a time.') : esDS || analisis?.juego?.familia === 'frlg' ? t('Este juego ya admite 999 por hueco.', 'This game already holds 999 per slot.') : noDisponible} />
           <Opcion
             etiqueta={t('Más variocolores', 'More shinies')}
             opciones={[
@@ -1085,7 +1085,7 @@
             etiqueta={t('Evolucionar con el nivel', 'Evolve with level')}
             opciones={SI_NO}
             bind:value={ajustes.entrenadores.evoNivel}
-            disabled={!analisis?.entrenadores || !analisis?.evoluciones || esHGSS}
+            disabled={!analisis?.entrenadores || !analisis?.evoluciones}
             ayuda={t('Con el nivel nuevo, cada Pokémon ya va evolucionado: un Mudkip que llega al 20 es un Marshtomp. Las evoluciones por piedra, intercambio o amistad no cuentan (para eso, «Totalmente evolucionados»).', 'At the new level, each Pokémon is already evolved: a Mudkip at level 20 is a Marshtomp. Stone, trade and friendship evolutions do not count (use “Fully evolved” for those).')} />
           <Opcion etiqueta={t('Totalmente evolucionados desde', 'Fully evolved from')} opciones={[[0, t('No', 'No')], ...[25, 30, 35, 40, 45, 50].map((n) => [n, t(`Nv. ${n}`, `Lv. ${n}`)])]} bind:value={ajustes.entrenadores.evolucionados} disabled={!analisis?.entrenadores} />
           <Opcion
@@ -1096,19 +1096,19 @@
               ['mejor', t('Lo mejor', 'The best'), t('Lo mismo, sin tope de potencia en ningún jefe.', 'The same, with no power cap for any boss.')]
             ]}
             bind:value={ajustes.entrenadores.mejorMoveset}
-            disabled={!analisis?.entrenadores || !analisis?.libre || esHGSS}
-            ayuda={esHGSS ? t('Todavía no en HeartGold y SoulSilver.', 'Not on HeartGold and SoulSilver yet.') : esDS ? t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. En DS se eligen entre los de nivel, las MT, los de tutor (Platino) y los de huevo.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. On DS they are picked among level-up, TM, tutor (Platinum) and egg moves.') : t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. Los equipos se copian al espacio libre de la ROM.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. Teams are copied to the ROM free space.')} />
+            disabled={!analisis?.entrenadores || !analisis?.libre}
+            ayuda={esDS ? t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. En DS se eligen entre los de nivel, las MT, los de tutor (Platino) y los de huevo.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. On DS they are picked among level-up, TM, tutor (Platinum) and egg moves.') : t('Jefes = líderes, Alto Mando, Campeón, rival y jefe del equipo malo. Solo ataques de daño; el resto de huecos, los de siempre. Los equipos se copian al espacio libre de la ROM.', 'Bosses = leaders, Elite Four, Champion, rival and the villain boss. Damaging moves only; other slots keep the usual ones. Teams are copied to the ROM free space.')} />
           <Opcion
             etiqueta={t('Mejor moveset: a quién', 'Best moveset: who')}
             opciones={[[false, t('Solo los jefes', 'Bosses only')], [true, t('Todos los entrenadores', 'All trainers')]]}
             bind:value={ajustes.entrenadores.mejorMovsTodos}
-            disabled={!analisis?.entrenadores || !analisis?.libre || esHGSS || ajustes.entrenadores.mejorMoveset === 'no'}
+            disabled={!analisis?.entrenadores || !analisis?.libre || ajustes.entrenadores.mejorMoveset === 'no'}
             ayuda={t('Con «Todos», cada entrenador de la ROM lleva sus mejores ataques (con el tope de las medallas, si lo elegiste).' + (esDS ? '' : ' Ocupa más espacio libre de la ROM.'), 'With “All”, every trainer in the ROM gets their best moves (with the badge cap, if chosen).' + (esDS ? '' : ' Uses more free ROM space.'))} />
           <Opcion
             etiqueta={t('Mejor moveset: de dónde', 'Best moveset: from')}
             opciones={[[false, t('Todo lo que aprende', 'Everything it learns')], [true, t('Solo por nivel', 'Level-up only')]]}
             bind:value={ajustes.entrenadores.mejorMovsSoloNivel}
-            disabled={!analisis?.entrenadores || !analisis?.libre || esHGSS || ajustes.entrenadores.mejorMoveset === 'no'}
+            disabled={!analisis?.entrenadores || !analisis?.libre || ajustes.entrenadores.mejorMoveset === 'no'}
             ayuda={t('«Solo por nivel» elige entre los movimientos que aprende subiendo de nivel, como en el juego original, sin MT, tutor ni huevo.', '“Level-up only” picks among the moves it learns by levelling up, as in the original game, without TMs, tutors or egg moves.')} />
           <Opcion
             etiqueta={t('Objetos equipados', 'Held items')}
@@ -1389,7 +1389,7 @@
             bind:value={ajustes.objetosSuelo.modo}
             disabled={!analisis.objetosSuelo && !analisis.objetosOcultos && !analisis.regalos} />
           <Opcion etiqueta={t('También los ocultos', 'Hidden ones too')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.ocultos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetosOcultos} ayuda={t('Los del Buscaobjetos.', 'The Itemfinder ones.')} />
-          <Opcion etiqueta={t('Y los regalos', 'And gifts')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.regalos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.regalos} ayuda={t('Lo que te dan los personajes: la Poción del dependiente, las MT de los líderes… Una MT sigue siendo una MT y una ball pasa a ser otra ball (la Master Ball se queda).', 'What NPCs give you: the clerk’s Potion, leaders’ TMs… A TM stays a TM and a ball becomes another ball (the Master Ball stays).')} />
+          <Opcion etiqueta={t('Y los regalos', 'And gifts')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.regalos} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.regalos} ayuda={esHGSS ? t('Lo que te dan los personajes: la Poción, las bayas, las MT de los líderes… Una MT sigue siendo una MT y las Poké Balls siguen siendo las mismas (Destello tampoco cambia).', 'What NPCs give you: the Potion, berries, leaders’ TMs… A TM stays a TM and Poké Balls stay the same (Flash does not change either).') : t('Lo que te dan los personajes: la Poción del dependiente, las MT de los líderes… Una MT sigue siendo una MT y las balls pasan a ser otro objeto útil (la Master Ball se queda).', 'What NPCs give you: the clerk’s Potion, leaders’ TMs… A TM stays a TM and balls become another useful item (the Master Ball stays).')} />
           {#if !esDS}
             <Opcion etiqueta={t('Y la Poción del PC', 'And the PC Potion')} opciones={SI_NO} bind:value={ajustes.objetosSuelo.pc} disabled={ajustes.objetosSuelo.modo === 'mantener' || !analisis.objetoPC} />
           {/if}

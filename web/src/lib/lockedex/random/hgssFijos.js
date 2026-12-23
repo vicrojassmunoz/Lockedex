@@ -37,9 +37,9 @@ const FIJOS = [
   [837, 252, 5, 'regalo', 'Saffron City', 537, 'V4:1'],
   [837, 255, 5, 'regalo', 'Saffron City', 537, 'V4:1'],
   [837, 258, 5, 'regalo', 'Saffron City', 537, 'V4:1'],
-  [860, 179, 1, 'huevo', 'Violet City', 559, 'E:1'],
-  [860, 194, 1, 'huevo', 'Violet City', 559, 'E:1'],
-  [860, 218, 1, 'huevo', 'Violet City', 559, 'E:1'],
+  [860, 179, 1, 'huevo', 'Violet City', 559, 'E:1 B:1'],
+  [860, 194, 1, 'huevo', 'Violet City', 559, 'E:1 B:1'],
+  [860, 218, 1, 'huevo', 'Violet City', 559, 'E:1 B:1'],
   [878, 72, 15, 'regalo', 'Cianwood City', 575, 'G:1'],
   [892, 133, 5, 'regalo', 'Goldenrod City', 586, 'G:1'],
   [906, 63, 15, 'regalo', 'Goldenrod City', 599, 'S2:1 C2:2'],
@@ -77,6 +77,14 @@ export function buscarFijosHGSS(guiones) {
     const dados = []
     for (const x of ordenes.split(' ')) {
       const [orden, veces] = x.split(':')
+      if (orden === 'B') {
+        // el nombre que dice el texto (BufferSpeciesName hueco, especie, 0, 0): el hueco es un byte y la especie cae impar
+        const hay = []
+        for (let o = 0; o + 8 <= b.length; o++) if (u16(b, o) === 202 && b[o + 2] < 8 && u16(b, o + 3) === especie && !b[o + 5] && !b[o + 6] && !b[o + 7]) hay.push(o + 3)
+        if (hay.length !== +veces) return null
+        sitios.push(...hay)
+        continue
+      }
       const forma = ORDENES[orden](especie)
       const hay = []
       // (seguido de «SetVar 0x8005», es el mismo número como objeto que te dan: no es la especie)
@@ -88,6 +96,19 @@ export function buscarFijosHGSS(guiones) {
       if (orden === 'G') dados.push(...hay.filter((o) => u16(b, o + 4) === 0).map((o) => ({ guion, o: o + 4, inicial: false })))
     }
     out.push({ guion, especie, nivel, tipo, zona, texto, sitios, dados })
+  }
+  return out
+}
+
+// El objeto de los regalos cuya especie va en una variable (Kanto, Hoenn, el Casino, los fósiles): el de su GiveMon
+// (especie variable, nivel, objeto 0). Una sola orden para todas las especies que puede dar
+const VARIABLES = [0x8004, 0x4002, 0x407f]
+export function buscarDadosHGSS(guiones, fijos) {
+  const out = []
+  for (const guion of new Set([...fijos.filter((x) => x.tipo === 'regalo').map((x) => x.guion), 755])) {
+    const b = guiones.archivos[guion]
+    if (!b) continue
+    for (let o = 0; o + 14 <= b.length; o++) if (u16(b, o) === 137 && VARIABLES.includes(u16(b, o + 2)) && u16(b, o + 4) <= 100 && !u16(b, o + 6) && !u16(b, o + 8) && !u16(b, o + 10)) out.push({ guion, o: o + 6, inicial: false })
   }
   return out
 }

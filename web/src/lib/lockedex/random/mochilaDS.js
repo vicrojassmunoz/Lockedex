@@ -53,7 +53,7 @@ const SUSTITUIDO = [0x5a, 0x01, 0xcd, 0x00, 0x00, 0x2c, 0x00] // ... mm
 const TAM_SUSTITUIDO = 8
 const ORD_MESSAGE = 0x002c
 // Archivos de textos (índice dentro de msg.narc o pl_msg.narc): el de Pueblo Hojas y el de nombres de objeto
-const BANCOS = { dp: { escena: 501, objetos: 344 }, pt: { escena: 557, objetos: 392 } }
+const BANCOS = { dp: { escena: 501, objetos: 344 }, pt: { escena: 557, objetos: 392 }, hgss: { escena: 545, objetos: 222 } }
 const CODIGO_SALTO = 0xe000
 const CODIGO_ESPERA = 0x25bc // «▼»: espera a que pulses y borra la caja
 const FRASES = { es: '¡Y toma también esto!', en: 'And take these too!' }
@@ -105,6 +105,7 @@ const acabaEnEnd = (b) => {
  */
 export const buscarMochilaInicialDS = (nds, an) => {
   if (an?.guiones === null || an?.guiones === undefined) return null
+  if (an.juego?.familia === 'hgss') return buscarEscenaHGSS(nds, an)
   let narc
   try {
     narc = leerNARC(nds.leer(an.guiones))
@@ -136,7 +137,8 @@ const anadirMensaje = (nds, an, lista, cambiados, texto) => {
     const escena = msg.archivos[bancos.escena] && leerTextos(msg.archivos[bancos.escena])
     const objetos = msg.archivos[bancos.objetos] && leerTextos(msg.archivos[bancos.objetos]).textos
     // el archivo de la escena lleva «ha recibido…» (cadena 8) con el código de color 0xFF00; Message solo lleva un u8
-    if (!escena || !objetos || escena.textos.length < 9 || escena.textos.length > 200 || !escena.textos[8].includes(0xff00)) return null
+    if (!escena || !objetos || escena.textos.length > 200) return null
+    if (an.juego.familia === 'hgss' ? escena.textos.length < 6 : escena.textos.length < 9 || !escena.textos[8].includes(0xff00)) return null
     const tb = tablasTexto(texto.caracteres)
     const frase = textoACodigos(FRASES[texto.idioma] || FRASES.en, tb)
     const lineas = [frase]
@@ -180,6 +182,7 @@ export const aplicarMochilaInicialDS = (nds, an, hallazgo, objetos, cambiados = 
     const tope = id >= MT_PRIMERA && id <= MT_ULTIMA ? MAX_CANTIDAD_MT : MAX_CANTIDAD
     if (!Number.isInteger(n) || n > tope) throw new Error(`Cantidad no válida para el objeto ${id}: ${n} (máximo ${tope})`)
   }
+  if (an.juego?.familia === 'hgss') return aplicarHGSS(nds, an, hallazgo, lista, cambiados, texto)
   const base = cambiados.get(an.guiones) ?? nds.leer(an.guiones)
   const narc = leerNARC(base)
   const viejo = narc.archivos[hallazgo.guion]
@@ -207,6 +210,55 @@ export const aplicarMochilaInicialDS = (nds, an, hallazgo, objetos, cambiados = 
   nuevo[pos] = ORD_GOTO & 0xff
   nuevo[pos + 1] = ORD_GOTO >> 8
   pone32(nuevo, pos + 2, inicioCola - (pos + 6))
+  nuevo[pos + 6] = 0
+  nuevo[pos + 7] = 0
+  narc.archivos[hallazgo.guion] = nuevo
+  cambiados.set(an.guiones, escribirNARC(narc))
+  return cambiados
+}
+
+// HeartGold y SoulSilver (pret/pokeheartgold, scr_seq_0845_T20R0201): al empezar, tu madre te da la Mochila, la Ficha y
+// lo demás en una escena que no se puede saltar. Tras su última frase van «CloseMsg; Wait 15» (8 bytes), que pasan a un
+// GoTo hacia un trozo añadido al final: GiveItem (125: objeto, cantidad, resultado) por cada objeto, su mensaje
+// (NPCMsg 45), los dos que se han quitado y otro GoTo de vuelta. Mismas comprobaciones que en DP y Platino
+const GUION_MADRE = 845
+const DESPEDIDA = [0x35, 0x00, 0x03, 0x00, 0x0f, 0x00, 0x0c, 0x80] // CloseMsg; Wait 15, VAR_SPECIAL_RESULT
+
+const escenasHGSS = (b) => {
+  const r = []
+  // justo detrás de un NPCMsg
+  for (let o = 3; o + TAM_SUSTITUIDO <= b.length; o++) if (b[o - 3] === 0x2d && b[o - 2] === 0 && DESPEDIDA.every((x, k) => b[o + k] === x)) r.push(o)
+  return r
+}
+const buscarEscenaHGSS = (nds, an) => {
+  let b
+  try {
+    b = leerNARC(nds.leer(an.guiones)).archivos[GUION_MADRE]
+  } catch {
+    return null
+  }
+  const hay = b ? escenasHGSS(b) : []
+  if (hay.length !== 1 || !acabaEnEnd(b) || hayAlgunSaltoDentro(b, hay[0])) return null
+  return { guion: GUION_MADRE, pos: hay[0], tam: b.length }
+}
+const aplicarHGSS = (nds, an, hallazgo, lista, cambiados, texto) => {
+  const narc = leerNARC(cambiados.get(an.guiones) ?? nds.leer(an.guiones))
+  const viejo = narc.archivos[hallazgo.guion]
+  const hay = viejo ? escenasHGSS(viejo) : []
+  if (hay.length !== 1 || hay[0] !== hallazgo.pos || !acabaEnEnd(viejo) || hayAlgunSaltoDentro(viejo, hallazgo.pos)) throw new Error('El guion de la madre no es el que se encontró.')
+  const pos = hallazgo.pos
+  const cola = []
+  for (const [id, n] of lista) cola.push(125, 0, id & 0xff, id >> 8, n & 0xff, n >> 8, VAR_RESULT & 0xff, VAR_RESULT >> 8)
+  const idMensaje = anadirMensaje(nds, an, lista, cambiados, texto)
+  if (idMensaje !== null) cola.push(45, 0, idMensaje)
+  cola.push(...DESPEDIDA, ORD_GOTO & 0xff, ORD_GOTO >> 8, 0, 0, 0, 0)
+  const nuevo = new Uint8Array(viejo.length + cola.length)
+  nuevo.set(viejo, 0)
+  nuevo.set(cola, viejo.length)
+  pone32(nuevo, nuevo.length - 4, pos + TAM_SUSTITUIDO - nuevo.length)
+  nuevo[pos] = ORD_GOTO & 0xff
+  nuevo[pos + 1] = ORD_GOTO >> 8
+  pone32(nuevo, pos + 2, viejo.length - (pos + 6))
   nuevo[pos + 6] = 0
   nuevo[pos + 7] = 0
   narc.archivos[hallazgo.guion] = nuevo

@@ -40,7 +40,7 @@ import { buscarGastoMTDS, aplicarMTInfinitasDS } from './mtDS.js'
 import { HUECOS_VAGANTES, buscarVagantesDS, aplicarVagantesDS, buscarNombresInicialDS, aplicarNombresInicialDS, buscarDemoDS, aplicarDemoDS, buscarCuevaVerazDS, marcarVistosDS, enseniarAntesDS } from './codigoDS.js'
 import { buscarMochilaInicialDS, aplicarMochilaInicialDS, OBJETOS_MOCHILA_DS } from './mochilaDS.js'
 import { actualizarMovimientosDS, RUTA_WAZA } from './movimientosDS.js'
-import { JUEGOS_HGSS, CLASES_HGSS, TIPO_JEFE_HGSS, SIN_NOMBRE_HGSS, INICIALES_HGSS, soloHGSS, analizarHGSS, arm9HGSS, ponerInicialesHGSS, arm9ConParchesHGSS, salvajesHGSS, especiesSalvajesHGSS, parchearOverlayHGSS, textosInicialesHGSS } from './hgssDS.js'
+import { JUEGOS_HGSS, CLASES_HGSS, TIPO_JEFE_HGSS, SIN_NOMBRE_HGSS, INICIALES_HGSS, soloHGSS, analizarHGSS, arm9HGSS, ponerInicialesHGSS, arm9ConParchesHGSS, salvajesHGSS, especiesSalvajesHGSS, parchearOverlayHGSS, textosInicialesHGSS, nds9HGSS, archivoHuevoHGSS, RUTA_MOVS as RUTA_MOVS_HGSS } from './hgssDS.js'
 import { SUPERGUARDA, HABILIDADES_MALAS, HABILIDADES_TRAMPA, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
 
 const NUM_ESPECIES = 494 // 1–493
@@ -454,7 +454,10 @@ export const analizarDS = (datosRom, datos = {}) => {
   if (codigo[3] === 'J' || codigo[3] === 'K') throw new Error(tx('Las ROM japonesas y coreanas de DS no se pueden aleatorizar (de momento).', 'Japanese and Korean DS ROMs cannot be randomized (for now).'))
   if (hg) {
     exigirDatos({ 'gen4.json': datos.mapasHG, 'gen4.json:lugares': datos.lugaresHG })
-    return analizarHGSS(nds, datos, IDIOMAS[codigo[3]] || 'en')
+    const an = analizarHGSS(nds, datos, IDIOMAS[codigo[3]] || 'en')
+    const huevo = archivoHuevoHGSS(nds)
+    if (an && huevo) an.movsHuevo = buscarMovsHuevoDS(huevo)
+    return an
   }
   exigirDatos(j.familia === 'dp' ? { 'gen4.json': datos.mapasDP, 'gen4.json:lugares': datos.lugares } : { 'random-pt.json': datos.pt?.zonas })
   const F = FAMILIAS[j.familia]
@@ -737,6 +740,7 @@ export const entrenadoresOriginalesDS = (datosRom, an, datos) => {
  * de las zonas de la run, para el registro) }. Devuelve { rom, registro }.
  */
 const UNOWN = 201
+const VAGANTES_HGSS = [243, 244, 380, 381] // Raikou, Entei, Latias, Latios
 
 export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   // en HGSS, lo que todavía no se cambia queda como está (y así se apunta)
@@ -747,6 +751,9 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   const d = leerDatos(nds, an)
   const F = FAMILIAS[an.juego.familia]
   const azar = crearAzar(ajustes.semilla)
+  // HGSS busca al vagante por especie tras cualquier combate salvaje: si los que vagan son los de siempre, que no
+  // salgan ni en la hierba ni quietos (vencer al otro los daría por perdidos)
+  const deVagante = new Set(esHGSS && !(ajustes.estaticos?.vagantes && ajustes.estaticos.modo !== 'mantener' && an.vagantes) ? VAGANTES_HGSS : [])
   // El ARM9 de donde se leen las tablas (en HGSS va comprimido: el descomprimido, y los parches se ponen sobre él)
   const codigo9 = esHGSS ? arm9HGSS(nds)?.datos : arm9De(nds)
   const alias = (i) => datos.especies?.[i]?.p || `#${i}`
@@ -764,7 +771,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   // Movimientos actualizados: antes de nada que lea potencias (los movimientos al azar y el mejor moveset). `datos` pasa
   // a ser una copia con los valores de la ROM de lo que cambia (la de la app no se toca)
   if (nivelMovs) {
-    const r = an.tablaMovs !== null && an.tablaMovs !== undefined ? actualizarMovimientosDS(nds, datos.movimientos, nivelMovs, cambiados) : null
+    const r = an.tablaMovs !== null && an.tablaMovs !== undefined ? actualizarMovimientosDS(nds, datos.movimientos, nivelMovs, cambiados, esHGSS ? RUTA_MOVS_HGSS : undefined) : null
     // (una tabla con otro formato devuelve «vacío»: no se ha cambiado nada, así que no cuenta como hecha)
     if (r && r.archivo !== null) {
       const movimientos = { ...datos.movimientos }
@@ -853,17 +860,20 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   // Las estadísticas base se vuelven a montar al final de cada parte que las toca
   const guardarPersonal = () => cambiados.set(an.archivos.personal, escribirNARC(d.personal))
   const arm9 = [] // [desplazamiento en el ARM9, bytes]
+  // de donde leen el ARM9 las mejoras: en HGSS, una copia con él descomprimido
+  let descomprimido = null
+  const codigoMejoras = () => (esHGSS ? (descomprimido ||= nds9HGSS(nds)) : nds)
   // Variocolores y MT infinitas: dos cambios en el ARM9 que se buscan por su forma (variocolorDS.js, mtDS.js)
   if (nivelVario) {
     if (an.variocolor) {
-      arm9.push(...aplicarVariocolorDS(nds, an, an.variocolor, nivelVario))
+      arm9.push(...aplicarVariocolorDS(codigoMejoras(), an, an.variocolor, nivelVario))
       mejorasHechas.variocolores = nivelVario
     } else avisos.push(tx('No encuentro en esta ROM dónde se decide el variocolor: saldrán como siempre.', 'Cannot find where shininess is decided in this ROM: shinies will be as usual.'))
   }
   if (mej.mtInfinitas) {
     try {
       if (!an.mtInfinitas) throw new Error('sin hallazgo')
-      arm9.push(...aplicarMTInfinitasDS(nds, an, an.mtInfinitas))
+      arm9.push(...aplicarMTInfinitasDS(codigoMejoras(), an, an.mtInfinitas))
       mejorasHechas.mtInfinitas = true
     } catch {
       avisos.push(tx('No encuentro en esta ROM dónde se gastan las MT: se gastarán como siempre.', 'Cannot find where TMs are used up in this ROM: they will be used up as usual.'))
@@ -873,7 +883,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   if (mej.textoInstantaneo) {
     try {
       if (!an.textoGradual) throw new Error('sin hallazgo')
-      arm9.push(...aplicarTextoInstantaneoDS(nds, an, an.textoGradual))
+      arm9.push(...aplicarTextoInstantaneoDS(codigoMejoras(), an, an.textoGradual))
       mejorasHechas.textoInstantaneo = true
     } catch {
       avisos.push(tx('No encuentro en esta ROM dónde se pinta el texto: saldrá como siempre.', 'Cannot find where text is printed in this ROM: it will work as usual.'))
@@ -1184,7 +1194,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const { modo, sinLegendarios, subirNivel, mismaEtapa } = ajustes.salvajes
     // En HGSS, Unown no puede salir en sitio de otro: sin los puzles de las Ruinas Alfa no hay combate, y en el Concurso
     // de Bichos el juego elegiría su letra de una lista vacía (pret/pokeheartgold, encounter_check.c)
-    const destino = esHGSS ? pool(sinLegendarios).filter((i) => i !== UNOWN) : pool(sinLegendarios)
+    const destino = esHGSS ? pool(sinLegendarios).filter((i) => i !== UNOWN && !deVagante.has(i)) : pool(sinLegendarios)
     const mult = 1 + Math.max(0, +subirNivel || 0) / 100
     const azarMismo = crearAzar(`${ajustes.semilla}|mismo`)
     // «1 a 1» y «por fuerza»: a cada especie de antes, siempre la misma nueva en toda la ROM
@@ -1342,8 +1352,8 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const guiones = cambiados.has(an.guiones) ? leerNARC(cambiados.get(an.guiones)) : leerNARC(nds.leer(an.guiones))
     const cambio = new Map()
     const usadas = new Set()
-    const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i) && !(esHGSS && i === UNOWN))
-    const legendarios = todas.filter(legendario)
+    const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i) && !(esHGSS && i === UNOWN) && !deVagante.has(i))
+    const legendarios = todas.filter((i) => legendario(i) && !deVagante.has(i))
     // En Platino van con su propio azar: activarlos al rehacer una ROM con su semilla no cambia nada más
     const azarFijos = an.juego.familia !== 'dp' ? crearAzar(`${ajustes.semilla}|estaticos`) : azar
     for (const x of an.estaticos) {

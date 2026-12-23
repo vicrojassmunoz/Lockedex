@@ -28,11 +28,11 @@ const ULTIMO_MOVIMIENTO_DS = 467 // Fuerza Umbría, el último de la 4.ª gen; l
  * Devuelve { n, cambios, archivo }: cuántos movimientos cambian y { id → { potencia, precision, pp } } con lo que
  * tiene ahora cada uno de ellos en la ROM, para el registro (lo que lee el riesgo). Con nivel 0 no toca nada.
  */
-export const actualizarMovimientosDS = (nds, movimientos, nivel, cambiados) => {
+export const actualizarMovimientosDS = (nds, movimientos, nivel, cambiados, ruta = RUTA_WAZA) => {
   const vacio = { n: 0, cambios: {}, archivo: null }
   nivel = Math.max(0, Math.min(2, Math.round(+nivel || 0)))
   if (!nivel || !movimientos) return vacio
-  const archivo = nds.porRuta(RUTA_WAZA)
+  const archivo = nds.porRuta(ruta)
   if (archivo === undefined || archivo === null || archivo < 0) return vacio
   const narc = leerNARC(cambiados?.has(archivo) ? cambiados.get(archivo) : nds.leer(archivo))
   if (narc.archivos.length <= ULTIMO_MOVIMIENTO_DS || narc.archivos[1].length !== TAM_WAZA) return vacio
