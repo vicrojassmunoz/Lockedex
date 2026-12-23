@@ -1,3 +1,8 @@
+## Novedades de la 1.65.1
+
+- **Negro 2 y Blanco 2:** vuelve a salir cómo se encuentra cada Pokémon en cada zona (método, niveles y probabilidad).
+- **Privacidad:** la página lista todo lo que la app guarda en tu ordenador.
+
 ## Novedades de la 1.65.0
 
 - **Los que vagan, también aleatorios (Diamante, Perla y Platino):** nueva casilla en «Regalos y fijos», apagada de serie. En Platino son Mesprit, Cresselia y las tres aves; en Diamante y Perla, además, Dialga o Palkia. El Bidoof de la demostración de captura entra en la misma casilla.

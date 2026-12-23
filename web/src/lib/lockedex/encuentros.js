@@ -3,9 +3,14 @@
 // { "<zona>": { "<alias>": [[metodo, min, max, prob, [condiciones]], …] } }
 import { norm } from './datos.js'
 
+// Los juegos con archivo (los hacks de ROM no están en PokeAPI: pedirlo daba un 404)
+const CON_DATOS = new Set('as bl bl2 blue crys d em fr gold hg lg moon or p pt red ruby saph sh silv ss sun sw umoon usun wh wh2 x y yel'.split(' '))
+
 const cache = {}
-export const cargarEncuentros = (juego) => {
-  if (!juego || typeof fetch === 'undefined') return Promise.resolve({})
+export const cargarEncuentros = (clave) => {
+  // En Negro 2 y Blanco 2 la run lleva detrás la dificultad («bl2n», «wh2c»): los encuentros son los mismos
+  const juego = clave?.replace(/^(bl2|wh2)[nc]$/, '$1')
+  if (!CON_DATOS.has(juego) || typeof fetch === 'undefined') return Promise.resolve({})
   cache[juego] ||= fetch(`/lx/encuentros/${juego}.json`)
     .then((r) => (r.ok ? r.json() : {}))
     .then((datos) => {
