@@ -32,6 +32,16 @@
     ['lockedex.sav.<id>', 'Última partida .sav importada', 'Last imported .sav'],
     ['lockedex.savdueno.<id>', 'De quién es el .sav de cada partida (juego, número y nombre de entrenador)', 'Who each run’s .sav belongs to (game, trainer ID and name)'],
     ['lockedex.mejoras.<id>', 'La ROM con mejoras de comodidad creada para una partida (nombre y ruta del archivo)', 'The ROM with comfort improvements created for a run (file name and path)'],
+    ['lockedex.savruta.<id>', 'Dónde está el archivo .sav vinculado a cada partida', 'Where the .sav file linked to each run is'],
+    ['lockedex.ultimaRutaSav', 'Dónde estaba el último .sav que elegiste', 'Where the last .sav you picked was'],
+    ['lockedex.random.<id>', 'La ROM aleatoria de una partida: nombre y ruta del archivo, semilla, ajustes y qué ha cambiado', 'A run’s random ROM: file name and path, seed, settings and what changed'],
+    ['lockedex.randomizer.*', 'Ajustes del Randomizer que guardas y los de tu última ROM', 'Randomizer settings you save and those of your last ROM'],
+    ['lockedex.jefes.<id>, .derrotas.<id>, .historial.<id>', 'Equipos de jefes apuntados, derrotas e intentos terminados', 'Noted boss teams, defeats and finished attempts'],
+    ['lockedex.diario.<id>, .diarioFoto.<id>, .ultimoEquipo.<id>', 'El diario de cada partida y el último equipo que tuvo', 'Each run’s journal and its last team'],
+    ['lockedex.parejas.<id>, .sacrificios.<id>, .huevos.<id>, .genlocke.<id>', 'Lo de las modalidades: parejas, sacrificios, huevos y la cadena del Genlocke', 'Game mode data: pairs, sacrifices, eggs and the Genlocke chain'],
+    ['lockedex.salon, .salonVisto.*', 'El Salón de la Fama', 'The Hall of Fame'],
+    ['lockedex.tramos.<id>, .revelados.<id>, .genlockeOculto.<id>, .wipeVisto.<id>, .objetosCombate.<id>', 'Qué has plegado, revelado o cerrado en cada partida', 'What you have collapsed, revealed or dismissed in each run'],
+    ['lockedex.idioma, .escenas, .caja.vista', 'Idioma, vista de la Caja y animaciones pendientes de enseñar', 'Language, Box view and animations still to be shown'],
     ['lockedex.perfil', 'Tu perfil (nombre y avatar)', 'Your profile (name and avatar)'],
     ['lockedex.analista.*', 'Equipos guardados en el Analista', 'Teams saved in the Analyst']
   ]
@@ -45,7 +55,7 @@
   <div class="mx-4 mx-auto pb-16 sm:pb-12">
     <PixelatedContainer className="my-16 py-6 px-8 overflow-x-hidden mx-auto max-w-prose">
       <h1 class="lx-priv-titulo">{t('Privacidad', 'Privacy')}</h1>
-      <p class="lx-priv-fecha">{t('Lockedex para Windows · noviembre de 2026', 'Lockedex for Windows · November 2026')}</p>
+      <p class="lx-priv-fecha">{t('Lockedex para Windows · diciembre de 2026', 'Lockedex for Windows · December 2026')}</p>
 
       {#if t('es', 'en') === 'es'}
         <p><b>Todo se queda en tu ordenador.</b> Lockedex no tiene cuentas, ni anuncios, ni estadísticas de uso, y no envía tus partidas a ningún sitio.</p>
@@ -162,7 +172,7 @@
   }
   .lx-priv-tabla code {
     font-size: 12px;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   a,
   .lx-priv-borrar {
