@@ -1,3 +1,11 @@
+## Novedades de la 1.68.0
+
+- **Randomizer en HeartGold y SoulSilver:** salvajes (también Golpe Roca, Golpe Cabeza, Concurso de Bichos y Safari), iniciales, entrenadores, tipos, habilidades, movimientos, MT, objetos, tiendas, Pokémon fijos, de regalo y los que vagan.
+- **Mejoras y dificultad** en los mismos juegos: MT infinitas, más variocolores, texto instantáneo, movimientos actualizados, evolución por nivel, mejor moveset y los objetos de inicio, que te da tu madre junto con la Mochila.
+- **Qué hacer:** en la partida, «Personalizar», y empieza partida nueva con la ROM que te crea.
+- **Todavía no en HeartGold y SoulSilver:** el objeto que lleva tu inicial.
+- Probado en DeSmuME con HeartGold en inglés (lo del principio). SoulSilver y las ROM en español están sin probar: si algo falla, avisa.
+
 ## Novedades de la 1.67.0
 
 - **Egglocke en HeartGold y SoulSilver:** los huevos se meten directos en el PC de tu partida, como en Platino. Guarda dentro del juego, cierra DeSmuME, genera los huevos, elige la caja y vuelve a abrir el juego. Antes de escribir se hace una copia de seguridad de la partida.
