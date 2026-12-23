@@ -1,4 +1,4 @@
-// Meter huevos en el PC de una partida de la 4.ª generación (Egglocke): Platino.
+// Meter huevos en el PC de una partida de la 4.ª generación (Egglocke): Platino, HeartGold y SoulSilver.
 //
 // Cada huevo se crea como los de la Guardería (pret/pokeplatinum, Egg_SetInitialData y Egg_CreateEgg en
 // src/overlay005/daycare.c, y UpdateBoxMonStatusAndTrainerInfo): Pokémon de nivel 1 con sus movimientos de
@@ -7,6 +7,11 @@
 // recibió. Al eclosionar, el juego le pone el nombre de la especie, la fecha y el lugar.
 // Estructuras: include/struct_defs/pokemon.h. Solo cambia el bloque del PC (y su CRC): un huevo no toca la
 // Pokédex ni el bloque general. Después se vuelve a leer la partida y cada huevo.
+//
+// HeartGold y SoulSilver (pret/pokeheartgold): cada caja ocupa 0x1000, la Poké Ball va además en su campo propio
+// y, sobre todo, al guardar el juego SOLO reescribe las cajas marcadas como cambiadas (src/save.c,
+// Save_CalcPCBoxModifiedFlags). La marca va en la partida (0x12004 del bloque del PC): sin apuntar ahí las cajas
+// con huevos, el siguiente guardado las dejaría como estaban en la otra copia y esa copia saldría dañada.
 import { t } from '../idioma.js'
 import { GENERAL, ORDENES_DS, crc16, descifrar, datosCartucho, bloquesBuenos, juegoDeDS } from './gen4.js'
 
@@ -14,10 +19,13 @@ const CAJAS = 18
 const HUECOS = 30
 const TAM_CAJA_MON = 136
 const PIE = 0x14
+const PIE_HGSS = 0x10
+const CAJA_HGSS = 0x1000
+const CAJAS_CAMBIADAS = 0x12004 // HGSS: un bit por caja
 const PAREJA_GUARDERIA = 2000
 const POKE_BALL = 4
 // «originGame» (include/constants/versions.h): lo dice la propia partida (TrainerInfo.gameCode)
-const CODIGO_JUEGO = { pt: [12] }
+const CODIGO_JUEGO = { pt: [12], hgss: [7, 8] }
 // En TrainerInfo, detrás del género: idioma, medallas, aspecto y juego
 const IDIOMA = 1
 const JUEGO = 4
@@ -117,6 +125,7 @@ export const crearHuevo = (huevo, entrenador, nombreHuevo, fecha) => {
   d.setUint16(D + 0x16, PAREJA_GUARDERIA, true) // el mismo lugar, en el campo de Diamante/Perla
   d.setUint8(D + 0x1b, POKE_BALL)
   d.setUint8(D + 0x1c, entrenador.chica ? 0x80 : 0) // nivel de captura 0 y género del entrenador
+  if (CODIGO_JUEGO.hgss.includes(entrenador.juego)) d.setUint8(D + 0x1e, POKE_BALL) // la Ball de HGSS
 
   const out = new Uint8Array(TAM_CAJA_MON)
   const v = new DataView(out.buffer)
@@ -130,7 +139,7 @@ export const crearHuevo = (huevo, entrenador, nombreHuevo, fecha) => {
 
 const abrir = (buffer) => {
   const juego = juegoDeDS(buffer)
-  if (!CODIGO_JUEGO[juego]) throw new Error(t('De momento solo puedo meter huevos en partidas de Platino.', 'For now I can only put eggs into Platinum saves.'))
+  if (!CODIGO_JUEGO[juego]) throw new Error(t('De momento solo puedo meter huevos en partidas de Platino, HeartGold y SoulSilver.', 'For now I can only put eggs into Platinum, HeartGold and SoulSilver saves.'))
   const b = datosCartucho(buffer)
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   const bloques = bloquesBuenos(b, v, juego)
@@ -138,13 +147,14 @@ const abrir = (buffer) => {
   return { juego, b, v, ...bloques }
 }
 
-const sitio = (pc, i) => pc.o + 4 + i * TAM_CAJA_MON
+// Dónde va el hueco i (0–539) del PC
+const sitio = (pc, i, juego) => (juego === 'hgss' ? pc.o + Math.floor(i / HUECOS) * CAJA_HGSS + (i % HUECOS) * TAM_CAJA_MON : pc.o + 4 + i * TAM_CAJA_MON)
 
 /** Huecos libres del PC: [{ caja (0–17), hueco (0–29) }] */
 export const huecosLibres = (buffer) => {
-  const { v, pc } = abrir(buffer)
+  const { v, pc, juego } = abrir(buffer)
   const libres = []
-  for (let i = 0; i < CAJAS * HUECOS; i++) if (leerHueco(v, sitio(pc, i)).vacio) libres.push({ caja: Math.floor(i / HUECOS), hueco: i % HUECOS })
+  for (let i = 0; i < CAJAS * HUECOS; i++) if (leerHueco(v, sitio(pc, i, juego)).vacio) libres.push({ caja: Math.floor(i / HUECOS), hueco: i % HUECOS })
   return libres
 }
 
@@ -170,7 +180,7 @@ export const entrenadorDe = (buffer) => {
  */
 export const meterHuevos = (buffer, huevos, tablas, { desdeCaja = 0, fecha = new Date() } = {}) => {
   const copia = new Uint8Array(buffer.slice(0))
-  const { v, b, pc, tamPC } = abrir(copia.buffer)
+  const { v, b, pc, tamPC, juego } = abrir(copia.buffer)
   const entrenador = entrenadorDe(copia.buffer)
   const nombreHuevo = codificarTexto(NOMBRE_HUEVO[entrenador.idioma] || NOMBRE_HUEVO[2], tablas.caracteres)
   if (!nombreHuevo) throw new Error(t('No sé escribir el nombre del huevo en el idioma de esta partida.', 'I cannot write the egg name in the language of this save.'))
@@ -180,17 +190,22 @@ export const meterHuevos = (buffer, huevos, tablas, { desdeCaja = 0, fecha = new
   const colocados = huevos.map((h, indice) => {
     const donde = libres[indice]
     const { bytes, personalidad } = crearHuevo(h, entrenador, nombreHuevo, fecha)
-    b.set(bytes, sitio(pc, donde.caja * HUECOS + donde.hueco))
+    b.set(bytes, sitio(pc, donde.caja * HUECOS + donde.hueco, juego))
     return { ...donde, indice, personalidad }
   })
-  const pie = pc.o + tamPC - PIE
-  v.setUint16(pie + 0x12, crc16(b, pc.o, pie), true)
+  const hgss = juego === 'hgss'
+  if (hgss) {
+    const marcas = colocados.reduce((m, c) => m | (1 << c.caja), v.getUint32(pc.o + CAJAS_CAMBIADAS, true))
+    v.setUint32(pc.o + CAJAS_CAMBIADAS, marcas >>> 0, true)
+  }
+  const pie = pc.o + tamPC - (hgss ? PIE_HGSS : PIE)
+  v.setUint16(pie + (hgss ? 0x0e : 0x12), crc16(b, pc.o, pie), true)
 
   // Comprobación: la partida se vuelve a abrir y cada huevo tiene que estar donde se puso
   const nueva = abrir(copia.buffer)
   if (nueva.pc.o !== pc.o) throw new Error(t('La comprobación de la partida ha fallado: no se guarda nada.', 'The save check failed: nothing was saved.'))
   for (const c of colocados) {
-    const h = leerHueco(nueva.v, sitio(nueva.pc, c.caja * HUECOS + c.hueco))
+    const h = leerHueco(nueva.v, sitio(nueva.pc, c.caja * HUECOS + c.hueco, juego))
     const huevo = h.bueno && !!((h.datos.getUint32(h.B + 0x10, true) >>> 30) & 1)
     if (!huevo || h.personalidad !== c.personalidad || h.datos.getUint16(h.A, true) !== huevos[c.indice].numero)
       throw new Error(t('La comprobación del huevo escrito ha fallado: no se guarda nada.', 'The check of the written egg failed: nothing was saved.'))
