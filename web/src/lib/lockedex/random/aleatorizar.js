@@ -161,7 +161,7 @@ export const AJUSTES_POR_DEFECTO = {
   tiendas: { modo: 'mantener', basicos: true },
   evoluciones: { imposibles: true },
   capturas: { modo: 'mantener', legendarios: false },
-  estaticos: { modo: 'azar', legendarios: true },
+  estaticos: { modo: 'azar', legendarios: true, vagantes: false },
   // Mejoras de comodidad: no aleatorizan nada ni tiran del azar
   mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false, mochila999: false, recordador: false, variocolores: 0, movimientos: 0, fisicoEspecial: false }
 }
@@ -1805,96 +1805,96 @@ const texto = (bytes, tabla) => {
   return s.trim()
 }
 
-const NOMBRES_MEJORAS = { mtInfinitas: 'MT infinitas', pcObjetos: '999 Repelentes Máximos y 999 Ultra Balls en el PC', pcCaramelos: '999 Caramelos Raros en el PC', recordador: 'objetos para el recordador de movimientos', textoInstantaneo: 'texto instantáneo', mochila999: '999 objetos por hueco en la mochila', variocolores: 'más variocolores', movimientos: 'movimientos actualizados', fisicoEspecial: 'físico/especial por movimiento' }
+const NOMBRES_MEJORAS = { mtInfinitas: ['MT infinitas', 'infinite TMs'], pcObjetos: ['999 Repelentes Máximos y 999 Ultra Balls en el PC', '999 Max Repels and 999 Ultra Balls in the PC'], pcCaramelos: ['999 Caramelos Raros en el PC', '999 Rare Candies in the PC'], recordador: ['objetos para el recordador de movimientos', 'items for the move reminder'], textoInstantaneo: ['texto instantáneo', 'instant text'], mochila999: ['999 objetos por hueco en la mochila', '999 items per bag slot'], variocolores: ['más variocolores', 'more shinies'], movimientos: ['movimientos actualizados', 'updated moves'], fisicoEspecial: ['físico/especial por movimiento', 'physical/special per move'] }
 
 // Registro en texto, para guardarlo junto a la ROM
 export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nombreMov = (id) => `#${id}`) => {
   const obj = (i) => r.nombresObjetos?.[i] || `#${i}`
-  const mt = (k) => (k < NUM_MT ? `MT${String(k + 1).padStart(2, '0')}` : `MO${String(k - NUM_MT + 1).padStart(2, '0')}`)
+  const mt = (k) => (k < NUM_MT ? `${tx('MT', 'TM')}${String(k + 1).padStart(2, '0')}` : `${tx('MO', 'HM')}${String(k - NUM_MT + 1).padStart(2, '0')}`)
   const L = []
-  L.push(`Lockedex · Randomizer`, `${r.juego.nombre} (${r.juego.codigo}, ${r.juego.idioma}) · semilla ${r.semilla}`, `Generado el ${new Date(r.fecha).toLocaleString('es-ES')}`, '')
-  for (const a of r.avisos || []) L.push(`Aviso: ${a}`)
-  const mejoras = Object.keys(r.mejoras || {}).map((k) => NOMBRES_MEJORAS[k]).filter(Boolean)
-  if (mejoras.length) L.push(`Mejoras: ${mejoras.join(', ')}`)
+  L.push(`Lockedex · Randomizer`, `${r.juego.nombre} (${r.juego.codigo}, ${r.juego.idioma}) · ${tx('semilla', 'seed')} ${r.semilla}`, `${tx('Generado el', 'Created on')} ${new Date(r.fecha).toLocaleString(tx('es-ES', 'en-GB'))}`, '')
+  for (const a of r.avisos || []) L.push(`${tx('Aviso', 'Warning')}: ${a}`)
+  const mejoras = Object.keys(r.mejoras || {}).map((k) => NOMBRES_MEJORAS[k] && tx(...NOMBRES_MEJORAS[k])).filter(Boolean)
+  if (mejoras.length) L.push(`${tx('Mejoras', 'Improvements')}: ${mejoras.join(', ')}`)
   if (r.equipados) {
-    L.push('', '== OBJETOS QUE LLEVAN ==')
-    if (r.equipados.inicial) L.push(`Tu inicial: ${obj(r.equipados.inicial)}`)
-    if (r.equipados.regalos) L.push(`Pokémon de regalo: ${r.equipados.regalos.map(obj).join(', ')}`)
-    if (r.equipados.salvajes) for (const [a, o] of Object.entries(r.equipados.salvajes)) L.push(`${nombre(a)} salvaje: ${obj(o)}`)
+    L.push('', tx('== OBJETOS QUE LLEVAN ==', '== HELD ITEMS =='))
+    if (r.equipados.inicial) L.push(`${tx('Tu inicial', 'Your starter')}: ${obj(r.equipados.inicial)}`)
+    if (r.equipados.regalos) L.push(`${tx('Pokémon de regalo', 'Gift Pokémon')}: ${r.equipados.regalos.map(obj).join(', ')}`)
+    if (r.equipados.salvajes) for (const [a, o] of Object.entries(r.equipados.salvajes)) L.push(`${tx('', 'Wild ')}${nombre(a)}${tx(' salvaje', '')}: ${obj(o)}`)
     L.push('')
   }
-  L.push('== INICIALES ==', r.iniciales.map(nombre).join(' · '), '')
+  L.push(tx('== INICIALES ==', '== STARTERS =='), r.iniciales.map(nombre).join(' · '), '')
   if (r.salvajes?.length) {
-    L.push('== SALVAJES ==')
+    L.push(tx('== SALVAJES ==', '== WILD =='))
     for (const s of r.salvajes) {
-      const partes = ['tierra', 'agua', 'roca', 'pesca'].filter((t) => s[t]).map((t) => `${t}: ${[...new Set(s[t].map((x) => nombre(x[2])))].join(', ')}`)
+      const partes = ['tierra', 'agua', 'roca', 'pesca'].filter((t) => s[t]).map((t) => `${tx(t, { tierra: 'grass', agua: 'water', roca: 'rock', pesca: 'fishing' }[t])}: ${[...new Set(s[t].map((x) => nombre(x[2])))].join(', ')}`)
       L.push(`${nombreMapa(s.mapa)}  ${partes.join(' | ')}`)
     }
     L.push('')
   }
   if (r.entrenadores?.length) {
-    L.push('== ENTRENADORES ==')
+    L.push(tx('== ENTRENADORES ==', '== TRAINERS =='))
     r.entrenadores.forEach(
       (e) =>
         e &&
         L.push(
           `${String(e.i).padStart(3)} ${e.nombre || '?'}${e.jefe ? ' ★' : ''}${e.tipo ? ` [${e.tipo}]` : ''}: ${e.equipo
-            .map((m) => `${nombre(m.especie)} Nv.${m.nivel}${m.objeto ? ` @${obj(m.objeto)}` : ''}`)
+            .map((m) => `${nombre(m.especie)} ${tx('Nv.', 'Lv.')}${m.nivel}${m.objeto ? ` @${obj(m.objeto)}` : ''}`)
             .join(', ')}`
         )
     )
     L.push('')
   }
   if (r.especies) {
-    L.push('== TIPOS Y HABILIDADES ==')
+    L.push(tx('== TIPOS Y HABILIDADES ==', '== TYPES AND ABILITIES =='))
     for (const [a, e] of Object.entries(r.especies)) L.push(`${nombre(a)}: ${e.tipos.join('/')} · ${[...new Set(e.habilidades)].join(' / ')}`)
     L.push('')
   }
   if (r.mt) {
-    L.push('== MT ==')
+    L.push(tx('== MT ==', '== TMS =='))
     r.mt.forEach((id, k) => L.push(`${mt(k)} ${nombreMov(id)}`))
     L.push('')
   }
   if (r.tutores) {
-    L.push('== TUTORES ==')
+    L.push(tx('== TUTORES ==', '== TUTORS =='))
     r.tutores.forEach((id, k) => L.push(`${String(k + 1).padStart(2)} ${nombreMov(id)}`))
     L.push('')
   }
   if (r.estaticos?.length) {
-    const TIPO = { regalo: 'regalo', huevo: 'huevo', fijo: 'combate fijo' }
-    L.push('== REGALOS Y POKÉMON FIJOS ==')
-    for (const x of r.estaticos) L.push(`${nombre(x.antes)} → ${nombre(x.ahora)} (${TIPO[x.tipo] || x.tipo}, Nv. ${x.nivel})`)
+    const TIPO = { regalo: tx('regalo', 'gift'), huevo: tx('huevo', 'egg'), fijo: tx('combate fijo', 'static battle') }
+    L.push(tx('== REGALOS Y POKÉMON FIJOS ==', '== GIFTS AND STATIC POKÉMON =='))
+    for (const x of r.estaticos) L.push(`${nombre(x.antes)} → ${nombre(x.ahora)} (${TIPO[x.tipo] || x.tipo}, ${tx('Nv.', 'Lv.')} ${x.nivel})`)
     L.push('')
   }
   if (r.dialogos?.length) {
-    L.push('== DIÁLOGOS CON EL MOVIMIENTO NUEVO ==')
+    L.push(tx('== DIÁLOGOS CON EL MOVIMIENTO NUEVO ==', '== DIALOGUES WITH THE NEW MOVE =='))
     for (const c of r.dialogos) L.push(c.map(([x, y]) => `${nombreMov(x)} → ${nombreMov(y)}`).join(', '))
     L.push('')
   }
   if (r.compat) {
-    L.push('== QUÉ MT, MO Y TUTORES PUEDE APRENDER CADA UNO ==')
+    L.push(tx('== QUÉ MT, MO Y TUTORES PUEDE APRENDER CADA UNO ==', '== TMS, HMS AND TUTORS EACH ONE CAN LEARN =='))
     for (const [a, c] of Object.entries(r.compat)) {
-      const tut = c.tutor?.length && r.tutores ? ` · tutores: ${c.tutor.map((k) => nombreMov(r.tutores[k])).join(', ')}` : c.tutor?.length ? ` · tutores: ${c.tutor.map((k) => k + 1).join(', ')}` : ''
+      const tut = c.tutor?.length && r.tutores ? ` · ${tx('tutores', 'tutors')}: ${c.tutor.map((k) => nombreMov(r.tutores[k])).join(', ')}` : c.tutor?.length ? ` · ${tx('tutores', 'tutors')}: ${c.tutor.map((k) => k + 1).join(', ')}` : ''
       L.push(`${nombre(a)}: ${c.mt.map(mt).join(' ') || '—'}${tut}`)
     }
     L.push('')
   }
   if (r.evoluciones?.length) {
     const METODO = (m, p) =>
-      ({ 1: 'amistad', 2: 'amistad (de día)', 3: 'amistad (de noche)', 4: `nivel ${p}`, 5: 'intercambio', 6: `intercambio con ${obj(p)}`, 7: `usando ${obj(p)}`, 15: 'belleza' })[m] || `método ${m}`
-    L.push('== EVOLUCIONES CAMBIADAS ==')
+      ({ 1: tx('amistad', 'friendship'), 2: tx('amistad (de día)', 'friendship (day)'), 3: tx('amistad (de noche)', 'friendship (night)'), 4: `${tx('nivel', 'level')} ${p}`, 5: tx('intercambio', 'trade'), 6: `${tx('intercambio con', 'trade holding')} ${obj(p)}`, 7: `${tx('usando', 'using')} ${obj(p)}`, 15: tx('belleza', 'beauty') })[m] || `${tx('método', 'method')} ${m}`
+    L.push(tx('== EVOLUCIONES CAMBIADAS ==', '== CHANGED EVOLUTIONS =='))
     r.evoluciones.forEach((e) => L.push(`${nombre(e.de)} → ${nombre(e.a)}: ${METODO(...e.antes)} → ${METODO(...e.ahora)}`))
     L.push('')
   }
   if (r.objetosSuelo?.length) {
-    L.push('== OBJETOS DEL SUELO ==')
-    const DONDE = { oculto: ' (oculto)', regalo: ' (regalo)', pc: ' (PC)' }
+    L.push(tx('== OBJETOS DEL SUELO ==', '== FIELD ITEMS =='))
+    const DONDE = { oculto: tx(' (oculto)', ' (hidden)'), regalo: tx(' (regalo)', ' (gift)'), pc: ' (PC)' }
     r.objetosSuelo.forEach(([antes, ahora, tipo]) => L.push(`${obj(antes)} → ${obj(ahora)}${DONDE[tipo] || ''}`))
     L.push('')
   }
   if (r.tiendas?.length) {
-    L.push('== TIENDAS ==')
-    r.tiendas.forEach((t, k) => L.push(`Tienda ${k + 1} (antes: ${t.antes.map(obj).join(', ')})`, `   ahora: ${t.ahora.map(obj).join(', ')}`))
+    L.push(tx('== TIENDAS ==', '== SHOPS =='))
+    r.tiendas.forEach((t, k) => L.push(`${tx('Tienda', 'Shop')} ${k + 1} (${tx('antes', 'before')}: ${t.antes.map(obj).join(', ')})`, `   ${tx('ahora', 'now')}: ${t.ahora.map(obj).join(', ')}`))
     L.push('')
   }
   return L.join('\n')

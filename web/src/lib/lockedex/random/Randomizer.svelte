@@ -1176,13 +1176,13 @@
               etiqueta={t('Regalos y fijos', 'Gifts and statics')}
               ayuda={esPt
                 ? t(
-                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM) y los fósiles: Eevee, Porygon, los huevos de Togepi y Riolu, Drifloon, Rotom, Spiritomb, Giratina, los legendarios… Cada especie pasa a ser siempre la misma. Los que vagan (Mesprit, Cresselia y las aves), aún no.`,
-                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM) and fossils: Eevee, Porygon, the Togepi and Riolu eggs, Drifloon, Rotom, Spiritomb, Giratina, legendaries… Each species always becomes the same one. Roamers (Mesprit, Cresselia and the birds), not yet.`
+                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM) y los fósiles: Eevee, Porygon, los huevos de Togepi y Riolu, Drifloon, Rotom, Spiritomb, Giratina, los legendarios… Cada especie pasa a ser siempre la misma.`,
+                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM) and fossils: Eevee, Porygon, the Togepi and Riolu eggs, Drifloon, Rotom, Spiritomb, Giratina, legendaries… Each species always becomes the same one.`
                   )
                 : analisis.juego?.familia === 'dp'
                 ? t(
-                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM): el Starly del primer combate, Eevee, los huevos de Happiny y Riolu, Drifloon, Rotom, Spiritomb, los fósiles, los legendarios… Cada especie pasa a ser siempre la misma. Dialga y Palkia y los que vagan, aún no.`,
-                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM): the first-battle Starly, Eevee, the Happiny and Riolu eggs, Drifloon, Rotom, Spiritomb, fossils, legendaries… Each species always becomes the same one. Dialga and Palkia and roamers, not yet.`
+                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM): el Starly del primer combate, Eevee, los huevos de Happiny y Riolu, Drifloon, Rotom, Spiritomb, los fósiles, los legendarios… Cada especie pasa a ser siempre la misma.`,
+                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM): the first-battle Starly, Eevee, the Happiny and Riolu eggs, Drifloon, Rotom, Spiritomb, fossils, legendaries… Each species always becomes the same one.`
                   )
                 : analisis.juego?.familia === 'frlg'
                 ? t(
@@ -1205,6 +1205,16 @@
               bind:value={ajustes.estaticos.legendarios}
               disabled={ajustes.estaticos.modo === 'mantener'}
               ayuda={t('Mewtwo, Zapdos o Rayquaza pasan a ser otro legendario; si no, un Pokémon normal.', 'Mewtwo, Zapdos or Rayquaza become another legendary; otherwise, a regular Pokémon.')} />
+            {#if esDS}
+              <Opcion
+                etiqueta={esPt ? t('Los que vagan también', 'Roamers too') : t('Dialga, Palkia y los que vagan', 'Dialga, Palkia and roamers')}
+                opciones={SI_NO}
+                bind:value={ajustes.estaticos.vagantes}
+                disabled={ajustes.estaticos.modo === 'mantener' || !analisis.vagantes}
+                ayuda={esPt
+                  ? t('Mesprit, Cresselia, Moltres, Zapdos y Articuno pasan a ser otros (que no salgan en la hierba), y el Bidoof de la demostración de captura también cambia. En los lagos y en las escenas seguirás viendo a los de siempre. Mesprit, Uxie, Azelf y Giratina se apuntan como vistos al echar a volar el primero, para la Pokédex. No lo cambies a mitad de partida si ya los has soltado.', 'Mesprit, Cresselia, Moltres, Zapdos and Articuno become others (ones that do not appear in the grass), and the catching demo Bidoof changes too. Lakes and cutscenes still show the original ones. Mesprit, Uxie, Azelf and Giratina are marked as seen when the first one flies off, for the Pokédex. Do not change this mid-game once they are roaming.')
+                  : t('El de la Columna Lanza, Mesprit, Cresselia y el Bidoof de la demostración de captura pasan a ser otros. No lo cambies a mitad de partida si ya vagan.', 'The Spear Pillar one, Mesprit, Cresselia and the catching demo Bidoof become others. Do not change this mid-game once they are roaming.')} />
+            {/if}
           {/if}
           {#if esPt}
             <p class="lx-rnd-nota">{t('En Platino no cambian todavía los árboles de miel, los diarios del Gran Pantano y del Jardín Trofeo ni los Feebas.', 'On Platinum, Honey Trees, the Great Marsh and Trophy Garden dailies and Feebas are not changed yet.')}</p>

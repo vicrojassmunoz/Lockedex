@@ -240,6 +240,11 @@ const leerPokemon = (v, o, completo, tablas) => {
   const idHuevo = d.getUint16(B + 0x1c, true) || d.getUint16(D + 0x16, true)
   const objeto = d.getUint16(A + 2, true) || null
 
+  // Giratina con la Esfera Gris encima es Origen aunque el byte de forma diga lo contrario (la decide el objeto:
+  // pret/pokeplatinum, src/pokemon.c, Pokemon_SetGiratinaForm)
+  const objetoClave = objeto ? tablas.objetos?.[objeto] || null : null
+  const forma = esp.p === 'giratina-altered' && objetoClave === 'griseous-orb' ? 1 : d.getUint8(B + 0x18) >>> 3
+
   const p = {
     pv,
     otid,
@@ -251,7 +256,7 @@ const leerPokemon = (v, o, completo, tablas) => {
     naturaleza: tablas.naturalezas[pv % 25],
     habilidad: tablas.habilidades[d.getUint8(A + 0x0d)] || null,
     objeto,
-    objetoClave: objeto ? tablas.objetos?.[objeto] || null : null,
+    objetoClave,
     movimientos,
     pp: pp.slice(0, movimientos.length),
     ivs,
@@ -261,8 +266,8 @@ const leerPokemon = (v, o, completo, tablas) => {
     // equipo.js (conVariocolorDeLaRom) vuelve a decidirlo con el nivel que apunta la run, igual que en la 3.ª gen
     valorVariocolor: tid ^ sid ^ (pv >>> 16) ^ (pv & 0xffff),
     variocolor: (tid ^ sid ^ (pv >>> 16) ^ (pv & 0xffff)) < 8,
-    forma: d.getUint8(B + 0x18) >>> 3, // número de forma (formas.js); aliasForma: su entrada en la Pokédex
-    aliasForma: aliasDeForma(esp.p, d.getUint8(B + 0x18) >>> 3),
+    forma, // número de forma (formas.js); aliasForma: su entrada en la Pokédex
+    aliasForma: aliasDeForma(esp.p, forma),
     genero: d.getUint8(B + 0x18) & 0x4 ? null : d.getUint8(B + 0x18) & 0x2 ? 'f' : 'm', // bit 1 hembra, bit 2 sin sexo
     nivelCaptura: d.getUint8(D + 0x1c) & 0x7f,
     lugarCaptura: lugar && lugar !== '----' ? lugar : null,
