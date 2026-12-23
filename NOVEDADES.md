@@ -1,7 +1,7 @@
 ## Novedades de la 1.66.0
 
 - **HeartGold y SoulSilver:** ya se puede leer la partida (equipo, cajas, capturas, caídos, las 16 medallas y tu inicial), como en los demás juegos: en «Importar» elige el .dsv de la carpeta Battery de DeSmuME.
-- Está hecho sin una partida real con la que probarlo: si algo no cuadra (un lugar, un nivel, una medalla), avisa.
+- Probado con una partida real de HeartGold (equipo, caja e inicial). Las medallas y los caídos aún no: si algo no cuadra, avisa.
 - De momento, en estos dos no se puede evolucionar desde la partida ni meter huevos del Egglocke, y no tienen Randomizer.
 
 ## Novedades de la 1.65.1
