@@ -7,6 +7,7 @@
 //  · si no tiene mote (bit 31 de los IVs), el nombre de la nueva especie;
 //  · Pokédex: capturado y visto, y el sexo visto (SetSeenCaughtGender / SetSeenGender).
 // Se cambia el bloque general más reciente (y el del PC si está en una caja) con su CRC, y se vuelve a leer.
+import { t } from '../idioma.js'
 import { GENERAL, ORDENES_DS, crc16, descifrar, datosCartucho, bloquesBuenos, juegoDeDS, leerPartidaGen4 } from './gen4.js'
 
 const TAM_CAJA_MON = 136
@@ -61,7 +62,7 @@ export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   const copia = new Uint8Array(buffer.slice(0))
   const juego = juegoDeDS(copia.buffer)
   const D = GENERAL[juego]
-  if (!D) throw new Error('De momento solo se puede en partidas de Diamante, Perla y Platino.')
+  if (!D) throw new Error(t('De momento solo se puede en partidas de Diamante, Perla y Platino.', 'For now this only works on Diamond, Pearl and Platinum saves.'))
   const b = datosCartucho(copia.buffer)
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   const { g, pc, tamGeneral, tamPC } = bloquesBuenos(b, v, juego)
@@ -84,20 +85,20 @@ export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
     orden = ord
     break
   }
-  if (!sitio) throw new Error('Ese Pokémon ya no está en la partida (¿lo has liberado o cambiado?).')
+  if (!sitio) throw new Error(t('Ese Pokémon ya no está en la partida (¿lo has liberado o cambiado?).', 'That Pokémon is no longer in the save (did you release or trade it?).'))
   const o = sitio.o
-  if (suma16(d) !== v.getUint16(o + 6, true) || v.getUint16(o + 4, true) & 0x4) throw new Error('Los datos de ese Pokémon no cuadran con su suma de verificación: no se toca nada.')
+  if (suma16(d) !== v.getUint16(o + 6, true) || v.getUint16(o + 4, true) & 0x4) throw new Error(t('Los datos de ese Pokémon no cuadran con su suma de verificación: no se toca nada.', 'That Pokémon\'s data does not match its checksum: nothing is touched.'))
   const A = orden.indexOf('A') * 32, B = orden.indexOf('B') * 32, C = orden.indexOf('C') * 32
   const genes = d.getUint32(B + 0x10, true)
-  if ((genes >>> 30) & 1) throw new Error('Ese Pokémon es un huevo.')
-  if (d.getUint16(A, true) !== pedido.de) throw new Error('Ese Pokémon ya no es de la especie que se iba a evolucionar (¿ha evolucionado ya?).')
-  if (pedido.objeto && d.getUint16(A + 2, true) !== pedido.objeto) throw new Error('Ese Pokémon ya no lleva equipado el objeto que hace falta.')
+  if ((genes >>> 30) & 1) throw new Error(t('Ese Pokémon es un huevo.', 'That Pokémon is an Egg.'))
+  if (d.getUint16(A, true) !== pedido.de) throw new Error(t('Ese Pokémon ya no es de la especie que se iba a evolucionar (¿ha evolucionado ya?).', 'That Pokémon is no longer the species that was going to evolve (did it evolve already?).'))
+  if (pedido.objeto && d.getUint16(A + 2, true) !== pedido.objeto) throw new Error(t('Ese Pokémon ya no lleva equipado el objeto que hace falta.', 'That Pokémon is no longer holding the required item.'))
 
   // Los bloques que se van a tocar tienen que estar bien antes de empezar
   const pie = (inicio, tamano) => inicio + tamano - 0x14
   const crcBien = (inicio, tamano) => crc16(b, inicio, pie(inicio, tamano)) === v.getUint16(pie(inicio, tamano) + 0x12, true)
-  if (!crcBien(g, tamGeneral) || (sitio.caja !== undefined && !crcBien(pc.o, tamPC))) throw new Error('La partida no cuadra con su comprobación: no se toca nada.')
-  if (v.getUint32(g + POKEDEX[juego], true) !== FIRMA_POKEDEX) throw new Error('No encuentro la Pokédex en la partida: no se toca nada.')
+  if (!crcBien(g, tamGeneral) || (sitio.caja !== undefined && !crcBien(pc.o, tamPC))) throw new Error(t('La partida no cuadra con su comprobación: no se toca nada.', 'The save does not match its checksum: nothing is touched.'))
+  if (v.getUint32(g + POKEDEX[juego], true) !== FIRMA_POKEDEX) throw new Error(t('No encuentro la Pokédex en la partida: no se toca nada.', 'I can\'t find the Pokédex in the save: nothing is touched.'))
 
   // Especie, objeto, habilidad y nombre
   d.setUint16(A, pedido.a, true)
@@ -167,6 +168,6 @@ export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   // Comprobación: se vuelve a leer la partida entera y tiene que salir de la nueva especie
   const leido = leerPartidaGen4(copia.buffer, tablas)
   const ahora = [...leido.equipo, ...leido.cajas].find((p) => p.pv === pedido.personalidad >>> 0 && p.otid === pedido.idEntrenador >>> 0)
-  if (ahora?.numero !== pedido.a) throw new Error('La comprobación de la partida ha fallado: no se guarda nada.')
+  if (ahora?.numero !== pedido.a) throw new Error(t('La comprobación de la partida ha fallado: no se guarda nada.', 'The save check failed: nothing is saved.'))
   return { buffer: copia.buffer, juego, mote: nombre, estadisticas, objetoGastado: !!pedido.objeto, ahora }
 }

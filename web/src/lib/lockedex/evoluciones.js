@@ -17,9 +17,9 @@ const desdeElSav = (alias, partidaId, es) => {
   return es ? '; o desde Lockedex al Nv. 20 llevando Piedra Agua' : '; or from Lockedex at Lv. 20 holding a Water Stone'
 }
 
-export const evolucionesDe = async (alias, { partidaId = null, nivel = null, amistad = null, es = true, gen = 3, genero = null } = {}) => {
+export const evolucionesDe = async (alias, { partidaId = null, nivel = null, amistad = null, es = true, gen = 3, genero = null, forma = 0 } = {}) => {
   if (!alias) return []
-  if (gen === 4) return evolucionesGen4(alias, { partidaId, nivel, amistad, es, genero })
+  if (gen === 4) return evolucionesGen4(alias, { partidaId, nivel, amistad, es, genero, forma })
   if (gen !== 3) return []
   const [d, objetos, especies] = await Promise.all([cargar('evoluciones-gen3.json'), cargar('objetos.json'), cargar('especies.json')])
   const lista = (d?.especies?.[alias] || []).map((x) => [...x])
@@ -70,7 +70,14 @@ const SOLO_HEMBRA = ['LEVEL_FEMALE', 'USE_ITEM_FEMALE']
 // evolución; random/aleatorizarDS.js): 4, por nivel; 19, subir de nivel de noche llevando el mismo objeto
 const CAMBIOS_GEN4 = { 4: 'LEVEL', 19: 'LEVEL_WITH_HELD_ITEM_NIGHT' }
 
-const evolucionesGen4 = async (alias, { partidaId, nivel, amistad, es, genero }) => {
+// Burmy evoluciona a la Wormadam del manto que lleve puesto. El manto llega en el alias (burmy-sandy) o, desde el
+// PC del juego, en el número de forma del .sav (formas.js)
+const MANTOS = [['', ''], ['-sandy', ' (manto arena)', ' (Sandy Cloak)'], ['-trash', ' (manto basura)', ' (Trash Cloak)']]
+
+const evolucionesGen4 = async (aliasForma, { partidaId, nivel, amistad, es, genero, forma }) => {
+  const esBurmy = /^burmy(-|$)/.test(aliasForma)
+  const alias = esBurmy ? 'burmy' : aliasForma
+  const manto = esBurmy ? MANTOS.find(([sufijo]) => sufijo && aliasForma.endsWith(sufijo)) || MANTOS[forma] || MANTOS[0] : MANTOS[0]
   const [d, objetos, movimientos, especies] = await Promise.all([cargar('evoluciones-gen4.json'), cargar('objetos.json'), cargar('movimientos.json'), cargar('especies.json')])
   const t = (a, b) => (es ? a : b)
   const nom = (dic, k) => (es ? dic?.[k]?.es : dic?.[k]?.en) || k
@@ -118,7 +125,7 @@ const evolucionesGen4 = async (alias, { partidaId, nivel, amistad, es, genero })
     .filter(([m]) => !(genero === 'f' && SOLO_MACHO.includes(m)) && !(genero === 'm' && SOLO_HEMBRA.includes(m)))
     .map(([m, p, a]) => ({
       a,
-      nombre: (es ? especies?.[a]?.es : especies?.[a]?.en) || a,
+      nombre: ((es ? especies?.[a]?.es : especies?.[a]?.en) || a) + (a === 'wormadam-plant' ? (es ? manto[1] : manto[2]) || '' : ''),
       como: como(m, p),
       ya: (NIVEL_GEN4.includes(m) && Number.isFinite(nivel) && nivel >= p) || (AMISTAD_GEN4.includes(m) && Number.isFinite(amistad) && amistad >= AMISTAD)
     }))

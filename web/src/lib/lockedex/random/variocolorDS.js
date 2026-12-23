@@ -13,7 +13,12 @@
 //    estropear.
 //  · Los dos están en el ARM9, que en estas tres ROM va sin comprimir (los overlays tampoco llevan marca de
 //    compresión), así que se cambia en su sitio, sin espacio libre. Otros «eors» seguidos de un cmp #7/#8
-//    (hashes de overlays 13 y 18) existen, pero no son esto: la búsqueda solo mira el ARM9 y exige «cmp r0».
+//    (en los overlays 13 de DP y 18 de Platino son contadores de un cifrado) existen, pero no son esto: la búsqueda
+//    solo mira el ARM9 y exige «cmp r0».
+//  · Overlays: ninguno compila su propia comprobación. Se han recorrido todos (87 en DP, 122 en Platino, ninguno
+//    comprimido) buscando «eors» seguidos de una comparación con 7/8 o de «lsrs #3», y en pret/pokeplatinum el
+//    combate, el resumen, la guardería, la Frontera y el Pokéradar llaman a Pokemon_IsShiny o
+//    Pokemon_IsPersonalityShiny, del ARM9.
 //
 // El truco: «cmp r0, #imm8» no llega a 8 << 7 = 1024. Como el valor es no negativo, «r0 < 8 << n» equivale
 // a «(r0 >> (3 + n)) == 0», y «lsrs r0, r0, #(3 + n)» deja la bandera Z a 1 justo en ese caso. Se cambia el

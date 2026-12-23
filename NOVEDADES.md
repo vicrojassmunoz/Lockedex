@@ -1,3 +1,14 @@
+## Novedades de la 1.65.0
+
+- **Los que vagan, también aleatorios (Diamante, Perla y Platino):** nueva casilla en «Regalos y fijos», apagada de serie. En Platino son Mesprit, Cresselia y las tres aves; en Diamante y Perla, además, Dialga o Palkia. El Bidoof de la demostración de captura entra en la misma casilla.
+- **Platino, Pokédex Nacional:** si el Randomizer cambiaba a Uxie, Azelf o Giratina podías quedarte sin verlos y sin la Nacional. Ahora la Cueva Veraz los apunta como vistos. Si ya tienes la ROM hecha, rehazla con «Usar su semilla».
+- **Diamante y Perla, Pokédex Nacional:** si el Randomizer cambiaba a Uxie o Azelf no podías verlos y te quedabas sin la Nacional. Ahora, antes de su combate, el juego enseña su imagen y quedan apuntados. Si ya tienes la ROM hecha, rehazla con «Usar su semilla».
+- **El rival y tu compañero dicen bien el nombre de su inicial** en DS con iniciales aleatorios. Si ya tienes la ROM hecha, rehazla con «Usar su semilla».
+- **Burmy:** su ficha dice qué Wormadam saldrá según el manto que lleve.
+- **Giratina con la Esfera Gris** se lee como Forma Origen.
+- **Caja:** los Pokémon grandes ya no se salen de la barra del equipo.
+- **En inglés:** los errores al leer o cambiar la partida y el registro de la ROM (.log.txt).
+
 ## Novedades de la 1.64.0
 
 - **Físico y especial en los datos del Pokémon, también en Rojo Fuego y Verde Hoja:** junto a la potencia sale FÍS, ESP o EST. Con esto está en los cinco juegos de GBA. Si ya tienes una ROM con la división, vuelve a crearla desde la original.

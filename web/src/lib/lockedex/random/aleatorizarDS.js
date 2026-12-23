@@ -26,7 +26,8 @@
 // lo que hace falta para reconocer los objetos, las tiendas y los regalos y Pokémon fijos salen de random-pt.json
 // (herramientas/generar_random_pt.py). De Platino se cambia lo que está en los NARC, los iniciales (overlay 78, con
 // el mismo código que el maletín de Perla) y las tablas del ARM9 (MT, objetos ocultos, tiendas y fósiles; tampoco
-// va comprimido). Los que vagan (Mesprit, Cresselia, las aves) salen del código: todavía no.
+// va comprimido). Lo que sale del código (los que vagan, el inicial que nombran rival y compañero y el Bidoof de la
+// demostración de captura) está en codigoDS.js.
 import { crearAzar } from './azar.js'
 import { ordenDelRival, especieDelRival, otraQueNoSea, sinInicialRepetido, trianguloDeTipos, sinRepetirAlRival, exigirDatos, completarAjustes, sinAleatorizar, hayDificultad } from './aleatorizar.js'
 import { t as tx } from '../idioma.js'
@@ -36,6 +37,7 @@ import { elegirMoveset, topeDeMedallas } from './mejorMoveset.js'
 import { buscarVariocolorDS, aplicarVariocolorDS } from './variocolorDS.js'
 import { buscarTextoDS, aplicarTextoInstantaneoDS } from './textoInstantaneoDS.js'
 import { buscarGastoMTDS, aplicarMTInfinitasDS } from './mtDS.js'
+import { HUECOS_VAGANTES, buscarVagantesDS, aplicarVagantesDS, buscarNombresInicialDS, aplicarNombresInicialDS, buscarDemoDS, aplicarDemoDS, buscarCuevaVerazDS, marcarVistosDS, enseniarAntesDS } from './codigoDS.js'
 import { buscarMochilaInicialDS, aplicarMochilaInicialDS, OBJETOS_MOCHILA_DS } from './mochilaDS.js'
 import { actualizarMovimientosDS, RUTA_WAZA } from './movimientosDS.js'
 import { SUPERGUARDA, HABILIDADES_MALAS, HABILIDADES_TRAMPA, MOVIMIENTOS_MALOS, MOVIMIENTOS_INUTILES } from './constantes.js'
@@ -258,9 +260,9 @@ export const buscarTutoresPt = (b) => {
 // Órdenes con la especie detrás (números de pret/pokeplatinum, iguales en DP): 0x124 combate salvaje (especie,
 // nivel), 0x125 el primer combate (el Starly del Lago Veraz), 0x2BD combate de legendario, 0x96 dar Pokémon
 // (especie, nivel, objeto, variable) y 0x97 dar huevo (especie, texto). Se buscan solo estos, con su especie y su
-// nivel, para no tocar nada que se le parezca por casualidad. Dialga y Palkia (la especie va en una variable),
-// Mesprit y Cresselia (vagan) y el Bidoof de la demostración de captura salen del código: aún no. Los fósiles,
-// de su tabla del ARM9 (FOSILES_DS).
+// nivel, para no tocar nada que se le parezca por casualidad. Dialga y Palkia (en Diamante y Perla la especie va en una
+// variable: buscarDialgaPalkia), los que vagan y el Bidoof de la demostración de captura (codigoDS.js) solo cambian
+// con la opción «vagantes». Los fósiles, de su tabla del ARM9 (FOSILES_DS).
 const ESTATICOS_DP = [
   { op: 0x125, especie: 396, nivel: 2, tipo: 'primero', zona: 'Lake Verity' },
   { op: 0x124, especie: 479, nivel: 15, tipo: 'fijo', zona: 'Old Chateau' },
@@ -326,6 +328,23 @@ function buscarEstaticos(narc) {
     }
   })
   return out
+}
+
+// Dialga y Palkia en Diamante y Perla: el guion de la Columna Lanza hace «SetVar 0x8005, 483; SetVar 0x8006, 484» y
+// según la versión pasa una de las dos a 0x8004, con la que hace el grito y el combate («0x2BD 0x8004, 47»).
+// Devuelve { guion, sitios: [o de cada pareja] } o null
+export function buscarDialgaPalkia(archivos) {
+  const out = []
+  archivos.forEach((b, guion) => {
+    const sitios = []
+    let combate = false
+    for (let o = 0; o + 6 <= b.length; o++) {
+      if (h16(b, o) === 0x2bd && h16(b, o + 2) === 0x8004 && h16(b, o + 4) === 47) combate = true
+      if (o + 12 <= b.length && h16(b, o) === 0x28 && h16(b, o + 2) === 0x8005 && h16(b, o + 4) === 483 && h16(b, o + 6) === 0x28 && h16(b, o + 8) === 0x8006 && h16(b, o + 10) === 484) sitios.push(o)
+    }
+    if (combate && sitios.length) out.push({ guion, sitios })
+  })
+  return out.length === 1 ? out[0] : null
 }
 
 // --- Maletín de los iniciales (overlay 64 en la Perla americana; pret/pokediamond, ov64_021D7B04) ---
@@ -585,6 +604,13 @@ export const analizarDS = (datosRom, datos = {}) => {
     movsHuevo ||= buscarMovsHuevoDS(b)
     if (j.familia === 'pt') tutoresMovs ||= buscarTutoresPt(b)
   }
+  // Lo que va escrito en el código (codigoDS.js)
+  const a9 = nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
+  const vagantes = buscar(() => buscarVagantesDS(a9, j.familia))
+  const nombresInicial = buscar(() => buscarNombresInicialDS(a9))
+  const demo = buscar(() => buscarDemoDS(a9))
+  const cuevaVeraz = !esDP && narcGuiones ? buscar(() => buscarCuevaVerazDS(narcGuiones.archivos)) : null
+  const dialgaPalkia = esDP && narcGuiones ? buscar(() => buscarDialgaPalkia(narcGuiones.archivos)) : null
   const especiales = nds.porRuta(RUTA_ESPECIALES)
   const tablaMovs = nds.porRuta(RUTA_WAZA)
   // Texto instantáneo (textoInstantaneoDS.js): null = «no disponible» y la ventana lo deja apagado
@@ -601,6 +627,11 @@ export const analizarDS = (datosRom, datos = {}) => {
     variocolor,
     mtInfinitas,
     mochila,
+    vagantes,
+    nombresInicial,
+    demo,
+    cuevaVeraz,
+    dialgaPalkia,
     tablaMovs,
     movsHuevo,
     tutoresMovs,
@@ -621,6 +652,9 @@ export const analizarDS = (datosRom, datos = {}) => {
     entrenadores: { n: nEntrenadores }
   }
 }
+
+/** El ARM9 de la ROM (vista, no copia) */
+const arm9De = (nds) => nds.rom.subarray(u32(nds.rom, 0x20), u32(nds.rom, 0x20) + u32(nds.rom, 0x2c))
 
 // Lee las tablas que usa el motor (también para emparejar los jefes con la ROM original)
 const leerDatos = (nds, an) => {
@@ -1088,8 +1122,9 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         for (const x of an.comparaInicial) pon16(guiones.archivos[x.guion], x.o, iniciales[x.k])
         cambiados.set(an.guiones, escribirNARC(guiones))
       } else avisos.push(tx('No encuentro en los guiones dónde se mira tu inicial: Barry puede llevar el mismo que tú.', 'Cannot find where scripts check your starter: Barry may carry the same one as you.'))
-      // En Platino, quién elige qué (el texto) lo calcula el ARM9 comparando con los de siempre: aún no se toca
-      if (an.juego.familia === 'pt') avisos.push(tx('En Platino, cuando tu rival o tu compañero dicen el nombre de su inicial (y en la demostración de captura) siguen saliendo los de siempre. Sus equipos sí cambian.', 'In Platinum, when your rival or partner name their starter (and in the catching demo) the original ones still show up. Their teams do change.'))
+      // El inicial que nombran (y usa en la demostración) tu rival y tu compañero lo calcula el ARM9 (codigoDS.js)
+      if (an.nombresInicial !== null && an.nombresInicial !== undefined) arm9.push(...aplicarNombresInicialDS(arm9De(nds), an.nombresInicial, iniciales))
+      else avisos.push(tx('Cuando tu rival o tu compañero digan el nombre de su inicial saldrán los de siempre. Sus equipos sí cambian.', 'When your rival or partner name their starter, the original ones will still show up. Their teams do change.'))
       const msg = an.textos !== null && an.textos !== undefined ? textosMaletin(nds.leer(an.textos), iniciales, (i) => base[i].tipos.map(nombreTipo), F.bancos) : null
       if (msg) cambiados.set(an.textos, msg)
       else avisos.push(tx('No encuentro los textos del maletín: dirán los nombres de siempre.', 'Briefcase texts not found: they will say the original names.'))
@@ -1097,6 +1132,11 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   }
 
   // --- Salvajes ---
+  // Huecos con especie (desplazamiento, ancho: 4 = de 32 bits) de cada tabla
+  const HIERBA = Array.from({ length: 12 }, (_, k) => 8 + k * 8)
+  const SUELTOS = [100, 104, 108, 112, 116, 120, 124, 128, 132, 136, ...Array.from({ length: 10 }, (_, k) => 164 + k * 4)]
+  const AGUA = [204, 248, 292, 336, 380].flatMap((o) => Array.from({ length: 5 }, (_, k) => o + 8 + k * 8))
+  const huecos = [...HIERBA, ...SUELTOS, ...AGUA]
   const registroSalvajes = []
   const registroEspeciales = []
   {
@@ -1104,11 +1144,6 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     const destino = pool(sinLegendarios)
     const mult = 1 + Math.max(0, +subirNivel || 0) / 100
     const azarMismo = crearAzar(`${ajustes.semilla}|mismo`)
-    // Huecos con especie (desplazamiento, ancho: 4 = de 32 bits) de cada tabla
-    const HIERBA = Array.from({ length: 12 }, (_, k) => 8 + k * 8)
-    const SUELTOS = [100, 104, 108, 112, 116, 120, 124, 128, 132, 136, ...Array.from({ length: 10 }, (_, k) => 164 + k * 4)]
-    const AGUA = [204, 248, 292, 336, 380].flatMap((o) => Array.from({ length: 5 }, (_, k) => o + 8 + k * 8))
-    const huecos = [...HIERBA, ...SUELTOS, ...AGUA]
     let global = null
     if (modo === 'unoAuno' || modo === 'fuerza') {
       global = new Map()
@@ -1233,6 +1268,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
 
   // --- Regalos y fijos: cada especie pasa a ser siempre la misma; un legendario, por otro si se pide ---
   const registroEstaticos = []
+  const puestosFijos = new Set() // los que han tocado en regalos, fijos y fósiles
   if (ajustes.estaticos?.modo && ajustes.estaticos.modo !== 'mantener' && an.estaticos && an.guiones !== null) {
     const guiones = cambiados.has(an.guiones) ? leerNARC(cambiados.get(an.guiones)) : leerNARC(nds.leer(an.guiones))
     const cambio = new Map()
@@ -1256,6 +1292,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         cambio.set(x.especie, n)
       }
       const n = cambio.get(x.especie)
+      puestosFijos.add(n)
       pon16(guiones.archivos[x.guion], x.o + 2, n)
       // una entrada por sitio: a Giratina se la encuentra en el Mundo Distorsión y en la Cueva Retorno
       const zona = zonaEnLaApp(x.zona, datos.zonasApp)
@@ -1279,6 +1316,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         const libres = lista.filter((i) => !usadas.has(i) && i !== viejo)
         const n = azarF.elegir(libres.length ? libres : lista)
         usadas.add(n)
+        puestosFijos.add(n)
         pon16(bytes, k * 4 + 2, n)
         registroEstaticos.push({ antes: alias(viejo), ahora: alias(n), tipo: 'regalo', nivel: 20, zona: zonaEnLaApp('Oreburgh City', datos.zonasApp) })
       }
@@ -1308,6 +1346,88 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         if (tocados) cambiados.set(an.textos, escribirNARC(msg))
       }
     }
+  }
+
+  // --- Lo que va en el código: los que vagan, Dialga y Palkia (DP) y la demostración de captura. Opción aparte y
+  // con su propio azar: apagada, una ROM rehecha con su semilla sale como antes (y no cambia a quien ya vaga) ---
+  if (ajustes.estaticos?.vagantes && ajustes.estaticos.modo !== 'mantener') {
+    const familia = an.juego.familia
+    const azarV = crearAzar(`${ajustes.semilla}|vagantes`)
+    const normales = pool(ajustes.salvajes.sinLegendarios).filter((i) => !legendario(i))
+    const legendarios = todas.filter(legendario)
+    const usadas = new Set(puestosFijos)
+    // Al acabar un combate salvaje el juego busca al vagante POR ESPECIE (RoamerAfterBattle): si la suya saliera
+    // además en la hierba, capturar al salvaje daría por capturado al vagante. Fuera las que salgan en algún sitio
+    const enSalvajes = new Set(iniciales)
+    for (const t of d.salvajes.archivos)
+      if (t.length >= TAM_ENCUENTRO) for (const o of huecos) if (u32(t, o) > 0 && u32(t, o) < NUM_ESPECIES) enSalvajes.add(u32(t, o))
+    if (an.especiales !== null && an.especiales !== undefined) {
+      const narc = leerNARC(cambiados.get(an.especiales) || nds.leer(an.especiales))
+      for (const [m, n] of Object.entries(ESPECIALES)) for (let k = 0; k < n && k * 4 + 4 <= (narc.archivos[m]?.length || 0); k++) enSalvajes.add(u32(narc.archivos[m], k * 4))
+    }
+    const elegir = (viejo, sinSalvajes) => {
+      let lista = legendario(viejo) && ajustes.estaticos.legendarios ? legendarios : normales
+      const vale = (i) => i !== viejo && !usadas.has(i) && !(sinSalvajes && enSalvajes.has(i))
+      let libres = lista.filter(vale)
+      if (!libres.length) libres = todas.filter(vale)
+      if (!libres.length) return viejo
+      if (ajustes.estaticos.modo === 'fuerza') libres = parecidas(viejo, libres, usadas)
+      const n = azarV.elegir(libres)
+      usadas.add(n)
+      return n
+    }
+    const apuntar = (viejo, nuevo, tipo, nivel, zona) => registroEstaticos.push({ antes: alias(viejo), ahora: alias(nuevo), tipo, nivel, zona })
+
+    if (an.vagantes) {
+      const huecos = HUECOS_VAGANTES[familia]
+      const nuevas = huecos.map(([viejo, nivel]) => {
+        if (viejo === 491) return viejo // Darkrai: de evento
+        const n = elegir(viejo, true)
+        if (n !== viejo) apuntar(viejo, n, 'errante', nivel, '')
+        return n
+      })
+      arm9.push(...aplicarVagantesDS(arm9De(nds), familia, an.vagantes, nuevas))
+      if (familia === 'pt' && (!an.cuevaVeraz || an.guiones === null))
+        avisos.push(tx('Ojo con la Pokédex Nacional: pide haber visto a Uxie, Mesprit, Azelf y Giratina, y al cambiarlos puede que no los llegues a ver.', 'Mind the National Pokédex: it requires having seen Uxie, Mesprit, Azelf and Giratina, and with them replaced you may never see them.'))
+    } else avisos.push(tx('No encuentro en esta ROM el código de los que vagan: saldrán los de siempre.', 'Cannot find the roaming Pokémon code in this ROM: the original ones will roam.'))
+
+    if (familia === 'dp') {
+      if (an.dialgaPalkia && an.guiones !== null) {
+        const guiones = cambiados.has(an.guiones) ? leerNARC(cambiados.get(an.guiones)) : leerNARC(nds.leer(an.guiones))
+        const nuevos = [elegir(483, false), elegir(484, false)]
+        for (const o of an.dialgaPalkia.sitios) {
+          pon16(guiones.archivos[an.dialgaPalkia.guion], o + 4, nuevos[0])
+          pon16(guiones.archivos[an.dialgaPalkia.guion], o + 10, nuevos[1])
+        }
+        cambiados.set(an.guiones, escribirNARC(guiones))
+        const k = an.juego.clave === 'p' ? 1 : 0
+        apuntar(483 + k, nuevos[k], 'fijo', 47, zonaEnLaApp('Spear Pillar', datos.zonasApp))
+      } else avisos.push(tx('No encuentro en esta ROM el combate de Dialga y Palkia: se quedan como estaban.', 'Cannot find the Dialga and Palkia battle in this ROM: they stay as they were.'))
+    }
+    // El Bidoof de la demostración (con su azar): sin fantasmas, que el primer ataque de tu compañero no le daría
+    if (an.demo !== null && an.demo !== undefined) {
+      const lista = normales.filter((i) => i !== 399 && padre[i] === undefined && !base[i].tipos.map(nombreTipo).includes('ghost'))
+      if (lista.length) arm9.push(...aplicarDemoDS(an.demo, crearAzar(`${ajustes.semilla}|demo`).elegir(lista)))
+    }
+  }
+
+  // Platino: a Uxie, Azelf y Giratina solo se les apunta como vistos al combatirlos, así que si están cambiados (fijos
+  // o vagantes) la Cueva Veraz los marca, para no perder la Pokédex Nacional
+  const vagan = ajustes.estaticos?.vagantes && ajustes.estaticos.modo !== 'mantener' && an.vagantes
+  const fijosCambiados = registroEstaticos.some((r) => ['uxie', 'azelf', 'giratina', 'giratina-altered'].includes(r.antes))
+  if (an.juego.familia === 'pt' && (vagan || fijosCambiados) && an.cuevaVeraz && an.guiones !== null) {
+    const guiones = cambiados.has(an.guiones) ? leerNARC(cambiados.get(an.guiones)) : leerNARC(nds.leer(an.guiones))
+    const x = an.cuevaVeraz
+    guiones.archivos[x.guion] = marcarVistosDS(guiones.archivos[x.guion], x.o)
+    cambiados.set(an.guiones, escribirNARC(guiones))
+  }
+
+  // Diamante y Perla: lo mismo con Uxie y Azelf, que allí se apuntan enseñando su imagen antes de su combate
+  if (an.juego.familia === 'dp' && an.estaticos && an.guiones !== null && cambiados.has(an.guiones)) {
+    const guiones = leerNARC(cambiados.get(an.guiones))
+    const lago = an.estaticos.filter((x) => x.op === 0x2bd && (x.especie === 480 || x.especie === 482) && h16(guiones.archivos[x.guion], x.o + 2) !== x.especie)
+    for (const x of lago) guiones.archivos[x.guion] = enseniarAntesDS(guiones.archivos[x.guion], x.o, x.especie)
+    if (lago.length) cambiados.set(an.guiones, escribirNARC(guiones))
   }
 
   // --- Tu inicial y los Pokémon de regalo, con un objeto: el parámetro de «dar Pokémon» en los guiones ---
@@ -1923,66 +2043,78 @@ export const crearRomMejorasDS = (datosRom, an, ajustes, datos) => {
 let zonaEnLaApp = (z) => z
 export const usarZonasDeLaApp = (f) => (zonaEnLaApp = (z, lista) => (lista?.length ? f(z, lista) || z : z))
 
-/** El registro en texto (el .log.txt al lado de la ROM): iniciales, salvajes por zona y jefes */
+/** El registro en texto (el .log.txt al lado de la ROM), en el idioma de la app: iniciales, salvajes por zona y jefes */
 export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, nombreMov = (id) => `#${id}`, nombreObjeto = (c) => c) => {
   const L = []
-  L.push(`Lockedex · ${r.juego?.nombre} (${r.juego?.codigo}) · semilla ${r.semilla} · ${new Date(r.fecha).toLocaleString()}`)
+  const titulo = (es, en) => L.push('', `== ${tx(es, en)} ==`)
+  L.push(`Lockedex · ${r.juego?.nombre} (${r.juego?.codigo}) · ${tx('semilla', 'seed')} ${r.semilla} · ${new Date(r.fecha).toLocaleString()}`)
   if (r.avisos?.length) L.push('', ...r.avisos.map((a) => `! ${a}`))
-  L.push('', '== INICIALES ==', r.iniciales.map(nombre).join(', '))
+  titulo('INICIALES', 'STARTERS')
+  L.push(r.iniciales.map(nombre).join(', '))
   if (r.equipados) {
-    L.push('', '== OBJETOS QUE LLEVAN ==')
-    if (r.equipados.inicial) L.push(`Tu inicial: ${nombreObjeto(r.equipados.inicial)}`)
-    if (r.equipados.regalos) L.push(`Pokémon de regalo: ${r.equipados.regalos.map(nombreObjeto).join(', ')}`)
-    if (r.equipados.salvajes) for (const [a, o] of Object.entries(r.equipados.salvajes)) L.push(`${nombre(a)} salvaje: ${nombreObjeto(o)}`)
+    titulo('OBJETOS QUE LLEVAN', 'HELD ITEMS')
+    if (r.equipados.inicial) L.push(`${tx('Tu inicial', 'Your starter')}: ${nombreObjeto(r.equipados.inicial)}`)
+    if (r.equipados.regalos) L.push(`${tx('Pokémon de regalo', 'Gift Pokémon')}: ${r.equipados.regalos.map(nombreObjeto).join(', ')}`)
+    if (r.equipados.salvajes) for (const [a, o] of Object.entries(r.equipados.salvajes)) L.push(`${tx(`${nombre(a)} salvaje`, `Wild ${nombre(a)}`)}: ${nombreObjeto(o)}`)
   }
   if (r.evoluciones?.length) {
-    L.push('', '== EVOLUCIONES SIN INTERCAMBIAR ==')
-    for (const e of r.evoluciones) L.push(`${nombre(e.de)} → ${nombre(e.a)}: ${e.ahora[0] === 4 ? `Nv. ${e.ahora[1]}` : 'subir de nivel de noche con su objeto'}`)
+    titulo('EVOLUCIONES SIN INTERCAMBIAR', 'EVOLUTIONS WITHOUT TRADING')
+    for (const e of r.evoluciones) L.push(`${nombre(e.de)} → ${nombre(e.a)}: ${e.ahora[0] === 4 ? `${tx('Nv.', 'Lv.')} ${e.ahora[1]}` : tx('subir de nivel de noche con su objeto', 'level up at night holding its item')}`)
   }
   if (r.estaticos?.length) {
-    const TIPO = { primero: 'primer combate', fijo: 'fijo', regalo: 'regalo', huevo: 'huevo' }
-    L.push('', '== REGALOS Y FIJOS ==')
-    for (const x of r.estaticos) L.push(`${nombre(x.antes)} → ${nombre(x.ahora)} (${TIPO[x.tipo] || x.tipo}${x.tipo === 'huevo' ? '' : `, Nv. ${x.nivel}`}, ${nombreZona(x.zona)})`)
+    const TIPO = { primero: tx('primer combate', 'first battle'), fijo: tx('fijo', 'static'), regalo: tx('regalo', 'gift'), huevo: tx('huevo', 'egg'), errante: tx('vaga por la región', 'roaming') }
+    titulo('REGALOS Y FIJOS', 'GIFTS AND STATICS')
+    for (const x of r.estaticos) L.push(`${nombre(x.antes)} → ${nombre(x.ahora)} (${TIPO[x.tipo] || x.tipo}${x.tipo === 'huevo' ? '' : `, ${tx('Nv.', 'Lv.')} ${x.nivel}`}${x.zona ? `, ${nombreZona(x.zona)}` : ''})`)
   }
   if (r.especies) {
-    L.push('', '== TIPOS Y HABILIDADES ==')
+    titulo('TIPOS Y HABILIDADES', 'TYPES AND ABILITIES')
     for (const [a, e] of Object.entries(r.especies)) L.push(`${nombre(a)}: ${e.tipos.join('/')} · ${[...new Set(e.habilidades)].join(' / ')}`)
   }
   if (r.mt?.length) {
-    L.push('', '== MT ==')
-    r.mt.forEach((id, k) => L.push(`MT${String(k + 1).padStart(2, '0')}: ${nombreMov(id)}`))
+    titulo('MT', 'TMs')
+    r.mt.forEach((id, k) => L.push(`${tx('MT', 'TM')}${String(k + 1).padStart(2, '0')}: ${nombreMov(id)}`))
   }
   if (r.mejoras && Object.keys(r.mejoras).length) {
-    const NOMBRES = { mtInfinitas: 'MT infinitas', pcObjetos: '999 Repelentes Máximos y 999 Ultra Balls en la mochila al empezar', pcCaramelos: '999 Caramelos Raros en la mochila al empezar', recordador: 'Escamas Corazón para el recordador de movimientos', textoInstantaneo: 'texto instantáneo', variocolores: 'más variocolores', movimientos: 'movimientos actualizados', capturas: 'capturas más fáciles', dificultad: 'dificultad' }
-    L.push('', '== MEJORAS ==')
+    const NOMBRES = {
+      mtInfinitas: tx('MT infinitas', 'infinite TMs'),
+      pcObjetos: tx('999 Repelentes Máximos y 999 Ultra Balls en la mochila al empezar', '999 Max Repels and 999 Ultra Balls in the bag at the start'),
+      pcCaramelos: tx('999 Caramelos Raros en la mochila al empezar', '999 Rare Candies in the bag at the start'),
+      recordador: tx('Escamas Corazón para el recordador de movimientos', 'Heart Scales for the move reminder'),
+      textoInstantaneo: tx('texto instantáneo', 'instant text'),
+      variocolores: tx('más variocolores', 'more shinies'),
+      movimientos: tx('movimientos actualizados', 'updated moves'),
+      capturas: tx('capturas más fáciles', 'easier catching'),
+      dificultad: tx('dificultad', 'difficulty')
+    }
+    titulo('MEJORAS', 'IMPROVEMENTS')
     for (const [k, v] of Object.entries(r.mejoras)) L.push(`${NOMBRES[k] || k}${typeof v === 'number' || typeof v === 'string' ? ` (${v})` : ''}`)
   }
   if (r.especiales?.length) {
-    L.push('', '== MIEL, JARDÍN TROFEO, GRAN PANTANO Y FEEBAS ==')
+    titulo('MIEL, JARDÍN TROFEO, GRAN PANTANO Y FEEBAS', 'HONEY, TROPHY GARDEN, GREAT MARSH AND FEEBAS')
     const porSitio = new Map()
     for (const x of r.especiales) {
-      const sitio = x.zonas.length > 1 ? 'Árboles con miel' : nombreZona(x.zonas[0])
+      const sitio = x.zonas.length > 1 ? tx('Árboles con miel', 'Honey trees') : nombreZona(x.zonas[0])
       porSitio.set(sitio, (porSitio.get(sitio) || new Set()).add(x.alias))
     }
     for (const [sitio, alias] of porSitio) L.push(`${sitio}: ${[...alias].map(nombre).join(', ')}`)
   }
-  L.push('', '== SALVAJES ==')
+  titulo('SALVAJES', 'WILD POKÉMON')
   const linea = (lista) => [...new Set((lista || []).map((x) => (Array.isArray(x) ? x[2] : x)))].map(nombre).join(', ')
   for (const s of r.salvajes || []) {
     if (!s.zonas?.length) continue
     const partes = []
-    if (s.tierra) partes.push(`hierba: ${linea(s.tierra)}`)
-    if (s.dia?.length) partes.push(`día: ${linea(s.dia)}`)
-    if (s.noche?.length) partes.push(`noche: ${linea(s.noche)}`)
+    if (s.tierra) partes.push(`${tx('hierba', 'grass')}: ${linea(s.tierra)}`)
+    if (s.dia?.length) partes.push(`${tx('día', 'day')}: ${linea(s.dia)}`)
+    if (s.noche?.length) partes.push(`${tx('noche', 'night')}: ${linea(s.noche)}`)
     if (s.agua) partes.push(`surf: ${linea(s.agua)}`)
-    if (s.pesca) partes.push(`pesca: ${linea(s.pesca.flat())}`)
-    if (s.radar?.length) partes.push(`Pokéradar: ${linea(s.radar)}`)
+    if (s.pesca) partes.push(`${tx('pesca', 'fishing')}: ${linea(s.pesca.flat())}`)
+    if (s.radar?.length) partes.push(`${tx('Pokéradar', 'Poké Radar')}: ${linea(s.radar)}`)
     if (partes.length) L.push(`${s.zonas.map(nombreZona).join(' / ')}: ${partes.join(' · ')}`)
   }
-  L.push('', '== JEFES ==')
+  titulo('JEFES', 'BOSSES')
   for (const e of r.entrenadores || []) {
     if (!e?.jefe) continue
-    L.push(`#${e.i}${e.tipo ? ` (${e.tipo})` : ''}: ${e.equipo.map((m) => `${nombre(m.especie)} Nv. ${m.nivel}${m.movimientos?.length ? ` [${m.movimientos.map(nombreMov).join(', ')}]` : ''}`).join(' · ')}`)
+    L.push(`#${e.i}${e.tipo ? ` (${e.tipo})` : ''}: ${e.equipo.map((m) => `${nombre(m.especie)} ${tx('Nv.', 'Lv.')} ${m.nivel}${m.movimientos?.length ? ` [${m.movimientos.map(nombreMov).join(', ')}]` : ''}`).join(' · ')}`)
   }
   return L.join('\n')
 }

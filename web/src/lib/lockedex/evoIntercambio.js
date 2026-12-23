@@ -3,6 +3,7 @@
 // Diamante, Perla y Platino.
 // Las evoluciones son las del juego (lx/evoluciones-gen3.json y -gen4.json, de pret); en la 3.ª, con los
 // cambios del randomizer de Lockedex encima: si la ROM ya las cambió (Kadabra al Nv. 37…), ya no son por intercambio.
+import { t } from './idioma.js'
 import { cargar } from './datos.js'
 import { leerRandom } from './random/registro.js'
 import { claveRutaSav, admitirSav } from './equipo.js'
@@ -91,14 +92,14 @@ const basesGen3 = async () => {
  */
 export const evolucionarEnElSav = async (partidaId, s, opcion) => {
   const lx = typeof window !== 'undefined' ? window.lockedex : null
-  if (!lx?.leerSav || !lx?.escribirSav) throw new Error('Esto solo funciona en la aplicación de escritorio.')
+  if (!lx?.leerSav || !lx?.escribirSav) throw new Error(t('Esto solo funciona en la aplicación de escritorio.', 'This only works in the desktop app.'))
   const ruta = localStorage.getItem(claveRutaSav(partidaId))
-  if (!ruta) throw new Error('Vincula el .sav de la partida (Importar) para poder hacerlo.')
-  if (!Number.isFinite(s?.pv) || !Number.isFinite(s?.otid)) throw new Error('Recarga el .sav para poder hacerlo (la copia guardada es de una versión anterior).')
+  if (!ruta) throw new Error(t('Vincula el .sav de la partida (Importar) para poder hacerlo.', 'Link the run\'s .sav (Import) to do this.'))
+  if (!Number.isFinite(s?.pv) || !Number.isFinite(s?.otid)) throw new Error(t('Recarga el .sav para poder hacerlo (la copia guardada es de una versión anterior).', 'Reload the .sav to do this (the stored copy is from an older version).'))
 
   // Se lee justo antes, por si el juego ha guardado desde que se abrió la ficha
   const archivo = await lx.leerSav(ruta)
-  if (!archivo?.datos) throw new Error('No se pudo leer la partida.')
+  if (!archivo?.datos) throw new Error(t('No se pudo leer la partida.', 'The save could not be read.'))
   const buffer = archivo.datos.buffer.slice(archivo.datos.byteOffset, archivo.datos.byteOffset + archivo.datos.byteLength)
   // y no se escribe en una partida que la run no admitiría: de otro juego, de otro entrenador o de un ROM hack de DS
   const admitida = admitirSav(leerPartida(partidaId), await leerPartidaSav(buffer), false, false)
@@ -109,8 +110,8 @@ export const evolucionarEnElSav = async (partidaId, s, opcion) => {
   if (!w?.ok)
     throw new Error(
       w?.motivo === 'cambiado'
-        ? 'La partida ha cambiado mientras tanto (¿el juego está abierto?). No se ha tocado nada.'
-        : 'No se pudo escribir la partida: ' + (w?.detalle || w?.motivo || '')
+        ? t('La partida ha cambiado mientras tanto (¿el juego está abierto?). No se ha tocado nada.', 'The save changed in the meantime (is the game open?). Nothing was touched.')
+        : t('No se pudo escribir la partida: ', 'The save could not be written: ') + (w?.detalle || w?.motivo || '')
     )
   // Como cuando el emulador guarda: se relee y la run se pone al día (la evolución se apunta sola)
   window.dispatchEvent(new CustomEvent('lx:recargar-sav'))
@@ -125,25 +126,25 @@ export const habilidadesDS = async (partidaId, alias, originales) => {
   const cambiadas = (registro?.ajustes?.habilidades?.modo || 'mantener') !== 'mantener'
   // con las habilidades aleatorizadas no vale volver a las del juego: sin la de la ROM, no se escribe
   if (!propias?.length) {
-    if (cambiadas) throw new Error('El registro de tu ROM no tiene la habilidad de esa especie: no se toca nada.')
+    if (cambiadas) throw new Error(t('El registro de tu ROM no tiene la habilidad de esa especie: no se toca nada.', 'Your ROM\'s record does not have that species\' ability: nothing is touched.'))
     return originales
   }
   const numero = {}
   for (const h of Object.values((await cargar('habilidades.json')) || {})) if (h.id <= 123) numero[String(h.en).toLowerCase().replace(/[^a-z0-9]+/g, '-')] = h.id
   const lista = propias.map((n) => numero[n])
-  if (lista.some((n) => !n)) throw new Error('No reconozco la habilidad que tiene esa especie en tu ROM: no se toca nada.')
+  if (lista.some((n) => !n)) throw new Error(t('No reconozco la habilidad que tiene esa especie en tu ROM: no se toca nada.', 'I don\'t recognise the ability that species has in your ROM: nothing is touched.'))
   return [lista[0], lista[1] || 0]
 }
 
 // 4.ª gen: números nacionales, habilidades y bases de la 4.ª gen (gen4.json, de pret)
 const evolucionDS = async (buffer, s, opcion, partidaId) => {
-  const [t, especies] = await Promise.all([tablasGen4(), cargar('especies.json')])
-  const num = (alias) => t.especies.findIndex((e) => e?.p === alias)
+  const [tablas, especies] = await Promise.all([tablasGen4(), cargar('especies.json')])
+  const num = (alias) => tablas.especies.findIndex((e) => e?.p === alias)
   const de = num(opcion.de)
   const a = num(opcion.a)
-  if (de < 1 || a < 1) throw new Error('No encuentro esa especie en la tabla del juego.')
-  const objeto = opcion.objeto ? t.objetos.indexOf(opcion.objeto) : null
-  if (opcion.objeto && objeto < 1) throw new Error('No encuentro ese objeto en la tabla del juego.')
+  if (de < 1 || a < 1) throw new Error(t('No encuentro esa especie en la tabla del juego.', 'I can\'t find that species in the game\'s table.'))
+  const objeto = opcion.objeto ? tablas.objetos.indexOf(opcion.objeto) : null
+  if (opcion.objeto && objeto < 1) throw new Error(t('No encuentro ese objeto en la tabla del juego.', 'I can\'t find that item in the game\'s table.'))
   return evolucionarEnSavDS(
     buffer,
     {
@@ -152,12 +153,12 @@ const evolucionDS = async (buffer, s, opcion, partidaId) => {
       de,
       a,
       objeto,
-      nombreA: codificarNombreDS(especies?.[opcion.a]?.en || opcion.a, t.caracteres),
-      habilidadesA: await habilidadesDS(partidaId, opcion.a, t.especies[a].h),
-      baseDe: t.especies[de].b,
-      baseA: t.especies[a].b
+      nombreA: codificarNombreDS(especies?.[opcion.a]?.en || opcion.a, tablas.caracteres),
+      habilidadesA: await habilidadesDS(partidaId, opcion.a, tablas.especies[a].h),
+      baseDe: tablas.especies[de].b,
+      baseA: tablas.especies[a].b
     },
-    t
+    tablas
   )
 }
 
@@ -165,7 +166,7 @@ const evolucionGBA = async (buffer, s, opcion) => {
   const [tablas, especies, base] = await Promise.all([cargar('gen3.json'), cargar('especies.json'), basesGen3()])
   const interna = {}
   tablas.especies.forEach((e, i) => e && !(e.p in interna) && (interna[e.p] = i))
-  if (!(opcion.de in interna) || !(opcion.a in interna)) throw new Error('No encuentro esa especie en la tabla del juego.')
+  if (!(opcion.de in interna) || !(opcion.a in interna)) throw new Error(t('No encuentro esa especie en la tabla del juego.', 'I can\'t find that species in the game\'s table.'))
   const nombre = (alias) => especies?.[alias]?.en || alias
 
   const r = evolucionarEnSav(buffer, {
@@ -183,6 +184,6 @@ const evolucionGBA = async (buffer, s, opcion) => {
   // Y con el lector de siempre: tiene que salir de la nueva especie
   const leido = leerPartidaGen3(r.buffer, tablas)
   const ahora = [...leido.equipo, ...leido.cajas].find((p) => p.pv === s.pv && p.otid === s.otid)
-  if (ahora?.especie !== opcion.a) throw new Error('La comprobación de la partida ha fallado: no se guarda nada.')
+  if (ahora?.especie !== opcion.a) throw new Error(t('La comprobación de la partida ha fallado: no se guarda nada.', 'The save check failed: nothing is saved.'))
   return { ...r, ahora }
 }

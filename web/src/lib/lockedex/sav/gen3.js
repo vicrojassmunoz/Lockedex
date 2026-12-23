@@ -1,6 +1,7 @@
 // Lector de partidas de 3.ª generación (Rubí, Zafiro, Esmeralda, RojoFuego, VerdeHoja)
 // Formato documentado por la comunidad (Bulbapedia, pret/pokeemerald).
 
+import { t } from '../idioma.js'
 import { aliasDeForma, formaDeoxysGen3 } from './formas.js'
 
 export const TAM_SECCION = 0x1000
@@ -200,9 +201,9 @@ const leerPokemon = (v, o, completo, tablas, juego) => {
 
 export const leerPartidaGen3 = (buffer, tablas) => {
   // Algunos emuladores añaden 16 bytes de reloj al final; no afectan
-  if (buffer.byteLength < TAM_RANURA) throw new Error('El archivo es demasiado pequeño para ser una partida de GBA.')
+  if (buffer.byteLength < TAM_RANURA) throw new Error(t('El archivo es demasiado pequeño para ser una partida de GBA.', 'The file is too small to be a GBA save.'))
   const secciones = leerSecciones(buffer)
-  if (!secciones) throw new Error('No parece una partida de Rubí, Zafiro, Esmeralda, RojoFuego o VerdeHoja.')
+  if (!secciones) throw new Error(t('No parece una partida de Rubí, Zafiro, Esmeralda, RojoFuego o VerdeHoja.', 'This does not look like a Ruby, Sapphire, Emerald, FireRed or LeafGreen save.'))
 
   const v = new DataView(buffer)
   const s0 = secciones[0]

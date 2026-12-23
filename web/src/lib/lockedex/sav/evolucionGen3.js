@@ -11,6 +11,7 @@
 //    RojoFuego/VerdeHoja, si no coinciden, el juego borra la entrada).
 // Luego cifra el Pokémon con su suma, recalcula la suma de cada sección tocada y lo vuelve a leer para
 // comprobarlo. Si algo no cuadra, lanza un error y no devuelve nada que escribir.
+import { t } from '../idioma.js'
 import { TAM_SECCION, ORDENES, leerSecciones, sumaSeccion, tamanoDeSeccion } from './gen3.js'
 import { juntarPC, repartirPC } from './huevosGen3.js'
 
@@ -125,10 +126,10 @@ export const evolucionarEnSav = (buffer, pedido) => {
   const bytes = new Uint8Array(buffer.slice(0))
   const v = new DataView(bytes.buffer)
   const secciones = leerSecciones(bytes.buffer, { estricto: true })
-  if (!secciones) throw new Error('No parece una partida de Rubí, Zafiro, Esmeralda, RojoFuego o VerdeHoja.')
+  if (!secciones) throw new Error(t('No parece una partida de Rubí, Zafiro, Esmeralda, RojoFuego o VerdeHoja.', 'This does not look like a Ruby, Sapphire, Emerald, FireRed or LeafGreen save.'))
   const juego = juegoDe(v, secciones)
   const donde = buscarEnSav(bytes.buffer, pedido.personalidad, pedido.idEntrenador)
-  if (!donde) throw new Error('Ese Pokémon ya no está en la partida (¿lo has liberado o cambiado?).')
+  if (!donde) throw new Error(t('Ese Pokémon ya no está en la partida (¿lo has liberado o cambiado?).', 'That Pokémon is no longer in the save (did you release or trade it?).'))
 
   // Las secciones que se van a tocar tienen que estar bien antes de empezar
   const sb1 = (x) => ({ id: 1 + Math.floor(x / DATOS_SECCION), o: x % DATOS_SECCION })
@@ -139,7 +140,7 @@ export const evolucionarEnSav = (buffer, pedido) => {
   const tamanos = {}
   for (const id of tocadas) {
     tamanos[id] = tamanoDeSeccion(v, secciones[id])
-    if (!tamanos[id]) throw new Error(`La sección ${id} de la partida no cuadra con su suma de verificación: no se toca nada.`)
+    if (!tamanos[id]) throw new Error(t(`La sección ${id} de la partida no cuadra con su suma de verificación: no se toca nada.`, `Section ${id} of the save does not match its checksum: nothing is touched.`))
   }
 
   // El Pokémon: en el equipo, directamente en el .sav; en el PC, en el bloque de las secciones 5–13 juntas
@@ -148,12 +149,12 @@ export const evolucionarEnSav = (buffer, pedido) => {
   const vm = enEquipo ? v : new DataView(pc.buffer)
   const o = enEquipo ? secciones[1] + EQUIPO[juego] + 4 + donde.equipo * TAM_PARTY_MON : 4 + (donde.caja * 30 + donde.hueco) * TAM_BOX_MON
   const mon = descifrar(vm, o)
-  if (!mon.sumaOk) throw new Error('Los datos de ese Pokémon no cuadran con su suma de verificación: no se toca nada.')
-  if ((vm.getUint8(o + 0x13) & 0x07) !== 0x02 || ((mon.datos.getUint32(mon.m + 4, true) >>> 30) & 1)) throw new Error('Ese Pokémon es un huevo o está dañado.')
+  if (!mon.sumaOk) throw new Error(t('Los datos de ese Pokémon no cuadran con su suma de verificación: no se toca nada.', 'That Pokémon\'s data does not match its checksum: nothing is touched.'))
+  if ((vm.getUint8(o + 0x13) & 0x07) !== 0x02 || ((mon.datos.getUint32(mon.m + 4, true) >>> 30) & 1)) throw new Error(t('Ese Pokémon es un huevo o está dañado.', 'That Pokémon is an Egg or is damaged.'))
   const especie = mon.datos.getUint16(mon.g, true)
-  if (especie !== pedido.de) throw new Error('Ese Pokémon ya no es de la especie que se iba a evolucionar (¿ha evolucionado ya?).')
+  if (especie !== pedido.de) throw new Error(t('Ese Pokémon ya no es de la especie que se iba a evolucionar (¿ha evolucionado ya?).', 'That Pokémon is no longer the species that was going to evolve (did it evolve already?).'))
   const objeto = mon.datos.getUint16(mon.g + 2, true)
-  if (pedido.objeto && objeto !== pedido.objeto) throw new Error('Ese Pokémon ya no lleva equipado el objeto que hace falta.')
+  if (pedido.objeto && objeto !== pedido.objeto) throw new Error(t('Ese Pokémon ya no lleva equipado el objeto que hace falta.', 'That Pokémon is no longer holding the required item.'))
 
   // Especie y objeto
   mon.datos.setUint16(mon.g, pedido.a, true)
@@ -220,13 +221,13 @@ export const evolucionarEnSav = (buffer, pedido) => {
 
   // Comprobación: la partida se vuelve a leer y el Pokémon tiene que ser de la nueva especie con la suma bien
   const secciones2 = leerSecciones(bytes.buffer)
-  if (!secciones2 || Object.keys(secciones).some((id) => secciones[id] !== secciones2[id])) throw new Error('La comprobación de la partida ha fallado: no se guarda nada.')
-  for (let id = 0; id < 14; id++) if (tocadas.has(id) && !tamanoDeSeccion(v, secciones2[id])) throw new Error('La comprobación de la partida ha fallado: no se guarda nada.')
+  if (!secciones2 || Object.keys(secciones).some((id) => secciones[id] !== secciones2[id])) throw new Error(t('La comprobación de la partida ha fallado: no se guarda nada.', 'The save check failed: nothing is saved.'))
+  for (let id = 0; id < 14; id++) if (tocadas.has(id) && !tamanoDeSeccion(v, secciones2[id])) throw new Error(t('La comprobación de la partida ha fallado: no se guarda nada.', 'The save check failed: nothing is saved.'))
   const pc2 = enEquipo ? null : juntarPC(bytes, secciones2)
-  if (pc2) for (let i = 5; i < 14; i++) if (!tamanoDeSeccion(v, secciones2[i])) throw new Error('La comprobación del PC ha fallado: no se guarda nada.')
+  if (pc2) for (let i = 5; i < 14; i++) if (!tamanoDeSeccion(v, secciones2[i])) throw new Error(t('La comprobación del PC ha fallado: no se guarda nada.', 'The PC check failed: nothing is saved.'))
   const vm2 = enEquipo ? v : new DataView(pc2.buffer)
   const despues = descifrar(vm2, o)
-  if (!despues.sumaOk || despues.datos.getUint16(despues.g, true) !== pedido.a) throw new Error('La comprobación del Pokémon ha fallado: no se guarda nada.')
+  if (!despues.sumaOk || despues.datos.getUint16(despues.g, true) !== pedido.a) throw new Error(t('La comprobación del Pokémon ha fallado: no se guarda nada.', 'The Pokémon check failed: nothing is saved.'))
 
   return { buffer: bytes.buffer, donde, juego, mote, estadisticas, objetoGastado: !!pedido.objeto }
 }
