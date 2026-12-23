@@ -1,7 +1,7 @@
 // Lo propio de HeartGold y SoulSilver para el Randomizer de DS (aleatorizarDS.js): qué archivos son, lo que va en el
 // código comprimido (iniciales y tabla de cabeceras de mapa), los salvajes en su formato (con Golpe Cabeza y el
 // Concurso de Bichos), los guiones que miran tu inicial y los textos de la pantalla de las tres Poké Balls.
-// De momento solo salvajes, iniciales, entrenadores, objetos en los salvajes y capturas.
+// Lo que dan o espera quieto, los objetos y las tablas del código, en hgssFijos.js; los vagantes, en codigoDS.js.
 //
 // Formatos (pret/pokeheartgold, comprobados con una ROM americana de HeartGold). Los archivos no tienen nombre: el
 // número de include/filesystem_files_def.h es la ruta a/X/Y/Z.
@@ -18,6 +18,8 @@
 import { leerNARC, escribirNARC } from './nds.js'
 import { leerTextos, escribirTextos, cambiarNombres, tablasTexto, textoACodigos } from './textoDS.js'
 import { descomprimirBLZ, comprimirBLZ } from './blz.js'
+import { buscarFijosHGSS, buscarSueloHGSS, buscarRegalosHGSS, buscarTablasHGSS, posicionFosiles } from './hgssFijos.js'
+import { buscarVagantesDS } from './codigoDS.js'
 import { t as tx } from '../idioma.js'
 
 const u16 = (b, o) => b[o] | (b[o + 1] << 8)
@@ -63,21 +65,14 @@ export const SIN_NOMBRE_HGSS = [0, 1, 47, 90, 91, 92, 93, 94, 95, 96, 111, 120, 
 /** Lo que de verdad se puede cambiar en HGSS: lo demás queda como está aunque venga de unos ajustes de otra ROM */
 export const soloHGSS = (a) => ({
   ...a,
-  tipos: { ...a.tipos, modo: 'mantener' },
-  habilidades: { ...a.habilidades, modo: 'mantener' },
-  movimientos: { ...a.movimientos, modo: 'mantener' },
-  mt: { ...a.mt, modo: 'mantener' },
   tutores: { ...a.tutores, modo: 'mantener' },
-  compat: { ...a.compat, modo: 'mantener', mo: 'original' },
-  objetosSuelo: { ...a.objetosSuelo, modo: 'mantener', pc: false },
-  tiendas: { ...a.tiendas, modo: 'mantener' },
-  estaticos: { ...a.estaticos, modo: 'mantener', vagantes: false },
-  evoluciones: { ...a.evoluciones, imposibles: false },
-  iniciales: { ...a.iniciales, objeto: false, objetoRegalos: false },
+  objetosSuelo: { ...a.objetosSuelo, pc: false },
+  iniciales: { ...a.iniciales, objeto: false },
   entrenadores: { ...a.entrenadores, evoNivel: false, mejorMoveset: 'no' }
 })
 
 // --- El código ---
+const OVERLAY_FOSILES = 21
 
 /** El ARM9 descomprimido, o null. Los parámetros del módulo (tras el ARM9 en la ROM: 0xDEC00621 y su posición) dicen
  * en +0x14 dónde acaba lo comprimido (0 = no lo está) */
@@ -134,31 +129,61 @@ function buscarIniciales(nds, arm9) {
   return { arm9: enArm9[0], overlay: enOverlay[0] }
 }
 
+// Vuelve a comprimir en el mismo tamaño, con ida y vuelta: lo que descomprima la consola tiene que ser exactamente lo
+// que se quería. null si no cabe
+const cerrar = (m, tam) => {
+  if (!m.comprimido) return m.datos
+  const out = comprimirBLZ(m.datos, tam, m.cabeza)
+  if (!out) return null
+  const vuelta = descomprimirBLZ(out).datos
+  return vuelta.length === m.datos.length && vuelta.every((v, i) => v === m.datos[i]) ? out : null
+}
+
+// La tabla de fósiles, en su overlay
+function buscarFosiles(nds) {
+  const ov = nds.overlays.find((x) => x.id === OVERLAY_FOSILES)
+  if (!ov) return null
+  try {
+    const o = posicionFosiles(overlayDe(nds, ov).datos)
+    return o === null ? null : { o, overlay: ov.archivo, zona: 'Pewter City' }
+  } catch {
+    return null
+  }
+}
+
+/** Pone los bytes en un overlay. Devuelve { archivo, datos, id, suelto }: si al volver a comprimirlo no cabe, va sin
+ * comprimir (suelto) y hay que quitarle la marca en la tabla de overlays */
+export function parchearOverlayHGSS(nds, archivo, o, bytes) {
+  const ov = nds.overlays.find((x) => x.archivo === archivo)
+  const x = overlayDe(nds, ov)
+  x.datos.set(bytes, o)
+  const comprimido = cerrar(x, nds.archivos[archivo].fin - nds.archivos[archivo].inicio)
+  return { archivo, id: ov.id, datos: comprimido || x.datos, suelto: !comprimido }
+}
+
 /**
- * Cambia los iniciales en el código y lo vuelve a comprimir en su mismo tamaño. Devuelve { arm9, overlay: { archivo,
- * datos } } (el ARM9 entero, tal como va en la ROM) o null si algo no cabe
+ * Cambia los iniciales: en el overlay (que se vuelve a comprimir) y en el ARM9, como parche [posición, bytes] sobre el
+ * descomprimido. Devuelve { parche, overlay: { archivo, datos } } o null si algo no cabe
  */
 export function ponerInicialesHGSS(nds, hallazgo, iniciales) {
-  const arm9 = arm9HGSS(nds)
   const ov = nds.overlays.find((x) => x.archivo === hallazgo.overlay.archivo)
-  if (!arm9 || !ov) return null
+  if (!ov) return null
   const x = overlayDe(nds, ov)
+  const bytes = new Uint8Array(12)
   iniciales.forEach((e, k) => {
-    pon32(arm9.datos, hallazgo.arm9 + k * 4, e)
+    pon32(bytes, k * 4, e)
     pon32(x.datos, hallazgo.overlay.o + k * 4, e)
   })
-  const cerrar = (m, tam) => {
-    if (!m.comprimido) return m.datos
-    const original = m.cabeza
-    const out = comprimirBLZ(m.datos, tam, original)
-    if (!out) return null
-    // ida y vuelta: lo que descomprima la consola tiene que ser exactamente lo que se quería
-    const vuelta = descomprimirBLZ(out).datos
-    return vuelta.length === m.datos.length && vuelta.every((v, i) => v === m.datos[i]) ? out : null
-  }
-  const a = cerrar(arm9, u32(nds.rom, 0x2c))
   const o = cerrar(x, nds.archivos[ov.archivo].fin - nds.archivos[ov.archivo].inicio)
-  return a && o ? { arm9: a, overlay: { archivo: ov.archivo, datos: o } } : null
+  return o ? { parche: [hallazgo.arm9, bytes], overlay: { archivo: ov.archivo, datos: o } } : null
+}
+
+/** El ARM9 con los parches (posiciones del descomprimido) puestos y vuelto a comprimir, o null si no cabe */
+export function arm9ConParchesHGSS(nds, parches) {
+  const arm9 = arm9HGSS(nds)
+  if (!arm9) return null
+  for (const [o, bytes] of parches) arm9.datos.set(bytes, o)
+  return cerrar(arm9, u32(nds.rom, 0x2c))
 }
 
 // Zona de cada tabla de salvajes: la tabla de cabeceras de mapa del ARM9 (include/map_header.h, 24 bytes por mapa; +0
@@ -247,6 +272,12 @@ export function analizarHGSS(nds, datos, idioma) {
   }
   const idConcurso = nds.porRuta(RUTA_CONCURSO)
   const concurso = idConcurso !== null && concursoValido(nds.leer(idConcurso)) ? idConcurso : null
+  const idSafari = nds.porRuta(RUTA_SAFARI)
+  const safari = idSafari !== null && leerNARC(nds.leer(idSafari)).archivos.every(safariValido) ? idSafari : null
+  const narcGuiones = leerNARC(nds.leer(guiones))
+  const estaticos = buscarFijosHGSS(narcGuiones)
+  const codigo9 = arm9 ? buscarTablasHGSS(arm9.datos, u32(nds.rom, 0x28)) : {}
+  const vagantes = arm9 ? buscarVagantesDS(arm9.datos, 'hgss') : null
 
   return {
     formato: 'nds',
@@ -258,16 +289,17 @@ export function analizarHGSS(nds, datos, idioma) {
     concurso,
     guiones,
     textos,
-    comparaInicial: buscarComparacionesHGSS(leerNARC(nds.leer(guiones))),
+    comparaInicial: buscarComparacionesHGSS(narcGuiones),
     salvajes: { n: salvajes.length, conZona: Object.keys(zonas).length },
     entrenadores: { n: trdata.length },
     // lo que en HGSS todavía no se cambia
+    safari,
     maletin: null,
-    mt: null,
+    mt: codigo9.mt || null,
     variocolor: null,
     mtInfinitas: null,
     mochila: null,
-    vagantes: null,
+    vagantes,
     nombresInicial: null,
     demo: null,
     cuevaVeraz: null,
@@ -277,15 +309,35 @@ export function analizarHGSS(nds, datos, idioma) {
     tutoresMovs: null,
     especiales: null,
     textoGradual: null,
-    objetosSuelo: null,
-    tiendas: null,
-    estaticos: null,
-    dados: [],
-    regalos: null,
-    ocultos: null,
-    fosiles: null
+    objetosSuelo: buscarSueloHGSS(narcGuiones),
+    tiendas: codigo9.tiendas || null,
+    estaticos,
+    dados: (estaticos || []).flatMap((x) => x.dados),
+    regalos: buscarRegalosHGSS(narcGuiones, (o) => !o || o >= 420 || o === 111 || o === 397), // en HGSS, Destello es la MT70: también se queda
+    ocultos: codigo9.ocultos || null,
+    fosiles: buscarFosiles(nds)
   }
 }
+
+// Safari (a/2/3/0, un archivo por área; unk_02097268.c): cuántos Pokémon de premio hay de cada clase (hierba, surf y las
+// tres cañas) y, por clase, 30 de siempre (mañana, día y noche × 10), 3 × n de premio y n condiciones de 4 bytes
+const RUTA_SAFARI = 'a/2/3/0'
+const sitiosSafari = (b) => {
+  const base = []
+  const premio = []
+  let o = 8
+  for (let clase = 0; clase < 5; clase++) {
+    base.push(Array.from({ length: 30 }, (_, k) => o + k * 4))
+    o += 120
+    premio.push(...Array.from({ length: 3 * b[clase] }, (_, k) => o + k * 4))
+    o += 16 * b[clase]
+  }
+  return { base, premio, fin: o }
+}
+const safariValido = (b) => b.length >= 608 && sitiosSafari(b).fin === b.length
+// Geodude y Sandshrew se quedan donde están: Baoba los pide para seguir con lo del Safari
+const DEL_SAFARI = [74, 27]
+const METODOS_SAFARI = ['walk', 'surf', 'old-rod', 'good-rod', 'super-rod']
 
 // --- Salvajes ---
 const rango = (n, f) => Array.from({ length: n }, (_, k) => f(k))
@@ -324,6 +376,11 @@ export function salvajesHGSS(nds, an, { tablas, cambiados, cambiadorDe, original
   for (const t of tablas) for (const o of HUECOS) if (especie(u16(t, o))) todas.add(u16(t, o))
   for (const b of cabeza?.archivos || []) for (const o of sitiosCabeza(b)) if (especie(u16(b, o))) todas.add(u16(b, o))
   if (concurso) for (let k = 0; k < 40; k++) todas.add(u16(concurso, k * 8))
+  const safari = an.safari !== null && an.safari !== undefined ? leerNARC(nds.leer(an.safari)) : null
+  for (const b of safari?.archivos || []) {
+    const { base, premio } = sitiosSafari(b)
+    for (const o of [...base.flat(), ...premio]) if (especie(u16(b, o)) && !DEL_SAFARI.includes(u16(b, o))) todas.add(u16(b, o))
+  }
   if (cambiadorDe) originales(todas)
 
   const cambiar = (b, sitios) => {
@@ -416,7 +473,38 @@ export function salvajesHGSS(nds, an, { tablas, cambiados, cambiadorDe, original
     }
     if (cambiadorDe || mult > 1) cambiados.set(an.concurso, concurso)
   }
+  if (safari) {
+    const zona = zonaApp('Safari Zone')
+    // cuántas áreas tienen algo de cada clase (las que no, dejan Magikarp o Rattata puestos por el juego)
+    const areas = [0, 1, 2, 3, 4].map((c) => safari.archivos.filter((b) => sitiosSafari(b).base[c].some((o) => especie(u16(b, o)))).length)
+    for (const b of safari.archivos) {
+      const { base, premio } = sitiosSafari(b)
+      const sitios = [...base.flat(), ...premio].filter((o) => !DEL_SAFARI.includes(u16(b, o)))
+      cambiar(b, sitios)
+      if (mult > 1) for (const o of [...base.flat(), ...premio]) if (u16(b, o)) b[o + 2] = subir(b[o + 2])
+      base.forEach((lista, c) => {
+        // diez huecos iguales por hora, y las tres horas
+        for (const o of lista) if (especie(u16(b, o))) especiales.push({ zonas: [zona], metodo: METODOS_SAFARI[c], alias: alias(u16(b, o)), min: b[o + 2], max: b[o + 2], prob: 10 / 3 / areas[c] })
+      })
+    }
+    if (cambiadorDe || mult > 1) cambiados.set(an.safari, escribirNARC(safari))
+  }
   return { salvajes: registro, especiales }
+}
+
+/** Todas las especies que salen como salvajes (con las tablas ya cambiadas): un vagante no puede ser ninguna */
+export function especiesSalvajesHGSS(nds, an, tablas, cambiados) {
+  const out = new Set()
+  const mirar = (b, sitios) => sitios.forEach((o) => especie(u16(b, o)) && out.add(u16(b, o)))
+  const narc = (k) => (k === null || k === undefined ? [] : leerNARC(cambiados.get(k) || nds.leer(k)).archivos)
+  for (const t of tablas) mirar(t, HUECOS)
+  for (const b of narc(an.cabeza?.archivo)) if (b.length >= 76) mirar(b, rango(18, (k) => 4 + k * 4))
+  for (const b of narc(an.safari)) {
+    const { base, premio } = sitiosSafari(b)
+    mirar(b, [...base.flat(), ...premio])
+  }
+  if (an.concurso !== null) mirar(cambiados.get(an.concurso) || nds.leer(an.concurso), rango(40, (k) => k * 8))
+  return out
 }
 
 // --- Textos de la pantalla de las tres Poké Balls (banco 190 de a/0/2/7) ---

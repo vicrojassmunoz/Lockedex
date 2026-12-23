@@ -97,9 +97,7 @@
         const [g4, pt] = await Promise.all([cargar('gen4.json'), cargar('random-pt.json')])
         const an = analizarDS(r.datos, { mapasDP: g4?.mapasDP, lugares: g4?.lugares, mapasHG: g4?.mapasHG, lugaresHG: g4?.lugaresHG, pt })
         // con la forma del análisis de GBA que usa la pantalla (lo que no hay en DS, sin poner: esas secciones no salen)
-        // (en HGSS, las evoluciones y los movimientos todavía no se cambian)
-        const hgss = an.juego.familia === 'hgss'
-        analisis = { ...an, juego: { ...an.juego, compatible: true }, base: true, evoluciones: hgss ? null : true, aprendizaje: hgss ? null : true, compatMT: an.mt ? true : null, libre: { inicio: 0, fin: 0 }, objetosOcultos: an.ocultos ? { length: an.ocultos.n } : null, regalos: an.regalos }
+        analisis = { ...an, juego: { ...an.juego, compatible: true }, base: true, evoluciones: true, aprendizaje: true, compatMT: an.mt ? true : null, libre: { inicio: 0, fin: 0 }, objetosOcultos: an.ocultos ? { length: an.ocultos.n } : null, regalos: an.regalos }
       } else analisis = analizarRom(r.datos)
     } catch (e) {
       analisis = { juego: null, problemas: [String(e?.message || e)] }
@@ -192,9 +190,7 @@
     ['regalos', 'Objetos que dan los personajes', 'NPC item gifts', (a) => (a.regalos ? `${a.regalos.length}` : null)],
     ['capturas', 'Ratio de captura', 'Catch rate', () => '✓']
   ]
-  // en HGSS, solo lo que ya se puede cambiar
-  const EN_HGSS = ['salvajes', 'iniciales', 'entrenadores', 'capturas']
-  $: listaEncontrado = esPt ? [...ENCONTRADO_DS, ['tiendas', 'Tiendas', 'Shops', (a) => (a.tiendas ? '✓' : null)]] : esHGSS ? ENCONTRADO_DS.filter(([k]) => EN_HGSS.includes(k)) : esDS ? ENCONTRADO_DS : ENCONTRADO
+  $: listaEncontrado = esPt || esHGSS ? [...ENCONTRADO_DS, ['tiendas', 'Tiendas', 'Shops', (a) => (a.tiendas ? '✓' : null)]] : esDS ? ENCONTRADO_DS : ENCONTRADO
   const marca = (v) => (v === 'na' ? '–' : v ? '✓' : '✗')
   const detalle = (v) => (v === 'na' ? t('no tiene', 'none') : v && v !== '✓' ? v : '')
 
@@ -559,7 +555,7 @@
         {
           id: 'especies',
           nombre: t('Especies', 'Species'),
-          hay: analisis.base !== null && !esHGSS,
+          hay: analisis.base !== null,
           cambia: a.tipos.modo !== 'mantener' || a.habilidades.modo !== 'mantener' || a.evoluciones.imposibles,
           resumen: juntar(a.tipos.modo !== 'mantener' && t('tipos', 'types'), a.habilidades.modo !== 'mantener' && t('habilidades', 'abilities'), a.evoluciones.imposibles && t('evoluciones', 'evolutions')) || IGUAL
         },
@@ -649,11 +645,6 @@
       }
     }
   ]
-  // En HGSS los ajustes rápidos solo aplican salvajes, iniciales, entrenadores y capturas: que digan eso
-  const AYUDA_HGSS = {
-    randomlocke: t('Salvajes (con objeto), iniciales y entrenadores al azar; los líderes con su tipo y un poco más fuertes. En HeartGold y SoulSilver, lo demás todavía no se cambia.', 'Random wild Pokémon (holding items), starters and trainers; leaders keep their type and are a bit stronger. On HeartGold and SoulSilver, the rest cannot be changed yet.'),
-    caos: t('Salvajes por zona, iniciales y entrenadores al azar; jefes de otro tipo y con un Pokémon de más. En HeartGold y SoulSilver, lo demás todavía no se cambia.', 'Random wild Pokémon per area, starters and trainers; bosses of another type with an extra Pokémon. On HeartGold and SoulSilver, the rest cannot be changed yet.')
-  }
   let rapido = ''
   let rapidoTexto = ''
   let temporizadorRapido
@@ -894,7 +885,7 @@
       </svg>
       <div class="lx-rnd-inicio-texto">
         <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
-        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante y Perla (todo menos la Poción del PC y Dialga y Palkia), Platino (todo menos la Poción del PC y los Pokémon que vagan) y HeartGold y SoulSilver (de momento, salvajes, iniciales, entrenadores y capturas). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond and Pearl (everything except the PC Potion and Dialga and Palkia), Platinum (everything except the PC Potion and roaming Pokémon) and HeartGold and SoulSilver (for now, wild, starters, trainers and catching). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante y Perla (todo menos la Poción del PC y Dialga y Palkia), Platino (todo menos la Poción del PC y los Pokémon que vagan) y HeartGold y SoulSilver (todo menos las mejoras de comodidad y parte de la dificultad). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond and Pearl (everything except the PC Potion and Dialga and Palkia), Platinum (everything except the PC Potion and roaming Pokémon) and HeartGold and SoulSilver (everything except the comfort improvements and part of the difficulty). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
           <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba o .nds)…', 'Choose ROM (.gba or .nds)…')}</button>
           {#if rom}<small>{rom.nombre}</small>{/if}
@@ -961,7 +952,7 @@
       <span>{t('Empezar desde', 'Start from')}</span>
       {#if bloque === 'aleatorizar'}
         {#each RAPIDOS as r}
-          <button class:lx-on={rapido === r.id} title={(esHGSS && AYUDA_HGSS[r.id]) || r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
+          <button class:lx-on={rapido === r.id} title={r.ayuda} on:click={() => aplicarRapido(r)}>{r.nombre}</button>
         {/each}
       {:else if bloque === 'mejoras'}
         <button on:click={() => todasLasMejoras(true)}>{t('Todas', 'All')}</button>
@@ -1094,7 +1085,7 @@
             etiqueta={t('Evolucionar con el nivel', 'Evolve with level')}
             opciones={SI_NO}
             bind:value={ajustes.entrenadores.evoNivel}
-            disabled={!analisis?.entrenadores || !analisis?.evoluciones}
+            disabled={!analisis?.entrenadores || !analisis?.evoluciones || esHGSS}
             ayuda={t('Con el nivel nuevo, cada Pokémon ya va evolucionado: un Mudkip que llega al 20 es un Marshtomp. Las evoluciones por piedra, intercambio o amistad no cuentan (para eso, «Totalmente evolucionados»).', 'At the new level, each Pokémon is already evolved: a Mudkip at level 20 is a Marshtomp. Stone, trade and friendship evolutions do not count (use “Fully evolved” for those).')} />
           <Opcion etiqueta={t('Totalmente evolucionados desde', 'Fully evolved from')} opciones={[[0, t('No', 'No')], ...[25, 30, 35, 40, 45, 50].map((n) => [n, t(`Nv. ${n}`, `Lv. ${n}`)])]} bind:value={ajustes.entrenadores.evolucionados} disabled={!analisis?.entrenadores} />
           <Opcion
@@ -1188,7 +1179,12 @@
           {#if analisis.estaticos}
             <Opcion
               etiqueta={t('Regalos y fijos', 'Gifts and statics')}
-              ayuda={esPt
+              ayuda={esHGSS
+                ? t(
+                    `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM) y los fósiles: los iniciales de Kanto y Hoenn, Eevee, los huevos de Violeta, el Casino, Snorlax, Sudowoodo, el Gyarados rojo, los legendarios… Cada especie pasa a ser siempre la misma.`,
+                    `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM) and fossils: the Kanto and Hoenn starters, Eevee, the Violet eggs, the Game Corner, Snorlax, Sudowoodo, the red Gyarados, legendaries… Each species always becomes the same one.`
+                  )
+                : esPt
                 ? t(
                     `Los que te dan o te esperan quietos (${analisis.estaticos.length} en tu ROM) y los fósiles: Eevee, Porygon, los huevos de Togepi y Riolu, Drifloon, Rotom, Spiritomb, Giratina, los legendarios… Cada especie pasa a ser siempre la misma.`,
                     `The ones you are given or that wait for you (${analisis.estaticos.length} in your ROM) and fossils: Eevee, Porygon, the Togepi and Riolu eggs, Drifloon, Rotom, Spiritomb, Giratina, legendaries… Each species always becomes the same one.`
@@ -1221,17 +1217,19 @@
               ayuda={t('Mewtwo, Zapdos o Rayquaza pasan a ser otro legendario; si no, un Pokémon normal.', 'Mewtwo, Zapdos or Rayquaza become another legendary; otherwise, a regular Pokémon.')} />
             {#if esDS}
               <Opcion
-                etiqueta={esPt ? t('Los que vagan también', 'Roamers too') : t('Dialga, Palkia y los que vagan', 'Dialga, Palkia and roamers')}
+                etiqueta={esPt || esHGSS ? t('Los que vagan también', 'Roamers too') : t('Dialga, Palkia y los que vagan', 'Dialga, Palkia and roamers')}
                 opciones={SI_NO}
                 bind:value={ajustes.estaticos.vagantes}
                 disabled={ajustes.estaticos.modo === 'mantener' || !analisis.vagantes}
-                ayuda={esPt
+                ayuda={esHGSS
+                  ? t('Raikou, Entei, Latias y Latios pasan a ser otros (que no salgan como salvajes en ningún sitio). No lo cambies a mitad de partida si ya los has soltado.', 'Raikou, Entei, Latias and Latios become others (ones that do not appear in the wild anywhere). Do not change this mid-game once they are roaming.')
+                  : esPt
                   ? t('Mesprit, Cresselia, Moltres, Zapdos y Articuno pasan a ser otros (que no salgan en la hierba), y el Bidoof de la demostración de captura también cambia. En los lagos y en las escenas seguirás viendo a los de siempre. Mesprit, Uxie, Azelf y Giratina se apuntan como vistos al echar a volar el primero, para la Pokédex. No lo cambies a mitad de partida si ya los has soltado.', 'Mesprit, Cresselia, Moltres, Zapdos and Articuno become others (ones that do not appear in the grass), and the catching demo Bidoof changes too. Lakes and cutscenes still show the original ones. Mesprit, Uxie, Azelf and Giratina are marked as seen when the first one flies off, for the Pokédex. Do not change this mid-game once they are roaming.')
                   : t('El de la Columna Lanza, Mesprit, Cresselia y el Bidoof de la demostración de captura pasan a ser otros. No lo cambies a mitad de partida si ya vagan.', 'The Spear Pillar one, Mesprit, Cresselia and the catching demo Bidoof become others. Do not change this mid-game once they are roaming.')} />
             {/if}
           {/if}
           {#if esHGSS}
-            <p class="lx-rnd-nota">{t('En HeartGold y SoulSilver cambian la hierba, el surf, las cañas, Golpe Roca, Golpe Cabeza y el Concurso de Bichos. El Safari, los que vagan, los regalos y los fijos siguen como siempre.', 'In HeartGold and SoulSilver grass, surf, rods, Rock Smash, Headbutt and the Bug Contest change. The Safari Zone, roamers, gifts and static Pokémon stay as usual.')}</p>
+            <p class="lx-rnd-nota">{t('En HeartGold y SoulSilver cambian también Golpe Roca, Golpe Cabeza, el Concurso de Bichos y el Safari (menos Geodude y Sandshrew, que los pide Baoba). No cambian los intercambios, los préstamos ni el huevo de Togepi.', 'In HeartGold and SoulSilver Rock Smash, Headbutt, the Bug Contest and the Safari Zone change too (except Geodude and Sandshrew, which Baoba asks for). Trades, loans and the Togepi egg do not change.')}</p>
           {/if}
           {#if esPt}
             <p class="lx-rnd-nota">{t('En Platino no cambian todavía los árboles de miel, los diarios del Gran Pantano y del Jardín Trofeo ni los Feebas.', 'On Platinum, Honey Trees, the Great Marsh and Trophy Garden dailies and Feebas are not changed yet.')}</p>
