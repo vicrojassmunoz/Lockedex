@@ -61,7 +61,8 @@ export const codificarNombreDS = (texto, caracteres) => {
 export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   const copia = new Uint8Array(buffer.slice(0))
   const juego = juegoDeDS(copia.buffer)
-  const D = GENERAL[juego]
+  // HeartGold y SoulSilver se leen, pero aún no se escriben: sus pies de bloque y su Pokédex son distintos
+  const D = juego === 'hgss' ? null : GENERAL[juego]
   if (!D) throw new Error(t('De momento solo se puede en partidas de Diamante, Perla y Platino.', 'For now this only works on Diamond, Pearl and Platinum saves.'))
   const b = datosCartucho(copia.buffer)
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)

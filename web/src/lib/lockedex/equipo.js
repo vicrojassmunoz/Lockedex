@@ -44,7 +44,7 @@ export const admitirSav = (partida, sav, preguntar = false, apuntar = true) => {
   // Los ROM hacks de DS (Renegade Platinum…) guardan como el original pero cambian sus datos: con las tablas de
   // Platino saldrían mal
   if (!esperado && sav.gen === 4)
-    return { ok: false, motivo: t('En esta run no puedo leer partidas de DS: solo las de Diamante, Perla y Platino sin modificar (un ROM hack como Renegade Platinum cambia los datos y saldrían mal). No se ha tocado nada.', 'I cannot read DS saves in this run: only unmodified Diamond, Pearl and Platinum (a ROM hack like Renegade Platinum changes the data and they would be wrong). Nothing was changed.') }
+    return { ok: false, motivo: t('En esta run no puedo leer partidas de DS: solo las de juegos sin modificar (Diamante, Perla, Platino, HeartGold y SoulSilver) (un ROM hack como Renegade Platinum cambia los datos y saldrían mal). No se ha tocado nada.', 'I cannot read DS saves in this run: only unmodified games (Diamond, Pearl, Platinum, HeartGold and SoulSilver; a ROM hack like Renegade Platinum changes the data and they would be wrong). Nothing was changed.') }
   const antes = leerClave(claveDuenoSav(partida.id)) || duenoDe(leerClave(claveSav(partida.id)))
   const ahora = duenoDe(sav)
   const conCapturas = Object.entries(partida.datos || {}).some(([k, e]) => !k.startsWith('__') && e?.pokemon)
