@@ -43,6 +43,7 @@ const METODOS = {
   'super-rod-spots': ['Supercaña (ondas)', 'Super Rod (ripples)'],
   'rock-smash': ['Golpe Roca', 'Rock Smash'],
   headbutt: ['Golpe Cabeza', 'Headbutt'],
+  'bug-contest': ['Concurso de Bichos', 'Bug Contest'],
   'headbutt-low': ['Golpe Cabeza', 'Headbutt'],
   'headbutt-normal': ['Golpe Cabeza', 'Headbutt'],
   'headbutt-high': ['Golpe Cabeza', 'Headbutt'],

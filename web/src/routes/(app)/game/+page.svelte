@@ -73,9 +73,9 @@
   }
   const abrirDiario = () => abrirVentana(Diario, { id: $activeGame })
   const abrirHuevos = () => abrirVentana(GeneradorHuevos, { id: $activeGame })
-  // Randomizer (3.ª gen): ROM aleatoria con su registro en la run. Al crear una run con «Aleatorizar mi ROM»
+  // Randomizer (GBA y DS): ROM aleatoria con su registro en la run. Al crear una run con «Aleatorizar mi ROM»
   // se abre solo la primera vez
-  const JUEGOS_RANDOM = ['ruby', 'saph', 'em', 'fr', 'lg', 'd', 'p', 'pt']
+  const JUEGOS_RANDOM = ['ruby', 'saph', 'em', 'fr', 'lg', 'd', 'p', 'pt', 'hg', 'ss']
   $: conRandomizer = !!(gameKey && JUEGOS_RANDOM.includes(gameKey))
   $: randomRun = ($activeGame, gameData, $activeGame ? leerRandom($activeGame) : null)
   const abrirRandomizer = () => abrirVentana(Randomizer, { id: $activeGame })

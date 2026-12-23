@@ -162,7 +162,13 @@ export const encuentrosDeRegistro = async (r) => {
   return out
 }
 
-// DS (aleatorizarDS.js; Diamante, Perla y Platino): cada tabla trae sus zonas por nombre. Hierba (con la de día y la de noche en los huecos
+// HeartGold y SoulSilver (pret/pokeheartgold, encounter_check.c): las tres cañas reparten igual y Golpe Roca, 80/20
+const PROB_HGSS = { tierra: PROB.tierra, agua: [60, 30, 5, 4, 1], roca: [80, 20], vieja: [40, 30, 15, 10, 5], buena: [40, 30, 15, 10, 5], super: [40, 30, 15, 10, 5] }
+
+// El hueco de cada caña que de noche ocupa otra especie (la de día sale las otras dos terceras partes)
+const HUECO_NOCHE = { 'good-rod': 3, 'super-rod': 1 }
+
+// DS (aleatorizarDS.js; Diamante, Perla, Platino, HGSS): cada tabla trae sus zonas por nombre. Hierba (con la de día y la de noche en los huecos
 // 3 y 4, 10 % cada una), surf y las tres cañas (5 huecos cada una); el enjambre, el Pokéradar y la ranura de GBA
 // no salen (hacen falta la tele, el Pokéradar o un cartucho de GBA)
 const PROB_DS = { tierra: PROB.tierra, agua: [60, 30, 5, 4, 1], vieja: [60, 30, 5, 4, 1], buena: [40, 40, 15, 4, 1], super: [40, 40, 15, 4, 1] }
@@ -183,16 +189,29 @@ const encuentrosDS = (r) => {
       f[3] += prob
     } else zonas[zona][a].push([m, min, max, prob, []])
   }
+  const hgss = ['hg', 'ss'].includes(r.juego?.clave)
+  const prob = hgss ? PROB_HGSS : PROB_DS
+  // En HGSS, una zona con varias tablas (varios mapas): la media de las que tienen ese método, para que no pase del 100 %
+  const metodos = (s) => [(s.tierra || s.dia) && 'walk', s.roca && 'rock-smash', s.agua && 'surf', ...['old-rod', 'good-rod', 'super-rod'].map((m, k) => s.pesca?.[k]?.length && m)].filter(Boolean)
+  const tablas = {}
+  if (hgss) for (const s of r.salvajes || []) for (const zona of s.zonas || []) for (const m of metodos(s)) tablas[`${zona}|${m}`] = (tablas[`${zona}|${m}`] || 0) + 1
   for (const s of r.salvajes || [])
     for (const zona of s.zonas || []) {
-      ;(s.tierra || []).forEach(([min, max, a], h) => sumar(zona, a, 'walk', min, max, PROB_DS.tierra[h] || 0))
+      // en HGSS, la hierba de mañana, de día y de noche: cada hora, un tercio
+      const horas = s.tierraDia ? [s.tierra, s.tierraDia, s.tierraNoche] : [s.tierra]
+      for (const lista of horas) (lista || []).forEach(([min, max, a], h) => sumar(zona, a, 'walk', min, max, (prob.tierra[h] || 0) / horas.length))
+      if (hgss) (s.roca || []).forEach(([min, max, a], h) => sumar(zona, a, 'rock-smash', min, max, prob.roca[h] || 0))
       const nivel3 = s.tierra?.[2]
       for (const a of [...(s.dia || []), ...(s.noche || [])]) if (nivel3) sumar(zona, a, 'walk', nivel3[0], nivel3[1], 5)
-      ;(s.agua || []).forEach(([min, max, a], h) => sumar(zona, a, 'surf', min, max, PROB_DS.agua[h] || 0))
-      ;['old-rod', 'good-rod', 'super-rod'].forEach((m, k) => (s.pesca?.[k] || []).forEach(([min, max, a], h) => sumar(zona, a, m, min, max, PROB_DS[['vieja', 'buena', 'super'][k]][h] || 0)))
+      ;(s.agua || []).forEach(([min, max, a], h) => sumar(zona, a, 'surf', min, max, prob.agua[h] || 0))
+      ;['old-rod', 'good-rod', 'super-rod'].forEach((m, k) => (s.pesca?.[k] || []).forEach(([min, max, a], h) => sumar(zona, a, m, min, max, (prob[['vieja', 'buena', 'super'][k]][h] || 0) * (hgss && s.nocturno && HUECO_NOCHE[m] === h ? 2 / 3 : 1))))
     }
-  // Feebas, la miel, el Jardín Trofeo y el Gran Pantano
+  // Feebas, la miel, el Jardín Trofeo y el Gran Pantano (en HGSS: Golpe Cabeza, Concurso de Bichos y pesca nocturna)
   for (const x of r.especiales || []) for (const zona of x.zonas) sumar(zona, x.alias, x.metodo, x.min, x.max, x.prob)
+  // HGSS: media entre las tablas de la zona y redondeo al final (redondeando antes, lo raro se quedaba sin porcentaje)
+  if (hgss)
+    for (const [zona, porAlias] of Object.entries(zonas))
+      for (const lista of Object.values(porAlias)) for (const f of lista) if (f[3] > 0) f[3] = Math.max(1, Math.round(f[3] / (tablas[`${zona}|${f[0]}`] || 1)))
   // regalos y fijos en su zona (el primer combate no: no se puede capturar)
   for (const x of r.estaticos || []) if (x.zona && x.tipo !== 'primero') sumar(x.zona, x.ahora, METODO_ESTATICO[x.tipo] || 'gift', x.tipo === 'huevo' ? 1 : x.nivel, x.tipo === 'huevo' ? 1 : x.nivel, 100)
   if (r.iniciales?.length) {
@@ -273,7 +292,9 @@ export const emparejarJefes = (liga, entrenadoresOriginales, opciones = []) => {
   const usados = new Set()
   // En la Columna Lanza de Platino, Mars y Jupiter (Venus y Ceres en español) luchan juntos y Lockedex los apunta como un solo jefe («mnj»):
   // son dos entrenadores de la ROM, cada uno con la mitad del equipo
+  // Igual con las Chicas Kimono de HGSS («kimono»): cinco entrenadoras con un Pokémon cada una
   const lista = Object.entries(liga || {}).flatMap(([valor, jefe]) => {
+    if (familia === 'hgss' && valor === 'kimono' && jefe?.pokemon?.length) return jefe.pokemon.map((p) => [valor, { ...jefe, pokemon: [p] }])
     if (familia !== 'pt' || valor !== 'mnj' || !jefe?.pokemon?.length) return [[valor, jefe]]
     const mitad = Math.ceil(jefe.pokemon.length / 2)
     return [[valor, { ...jefe, pokemon: jefe.pokemon.slice(0, mitad) }], [valor, { ...jefe, pokemon: jefe.pokemon.slice(mitad) }]]
@@ -282,13 +303,16 @@ export const emparejarJefes = (liga, entrenadoresOriginales, opciones = []) => {
     const suyo = (jefe?.pokemon || []).map((p) => [norm(p.name), parseInt(p.level, 10) || 0])
     if (!suyo.length) continue
     let mejor = null
+    // En HGSS, una de las tres variantes de Silver en Trigal (la de Feraligatr) va dos niveles por debajo de las otras
+    // dos: con ±1 se cogería la de Meganium
+    const margen = familia === 'hgss' && grupoDe(valor) === 'rival' ? 2 : 1
     entrenadoresOriginales.forEach((e, i) => {
       if (!e?.equipo?.length) return
       const libres = e.equipo.map((m) => [norm(m.especie), m.nivel])
       let iguales = 0
       let exactos = 0
       for (const [a, n] of suyo) {
-        const k = libres.findIndex(([b, m]) => b === a && Math.abs(m - n) <= 1)
+        const k = libres.findIndex(([b, m]) => b === a && Math.abs(m - n) <= margen)
         if (k >= 0) {
           iguales++
           if (libres[k][1] === n) exactos++
