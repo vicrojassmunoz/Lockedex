@@ -96,6 +96,8 @@ const BUENOS_DS = Object.entries({
   rarecandy: 3, ppup: 2, ppmax: 1, hpup: 1, protein: 1, iron: 1, carbos: 1, calcium: 1, zinc: 1,
   firestone: 1, waterstone: 1, thunderstone: 1, leafstone: 1, moonstone: 1, sunstone: 1, shinystone: 1, duskstone: 1, dawnstone: 1, ovalstone: 1, razorclaw: 1, razorfang: 1, protector: 1, electirizer: 1, magmarizer: 1, dubiousdisc: 1, reapercloth: 1, upgrade: 1, dragonscale: 1, deepseatooth: 1, deepseascale: 1,
   leftovers: 1, lifeorb: 1, choiceband: 1, choicespecs: 1, choicescarf: 1, focussash: 1, expertbelt: 1, shellbell: 1, quickclaw: 1, kingsrock: 1, scopelens: 1, brightpowder: 1, focusband: 1, whiteherb: 1, mentalherb: 1, wiseglasses: 1, muscleband: 1, lightclay: 1, metronome: 1, widelens: 1,
+  // las dos esferas, para los de Agallas y compañía
+  flameorb: 1, toxicorb: 1,
   silkscarf: 1, blackbelt: 1, sharpbeak: 1, poisonbarb: 1, softsand: 1, hardstone: 1, silverpowder: 1, spelltag: 1, metalcoat: 1, charcoal: 1, mysticwater: 1, miracleseed: 1, magnet: 1, twistedspoon: 1, nevermeltice: 1, dragonfang: 1, blackglasses: 1,
   oranberry: 2, sitrusberry: 2, lumberry: 2, cheriberry: 1, chestoberry: 1, pechaberry: 1, rawstberry: 1, aspearberry: 1, persimberry: 1, leppaberry: 1, liechiberry: 1, ganlonberry: 1, salacberry: 1, petayaberry: 1, apicotberry: 1, heartscale: 1, honey: 1
 })
