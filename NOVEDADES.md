@@ -1,3 +1,8 @@
+## Novedades de la 1.69.0
+
+- **Olvidar MO:** nueva mejora en «Personalizar», para olvidar las MO como cualquier movimiento. Vale para los juegos de GBA, Diamante, Perla, Platino, HeartGold y SoulSilver. Siguen haciendo falta para avanzar: se vuelven a enseñar desde la mochila, sin gastarse. **Qué tienes que hacer:** activarla y crear la ROM de nuevo con «Usar su semilla».
+- Todavía sin probar en emulador: antes de fiarte, guarda una copia de tu partida.
+
 ## Novedades de la 1.68.3
 
 - **Llamasfera y Toxisfera al azar en DS:** ahora pueden salir en el suelo, en los objetos ocultos y en los regalos. **Qué tienes que hacer:** crear la ROM de nuevo con «Usar su semilla». Cambiarán los objetos de cada sitio; los Pokémon y los entrenadores salen igual.

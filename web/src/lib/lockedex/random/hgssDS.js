@@ -21,6 +21,7 @@ import { descomprimirBLZ, comprimirBLZ } from './blz.js'
 import { buscarFijosHGSS, buscarDadosHGSS, buscarSueloHGSS, buscarRegalosHGSS, buscarTablasHGSS, posicionFosiles } from './hgssFijos.js'
 import { buscarVagantesDS } from './codigoDS.js'
 import { buscarGastoMTDS } from './mtDS.js'
+import { buscarOlvidarMODS } from './olvidarMO.js'
 import { buscarVariocolorDS } from './variocolorDS.js'
 import { buscarTextoDS } from './textoInstantaneoDS.js'
 import { buscarMochilaInicialDS } from './mochilaDS.js'
@@ -325,6 +326,7 @@ export function analizarHGSS(nds, datos, idioma) {
     mt: codigo9.mt || null,
     variocolor: copia9 ? buscarVariocolorDS(copia9) : null,
     mtInfinitas: copia9 ? buscarGastoMTDS(copia9) : null,
+    olvidarMO: copia9 ? buscarOlvidarMODS(copia9, nds, buscarGastoMTDS(copia9), descomprimirBLZ) : null,
     mochila,
     vagantes,
     nombresInicial: null,

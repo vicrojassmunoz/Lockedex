@@ -37,6 +37,8 @@ import { elegirMoveset, topeDeMedallas } from './mejorMoveset.js'
 import { buscarVariocolorDS, aplicarVariocolorDS } from './variocolorDS.js'
 import { buscarTextoDS, aplicarTextoInstantaneoDS } from './textoInstantaneoDS.js'
 import { buscarGastoMTDS, aplicarMTInfinitasDS } from './mtDS.js'
+import { buscarOlvidarMODS, aplicarOlvidarMODS } from './olvidarMO.js'
+import { descomprimirBLZ } from './blz.js'
 import { HUECOS_VAGANTES, buscarVagantesDS, aplicarVagantesDS, buscarNombresInicialDS, aplicarNombresInicialDS, buscarDemoDS, aplicarDemoDS, buscarCuevaVerazDS, marcarVistosDS, enseniarAntesDS } from './codigoDS.js'
 import { buscarMochilaInicialDS, aplicarMochilaInicialDS, OBJETOS_MOCHILA_DS } from './mochilaDS.js'
 import { actualizarMovimientosDS, RUTA_WAZA } from './movimientosDS.js'
@@ -611,6 +613,7 @@ export const analizarDS = (datosRom, datos = {}) => {
   }
   const variocolor = buscar(() => buscarVariocolorDS(nds, { guiones: idGuiones }))
   const mtInfinitas = buscar(() => buscarGastoMTDS(nds, { guiones: idGuiones }))
+  const olvidarMO = buscar(() => buscarOlvidarMODS(nds, nds, mtInfinitas, descomprimirBLZ))
   // Mochila inicial: los objetos llegan con las deportivas de la madre, en Pueblo Hojas (mochilaDS.js)
   const mochila = buscar(() => buscarMochilaInicialDS(nds, { guiones: idGuiones ?? null }))
   let movsHuevo = null
@@ -643,6 +646,7 @@ export const analizarDS = (datosRom, datos = {}) => {
     mt,
     variocolor,
     mtInfinitas,
+    olvidarMO,
     mochila,
     vagantes,
     nombresInicial,
@@ -880,6 +884,13 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     } catch {
       avisos.push(tx('No encuentro en esta ROM dónde se gastan las MT: se gastarán como siempre.', 'Cannot find where TMs are used up in this ROM: they will be used up as usual.'))
     }
+  }
+  // Olvidar MO (olvidarMO.js): dos llamadas, en el ARM9 o en un overlay
+  if (mej.olvidarMO) {
+    if (an.olvidarMO) {
+      arm9.push(...aplicarOlvidarMODS(nds, an.olvidarMO, cambiados))
+      mejorasHechas.olvidarMO = true
+    } else avisos.push(tx('No encuentro en esta ROM dónde se impide olvidar las MO: no se podrán olvidar.', 'Cannot find where forgetting HMs is blocked in this ROM: HMs cannot be forgotten.'))
   }
   // Texto instantáneo: reescribe en su sitio la tarea que pinta el texto (textoInstantaneoDS.js, solo ARM9)
   if (mej.textoInstantaneo) {
@@ -2118,6 +2129,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
 // da las dos de «objetos» (en DS van a la mochila al empezar, no al PC)
 export const mejorasDisponiblesDS = (an) => ({
   mtInfinitas: !!an?.mtInfinitas,
+  olvidarMO: !!an?.olvidarMO,
   pcObjetos: !!an?.mochila,
   pcCaramelos: !!an?.mochila,
   recordador: !!an?.mochila,
@@ -2187,6 +2199,7 @@ export const registroEnTextoDS = (r, nombre = (a) => a, nombreZona = (z) => z, n
   if (r.mejoras && Object.keys(r.mejoras).length) {
     const NOMBRES = {
       mtInfinitas: tx('MT infinitas', 'infinite TMs'),
+      olvidarMO: tx('las MO se pueden olvidar', 'HMs can be forgotten'),
       pcObjetos: tx('999 Repelentes Máximos y 999 Veloz Balls en la mochila al empezar', '999 Max Repels and 999 Quick Balls in the bag at the start'),
       pcCaramelos: tx('999 Caramelos Raros en la mochila al empezar', '999 Rare Candies in the bag at the start'),
       recordador: tx('Escamas Corazón para el recordador de movimientos', 'Heart Scales for the move reminder'),
