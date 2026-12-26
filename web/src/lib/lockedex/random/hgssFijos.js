@@ -123,14 +123,32 @@ export function buscarSueloHGSS(guiones) {
   return out.length > 200 ? out : null
 }
 
-// Lo que dan los personajes: «SetVar 0x8004, objeto; SetVar 0x8005, cantidad; CallStd dar (2033) u obtener (2008)»
+// Lo que dan los personajes: «SetVar 0x8004, objeto; SetVar 0x8005, cantidad» y CallStd dar (2033) u obtener (2008).
+// Unos lo dan a continuación; la mayoría mira antes si cabe («HasSpaceForItem», 127; «Compare», 17; «GoToIf», 28, que
+// salta si no cabe o, al revés, si sí), así que se sigue el guion hasta la entrega. Los canjes de fichas o puntos usan
+// otras órdenes y no entran (pret/pokeheartgold, files/fielddata/script/scr_seq)
+const s32 = (b, o) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)
+function acabaDando(b, o) {
+  for (let paso = 0; paso < 8 && o >= 0 && o + 4 <= b.length; paso++) {
+    const orden = u16(b, o)
+    if (orden === 20) return [2033, 2008].includes(u16(b, o + 2))
+    if (orden === 22) o += 6 + s32(b, o + 2)
+    else if (orden === 127 && u16(b, o + 2) === 0x8004) o += 8
+    else if (orden === 17) o += 6
+    else if (orden === 28) o += 7 + (b[o + 2] === 5 ? s32(b, o + 3) : 0)
+    else return false
+  }
+  return false
+}
+
 export function buscarRegalosHGSS(guiones, sinTocar) {
   const out = []
   guiones.archivos.forEach((b, guion) => {
     for (let o = 0; o + 16 <= b.length; o++)
-      if (u16(b, o) === 41 && u16(b, o + 2) === 0x8004 && u16(b, o + 6) === 41 && u16(b, o + 8) === 0x8005 && u16(b, o + 12) === 20 && [2033, 2008].includes(u16(b, o + 14))) {
+      if (u16(b, o) === 41 && u16(b, o + 2) === 0x8004 && u16(b, o + 6) === 41 && u16(b, o + 8) === 0x8005 && acabaDando(b, o + 12)) {
         const objeto = u16(b, o + 4)
-        if (objeto < 0x4000 && !sinTocar(objeto)) out.push({ guion, o: o + 4 })
+        // «trasMochila»: los que antes se escapaban; se reparten aparte para no cambiar los demás con la misma semilla
+        if (objeto < 0x4000 && !sinTocar(objeto)) out.push({ guion, o: o + 4, ...(u16(b, o + 12) === 20 ? {} : { trasMochila: true }) })
       }
   })
   return out.length ? out : null

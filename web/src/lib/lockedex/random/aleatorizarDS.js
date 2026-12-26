@@ -1559,37 +1559,42 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
     })
     // los que te dan los personajes
     if (ajustes.objetosSuelo.regalos && an.regalos) {
-      const ant = an.regalos.map((x) => u16(guiones.archivos[x.guion], x.o))
-      // al mezclar se barajan las posiciones (las mismas tiradas), para saber de dónde viene cada número
-      const de = ajustes.objetosSuelo.modo === 'mezclar' ? azar2.barajar(ant.map((_, k) => k)) : null
-      const nue = de ? de.map((k) => ant[k]) : ant.map(() => azar2.elegir(buenos))
-      // Lo del Subsuelo (ajeno) gasta su tirada como antes, para que el resto salga igual, pero no se escribe. Las MT,
-      // las balls y la Master Ball se deciden aparte, con su propio azar; al mezclar, lo demás se mezcla entre sí
-      const esBall = (i) => BALLS_DE_REGALO_DS.includes(i)
-      const conClase = (i) => ES_MT_DS(i) || esBall(i) || i === MASTER_BALL_DS
-      const normal = (k) => !an.regalos[k].ajeno && !conClase(ant[k])
-      const mezcla = de ? de.filter(normal).map((k) => ant[k]) : null
-      const azarC = crearAzar(`${ajustes.semilla}|regalos-clase`)
-      const dadas = new Set()
-      an.regalos.forEach((x, k) => {
-        const b = guiones.archivos[x.guion]
-        let n = nue[k]
-        if (MALOS_DS.has(datos.objetosGen4?.[n])) n = azar2.elegir(buenos)
-        if (x.ajeno) return
-        const era = ant[k]
-        if (era === MASTER_BALL_DS) n = era
-        else if (esBall(era)) n = azarC.elegir(buenos.filter((i) => !ES_MT_DS(i))) // una ball de regalo pasa a otro objeto útil
-        else if (ES_MT_DS(era)) {
-          n = azarC.elegir(Array.from({ length: NUM_MT_DS }, (_, j) => 328 + j).filter((i) => i !== era && !dadas.has(i)))
-          dadas.add(n)
-        } else if (mezcla) {
-          n = mezcla.shift()
-          if (MALOS_DS.has(datos.objetosGen4?.[n])) n = azarC.elegir(buenos)
-        }
-        pon16(b, x.o, n)
-        if (ES_MT_DS(n)) pon16(b, x.o + 6, 1)
-        registroSuelo.push([ant[k], n])
-      })
+      const dadas = new Set() // las MT ya repartidas, para no dar dos veces la misma
+      const repartir = (lista, azarR, azarC) => {
+        const ant = lista.map((x) => u16(guiones.archivos[x.guion], x.o))
+        // al mezclar se barajan las posiciones (las mismas tiradas), para saber de dónde viene cada número
+        const de = ajustes.objetosSuelo.modo === 'mezclar' ? azarR.barajar(ant.map((_, k) => k)) : null
+        const nue = de ? de.map((k) => ant[k]) : ant.map(() => azarR.elegir(buenos))
+        // Lo del Subsuelo (ajeno) gasta su tirada como antes, para que el resto salga igual, pero no se escribe. Las MT,
+        // las balls y la Master Ball se deciden aparte, con su propio azar; al mezclar, lo demás se mezcla entre sí
+        const esBall = (i) => BALLS_DE_REGALO_DS.includes(i)
+        const conClase = (i) => ES_MT_DS(i) || esBall(i) || i === MASTER_BALL_DS
+        const normal = (k) => !lista[k].ajeno && !conClase(ant[k])
+        const mezcla = de ? de.filter(normal).map((k) => ant[k]) : null
+        lista.forEach((x, k) => {
+          const b = guiones.archivos[x.guion]
+          let n = nue[k]
+          if (MALOS_DS.has(datos.objetosGen4?.[n])) n = azarR.elegir(buenos)
+          if (x.ajeno) return
+          const era = ant[k]
+          if (era === MASTER_BALL_DS) n = era
+          else if (esBall(era)) n = azarC.elegir(buenos.filter((i) => !ES_MT_DS(i))) // una ball de regalo pasa a otro objeto útil
+          else if (ES_MT_DS(era)) {
+            n = azarC.elegir(Array.from({ length: NUM_MT_DS }, (_, j) => 328 + j).filter((i) => i !== era && !dadas.has(i)))
+            dadas.add(n)
+          } else if (mezcla) {
+            n = mezcla.shift()
+            if (MALOS_DS.has(datos.objetosGen4?.[n])) n = azarC.elegir(buenos)
+          }
+          pon16(b, x.o, n)
+          if (ES_MT_DS(n)) pon16(b, x.o + 6, 1)
+          registroSuelo.push([ant[k], n])
+        })
+      }
+      repartir(an.regalos.filter((x) => !x.trasMochila), azar2, crearAzar(`${ajustes.semilla}|regalos-clase`))
+      // los de HGSS que miran antes la mochila, con su propio azar
+      const tarde = crearAzar(`${ajustes.semilla}|regalos-mochila`)
+      repartir(an.regalos.filter((x) => x.trasMochila), tarde, tarde)
     }
     cambiados.set(an.guiones, escribirNARC(guiones))
   }
