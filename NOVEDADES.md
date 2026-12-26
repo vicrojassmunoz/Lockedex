@@ -1,3 +1,7 @@
+## Novedades de la 1.69.1
+
+- **Niveles de los jefes, en un solo sitio:** ya no se piden en «Reglas». Se ajustan en «Personalizar» (bloque «Dificultad») y la run lo coge de ahí. Si en una partida los tenías puestos a mano, siguen saliendo para que puedas quitarlos.
+
 ## Novedades de la 1.69.0
 
 - **Ruleta por medalla:** nueva regla (en «Reglas», apartado Variantes). Cada vez que vences a un líder de gimnasio sale un premio y la app lo escribe en tu partida: un objeto competitivo o una MT a elegir, un huevo, cambiar la naturaleza o la habilidad, un movimiento huevo, dos IV perfectos, volver variocolor, revivir a un caído o un huevo legendario. Revivir así no gasta vida. **Qué tienes que hacer:** activar la regla y tener el .sav vinculado; antes de cobrar, guarda en el juego, y después carga desde la partida guardada (no desde un estado rápido). Las medallas que ya tenías no cuentan.

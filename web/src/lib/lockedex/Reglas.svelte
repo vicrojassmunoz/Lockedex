@@ -19,7 +19,10 @@
   export let ocultas = []
   const DE_LA_ROM = ['entrenadoresAleatorios', 'nivelesJefes', 'datosAleatorios']
   // (la ROM de Lockedex manda: los niveles y «Evolucionar sin intercambiar» se leen de sus ajustes, ver leerReglas)
-  $: sinPedir = borrador ? ocultas : !id ? [] : leerRandom(id) ? [...DE_LA_ROM, ...(leerRandom(id)?.ajustes?.evoluciones?.imposibles ? ['evoIntercambio'] : [])] : leerMejoras(id)?.dificultad || leerMejoras(id)?.mejoras?.dificultad ? ['nivelesJefes'] : []
+  $: deLaRun = borrador ? ocultas : !id ? [] : leerRandom(id) ? [...DE_LA_ROM, ...(leerRandom(id)?.ajustes?.evoluciones?.imposibles ? ['evoIntercambio'] : [])] : leerMejoras(id)?.dificultad || leerMejoras(id)?.mejoras?.dificultad ? ['nivelesJefes'] : []
+  // «Niveles de los jefes» se ajusta en «Personalizar» (bloque «Dificultad») y la run lo lee de su ROM: aquí no se
+  // vuelve a pedir. Solo sale en una run sin ROM de Lockedex que ya lo tenía puesto a mano, para poder quitarlo
+  $: sinPedir = +reglas.nivelesJefes ? deLaRun : [...deLaRun, 'nivelesJefes']
 
   const dispatch = createEventDispatcher()
   const es = idioma() === 'es'
