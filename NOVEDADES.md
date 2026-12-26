@@ -1,5 +1,6 @@
 ## Novedades de la 1.69.1
 
+- **Se acabaron los legendarios de regalo en los jefes:** los «Pokémon de más» ya nunca son legendarios, y son un pelín más fuertes que los que ya lleva ese entrenador (del tipo del líder cuando lo tiene). En todos los juegos con Randomizer. **Qué tienes que hacer:** crear la ROM de nuevo con «Usar su semilla» y seguir con tu partida: solo cambian esos añadidos; el resto sale igual.
 - **Niveles de los jefes, en un solo sitio:** ya no se piden en «Reglas». Se ajustan en «Personalizar» (bloque «Dificultad») y la run lo coge de ahí. Si en una partida los tenías puestos a mano, siguen saliendo para que puedas quitarlos.
 
 ## Novedades de la 1.69.0

@@ -29,7 +29,7 @@
 // va comprimido). Lo que sale del código (los que vagan, el inicial que nombran rival y compañero y el Bidoof de la
 // demostración de captura) está en codigoDS.js.
 import { crearAzar } from './azar.js'
-import { ordenDelRival, especieDelRival, otraQueNoSea, sinInicialRepetido, trianguloDeTipos, sinRepetirAlRival, exigirDatos, completarAjustes, sinAleatorizar, hayDificultad } from './aleatorizar.js'
+import { ordenDelRival, especieDelRival, otraQueNoSea, sinInicialRepetido, trianguloDeTipos, sinRepetirAlRival, cambiarRefuerzos, candidatosRefuerzo, exigirDatos, completarAjustes, sinAleatorizar, hayDificultad } from './aleatorizar.js'
 import { t as tx } from '../idioma.js'
 import { leerNDS, escribirNDS, leerNARC, escribirNARC } from './nds.js'
 import { leerTextos, escribirTextos, cambiarNombres } from './textoDS.js'
@@ -1895,6 +1895,34 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         if (firma) gemelosEquipo.set(firma, { bytes: out, tipo, miembros: e.miembros.map((m) => ({ ...m })) })
         trdataCambiado = cambiaAlguno = true
       }
+      // los Pokémon de más. Con azar de la firma en Lucas y Maya, para que sigan llevando el mismo equipo
+      const refuerzo = {
+        equipo: e.miembros,
+        desde: antes.length,
+        destino,
+        tema,
+        tiposDe: (i) => base[i].tipos,
+        total: TOTAL,
+        legendario,
+        // de una etapa que cuadre con su nivel (nada de un Glalie al Nv. 10) y sin una evolución pendiente a ese nivel
+        vale: (x, k) => {
+          const nivel = e.miembros[k].nivel
+          return etapa(x) <= (nivel < 20 ? 1 : nivel < 36 ? 2 : 3) && (!cfg.evoNivel || evoPorNivel(x, nivel, `${e.i}|extra${k}`, tema) === x) && !(evolucionados && nivel >= evolucionados && hijos[x].length)
+        }
+      }
+      if (e.miembros.length > antes.length) {
+        const huecos = cambiarRefuerzos({
+          ...refuerzo,
+          azar: crearAzar(`${ajustes.semilla}|refuerzo|${firma ?? e.i}`),
+          objetosDe: (esp) => (cfg.objetosClase === 'bayas' ? bayas : combate.filter((o) => objetoCuadra(datos.objetosGen4[o], base[esp].stats))),
+          objetoDeTipo: (x) => idObjeto.get(OBJETO_DE_TIPO_DS[nombreTipo(x)])
+        })
+        if (huecos.length) {
+          for (const k of huecos) if (e.miembros[k].movs) e.miembros[k].movs = movimientosA(e.miembros[k].esp, e.miembros[k].nivel)
+          montarEquipo(e, d.trdata.archivos[e.i][0])
+          cambiaAlguno = true
+        }
+      }
       // el rival se queda el inicial que gana al tuyo
       if (inicialesTirada) {
         const puestas = new Set()
@@ -1943,15 +1971,14 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
             sorteado: (k) => modo !== 'mantener' || k >= antes.length,
             candidatas: (k) => {
               const nivel = e.miembros[k].nivel
-              const extra = k >= antes.length
-              // el Pokémon de más, de una etapa que cuadre con su nivel
-              let lista = extra ? destino.filter((x) => etapa(x) <= (nivel < 20 ? 1 : nivel < 36 ? 2 : 3)) : destino
+              if (k >= antes.length) return candidatosRefuerzo({ ...refuerzo, k })
+              let lista = destino
               if (tema !== null) {
                 const delTipo = lista.filter((x) => base[x].tipos.includes(tema))
                 if (delTipo.length) lista = delTipo
               }
-              if (!extra && mismaEtapa) lista = deSuEtapa(antes[k].esp, lista)
-              if (!extra && modo === 'fuerza') lista = parecidas(antes[k].esp, lista)
+              if (mismaEtapa) lista = deSuEtapa(antes[k].esp, lista)
+              if (modo === 'fuerza') lista = parecidas(antes[k].esp, lista)
               const alNivel = (l) => (cfg.evoNivel ? l.map((x) => evoPorNivel(x, nivel, `${e.i}|${k}|cand`, tema)) : l)
               if (!evolucionados || nivel < evolucionados) return alNivel(lista)
               return alNivel(lista.map((x) => especieDelRival({ semilla: ajustes.semilla, inicial: x, pasos: 0, evolucionar: true, tema, hijos, tiposDe: (i) => base[i].tipos })))

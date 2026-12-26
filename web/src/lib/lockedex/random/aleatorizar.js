@@ -220,6 +220,54 @@ export const sinInicialRepetido = (elegidas, porTipo, semilla) => {
   return out
 }
 
+/**
+ * De dónde salen los Pokémon de más de un entrenador: nunca legendarios (no evolucionan y colaban como «primera etapa»
+ * hasta en el primer gimnasio) y un pelín mejores que lo que ya lleva: entre la media del total de sus estadísticas
+ * base y un 15 % más (si salen menos de 5, los 8 que más se acerquen). Con tema, de ese tipo.
+ *   equipo[0…desde−1]: los suyos · destino: especies posibles · vale(x, k): las que cuadran con su nivel
+ */
+export const candidatosRefuerzo = ({ equipo, desde, k, destino, tema, tiposDe, total, legendario, vale }) => {
+  const suyos = equipo.slice(0, desde).map((m) => m.esp)
+  const normales = suyos.filter((x) => !legendario(x))
+  const referencia = normales.length ? normales : suyos
+  const media = referencia.reduce((s, x) => s + total(x), 0) / referencia.length
+  const yaEstan = new Set(equipo.filter((_, j) => j !== k && j < Math.max(k, desde)).map((x) => x.esp))
+  const sinLeyenda = destino.filter((x) => !legendario(x) && !yaEstan.has(x))
+  let lista = sinLeyenda.filter((x) => vale(x, k))
+  if (!lista.length) lista = sinLeyenda
+  if (tema !== null) {
+    const delTipo = lista.filter((x) => tiposDe(x).includes(tema))
+    if (delTipo.length) lista = delTipo
+  }
+  const justos = lista.filter((x) => total(x) >= media && total(x) <= media * 1.15)
+  if (justos.length >= 5) return justos
+  return [...lista].sort((x, y) => Math.abs(total(x) - media * 1.07) - Math.abs(total(y) - media * 1.07)).slice(0, 8)
+}
+
+// El motor sortea los Pokémon de más como siempre y aquí se sustituyen, con un azar propio: así, con la misma semilla,
+// el resto de la ROM sale igual que antes. Cambia equipo[desde…] en su sitio y devuelve esos huecos
+export const cambiarRefuerzos = ({ azar, objetosDe, objetoDeTipo, ...de }) => {
+  const { equipo, desde, tiposDe } = de
+  const huecos = []
+  for (let k = desde; k < equipo.length; k++) {
+    const m = equipo[k]
+    const lista = candidatosRefuerzo({ ...de, k })
+    if (!lista.length) continue
+    const viejo = m.esp
+    m.esp = azar.elegir(lista)
+    huecos.push(k)
+    // el objeto, que le siga cuadrando: el de su tipo, por el del nuevo; uno que ya no le vale, por otro
+    if (!m.objeto) continue
+    if (tiposDe(viejo).some((x) => objetoDeTipo(x) === m.objeto)) m.objeto = objetoDeTipo(tiposDe(m.esp)[0]) || m.objeto
+    else if (!objetosDe(m.esp).includes(m.objeto)) {
+      const usados = new Set(equipo.map((x) => x.objeto))
+      const libres = objetosDe(m.esp).filter((o) => !usados.has(o))
+      if (libres.length) m.objeto = azar.elegir(libres)
+    }
+  }
+  return huecos
+}
+
 // Al rival se le pone su inicial después de sortear el equipo, así que un compañero (o el Pokémon de más) puede
 // quedar con la misma especie o el mismo objeto que él. Solo se cambia a ese compañero, con un azar propio.
 //   equipo: [{ esp, objeto }] ya corregido (se cambia en su sitio) · rivales: los huecos del inicial · puestas y
@@ -1146,6 +1194,31 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
           m.movs.forEach((id, j) => pon16(b, m.oMovs + j * 2, id))
         }
       })
+      // los Pokémon de más (el gemelo ya los copia cambiados)
+      const refuerzo = {
+        equipo: e.miembros,
+        desde: tamOriginal[e.i],
+        destino,
+        tema,
+        tiposDe: (i) => base[i].tipos,
+        total: (i) => TOTAL(base[i]),
+        legendario,
+        vale: (x, k) => (!cfg.evoNivel || evoPorNivel(x, e.miembros[k].nivel, `${e.i}|${k}`, tema) === x) && !(evolucionados && e.miembros[k].nivel >= evolucionados && hijos[x].length)
+      }
+      if (!gemelo && e.miembros.length > tamOriginal[e.i])
+        cambiarRefuerzos({
+          ...refuerzo,
+          azar: crearAzar(`${ajustes.semilla}|refuerzo|${e.i}`),
+          objetosDe: (esp) => (cfg.objetosClase === 'bayas' ? OBJETOS_BAYAS : OBJETOS_COMBATE.filter((o) => o !== CINTA_ELECCION || base[esp].stats[1] >= base[esp].stats[4])),
+          objetoDeTipo: (x) => OBJETO_DE_TIPO[nombreTipo(x)]
+        }).forEach((k) => {
+          const m = e.miembros[k]
+          pon16(b, m.o + 4, m.esp)
+          if (e.flags & 2) pon16(b, m.o + 6, m.objeto || 0)
+          if (m.oMovs === null) return
+          m.movs = movimientosA(m.esp, m.nivel)
+          m.movs.forEach((id, j) => pon16(b, m.oMovs + j * 2, id))
+        })
       // el rival se queda el inicial que gana al tuyo (el gemelo ya lo copia hecho)
       if (inicialesTirada && !gemelo && rivalInicial && esImportante(e)) {
         const rivales = new Set()
@@ -1183,13 +1256,14 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
             objetosPuestos,
             sorteado: (k) => modo !== 'mantener' || k >= tamOriginal[e.i],
             candidatas: (k) => {
+              if (k >= tamOriginal[e.i]) return candidatosRefuerzo({ ...refuerzo, k })
               let lista = destino
               if (tema !== null) {
                 const delTipo = destino.filter((x) => base[x].tipos.includes(tema))
                 if (delTipo.length) lista = delTipo
               }
               if (mismaEtapa) lista = deSuEtapa(antes[k], lista)
-              if (modo === 'fuerza' || (modo === 'mantener' && k >= tamOriginal[e.i])) lista = parecidas(antes[k], lista)
+              if (modo === 'fuerza') lista = parecidas(antes[k], lista)
               const alNivel = (l) => (cfg.evoNivel ? l.map((x) => evoPorNivel(x, e.miembros[k].nivel, `${e.i}|${k}|cand`, tema)) : l)
               if (!evolucionados || e.miembros[k].nivel < evolucionados) return alNivel(lista)
               return alNivel(lista.map((x) => especieDelRival({ semilla: ajustes.semilla, inicial: x, pasos: 0, evolucionar: true, tema, hijos, tiposDe: (i) => base[i].tipos })))
