@@ -26,6 +26,7 @@ import {
 } from './constantes.js'
 import { t } from '../idioma.js'
 import { buscarTextoGradual, buscarTextoGradualRS } from './textoInstantaneo.js'
+import { buscarListaMO } from './olvidarMO.js'
 import { buscarMochila999 } from './mochila999.js'
 import { buscarDivision } from './fisicoEspecial.js'
 
@@ -834,6 +835,7 @@ export const analizarRom = (b) => {
     gastoMT: juego.familia === 'frlg' ? buscarGastoMT(b) : juego.familia === 'e' || juego.familia === 'rs' ? buscarGastoMT(b, 1) : null,
     textoGradual: juego.familia === 'frlg' || juego.familia === 'e' ? buscarTextoGradual(b) : juego.familia === 'rs' ? buscarTextoGradualRS(b) : null,
     mochila999: buscarMochila999(b, juego.familia),
+    listaMO: ['frlg', 'e', 'rs'].includes(juego.familia) ? buscarListaMO(b) : null,
     variocolor: juego.familia === 'frlg' || juego.familia === 'e' || juego.familia === 'rs' ? buscarVariocolor(b) : null,
     movsHuevo: buscarMovsHuevo(b),
     tablaMovs: buscarTablaMovs(b),

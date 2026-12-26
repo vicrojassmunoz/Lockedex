@@ -32,7 +32,8 @@ const CATEGORIAS = [
   'MT infinitas',
   'objetos del PC (mejora)',
   'texto instantáneo',
-  '999 en la mochila'
+  '999 en la mochila',
+  'olvidar MO'
 ]
 const C = Object.fromEntries(CATEGORIAS.map((c, i) => [c, i]))
 // los que salen de buscar patrones de guion por toda la ROM: si alguno no era de verdad, rompe algo
@@ -94,6 +95,7 @@ export const diagnosticarRom = ({ original, aleatoria, registro, datos }) => {
   for (const x of a.evoNacional || []) marcar(x.o - 1, 2, C['evolución sin Pokédex Nacional'])
   for (const o of a.gastoMT || []) marcar(o, 4, C['MT infinitas'])
   for (const o of a.variocolor || []) marcar(o, 4, C['texto instantáneo'])
+  if (a.listaMO !== null && a.listaMO !== undefined) marcar(a.listaMO, 2, C['olvidar MO'])
   if (a.textoGradual) marcar(a.textoGradual.o, a.textoGradual.n, C['texto instantáneo'])
   for (const [o, bytes] of a.mochila999 || []) marcar(o, bytes.length, C['999 en la mochila'])
   if (a.objetoPC && a.libre) {

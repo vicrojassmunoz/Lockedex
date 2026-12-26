@@ -144,6 +144,7 @@
   // (reactivo: en DS los objetos de inicio van a la mochila)
   $: NOMBRE_MEJORA = {
     mtInfinitas: ['MT infinitas', 'infinite TMs'],
+    olvidarMO: ['olvidar MO', 'forgettable HMs'],
     pcObjetos: esDS ? ['Repelentes y Veloz Balls en la mochila', 'Repels and Quick Balls in the bag'] : ['Repelentes y Ultra Balls en el PC', 'Repels and Ultra Balls in the PC'],
     pcCaramelos: esDS ? ['Caramelos Raros en la mochila', 'Rare Candies in the bag'] : ['Caramelos Raros en el PC', 'Rare Candies in the PC'],
     recordador: ['recordador de movimientos gratis', 'free move reminder'],
@@ -991,6 +992,12 @@
             bind:value={ajustes.mejoras.mtInfinitas}
             disabled={!hayMejoras.mtInfinitas}
             ayuda={hayMejoras.mtInfinitas ? t('Enseñar una MT no la gasta, como desde Blanco y Negro. Venderla o tirarla sí la quita.', 'Teaching a TM does not use it up, as since Black and White. Selling or tossing it still removes it.') : noDisponible} />
+          <Opcion
+            etiqueta={t('Olvidar MO', 'Forget HMs')}
+            opciones={SI_NO}
+            bind:value={ajustes.mejoras.olvidarMO}
+            disabled={!hayMejoras.olvidarMO}
+            ayuda={hayMejoras.olvidarMO ? t('Las MO se olvidan como cualquier movimiento. Siguen haciendo falta para avanzar: se pueden volver a enseñar desde la mochila.', 'HMs can be forgotten like any move. You still need them to progress: teach them again from your bag.') : noDisponible} />
           <Opcion
             etiqueta={esDS ? t('Repelentes y bolas en la mochila', 'Repels and balls in the bag') : t('Repelentes y bolas en el PC', 'Repels and balls in the PC')}
             opciones={SI_NO}

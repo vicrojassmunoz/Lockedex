@@ -74,6 +74,7 @@ import {
 } from './constantes.js'
 import { leerBase, leerEvoluciones, leerAprendizaje, leerEntrenadores, leerEntrenador, pon16, pon32, u16, u32, BASE_ROM, TAM_OBJETO, buscarTodas } from './rom.js'
 import { rutinaNueva } from './textoInstantaneo.js'
+import { ponerOlvidarMO } from './olvidarMO.js'
 import { aplicarDivision, TAM_RUTINA } from './fisicoEspecial.js'
 import { elegirMoveset, topeDeMedallas } from './mejorMoveset.js'
 
@@ -163,7 +164,7 @@ export const AJUSTES_POR_DEFECTO = {
   capturas: { modo: 'mantener', legendarios: false },
   estaticos: { modo: 'azar', legendarios: true, vagantes: false },
   // Mejoras de comodidad: no aleatorizan nada ni tiran del azar
-  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false, mochila999: false, recordador: false, variocolores: 0, movimientos: 0, fisicoEspecial: false }
+  mejoras: { mtInfinitas: false, pcObjetos: false, pcCaramelos: false, textoInstantaneo: false, mochila999: false, recordador: false, variocolores: 0, movimientos: 0, fisicoEspecial: false, olvidarMO: false }
 }
 
 // El rival coge el inicial del hueco siguiente al tuyo, y en el juego original ese le gana al tuyo (pret:
@@ -377,7 +378,7 @@ export const mejorasDisponibles = (analisis) => {
   // (la tabla del PC es igual en toda la 3.ª gen; en Rubí y Zafiro, como en Esmeralda: el gasto de MT y el variocolor
   // salen con el mismo código compilado; el texto instantáneo tiene su propia firma, porque su motor de texto es otro)
   const pc = !!(['frlg', 'e', 'rs'].includes(analisis?.juego?.familia) && analisis.objetoPC && analisis.libre)
-  return { mtInfinitas: !!analisis?.gastoMT, pcObjetos: pc, pcCaramelos: pc, recordador: pc, textoInstantaneo: !!analisis?.textoGradual, mochila999: !!analisis?.mochila999, variocolores: !!analisis?.variocolor, movimientos: analisis?.tablaMovs !== null && analisis?.tablaMovs !== undefined, fisicoEspecial: !!(analisis?.division && analisis.libre) }
+  return { mtInfinitas: !!analisis?.gastoMT, olvidarMO: analisis?.listaMO !== null && analisis?.listaMO !== undefined, pcObjetos: pc, pcCaramelos: pc, recordador: pc, textoInstantaneo: !!analisis?.textoGradual, mochila999: !!analisis?.mochila999, variocolores: !!analisis?.variocolor, movimientos: analisis?.tablaMovs !== null && analisis?.tablaMovs !== undefined, fisicoEspecial: !!(analisis?.division && analisis.libre) }
 }
 
 // La tabla del PC no tiene sitio para más: se escribe otra y se cambia la dirección que usa el juego. Se conserva
@@ -454,6 +455,12 @@ export const aplicarMejoras = (b, analisis, mejoras = {}, datos = null) => {
       for (const o of analisis.gastoMT) b.set([0xc0, 0x46, 0xc0, 0x46], o)
       hechas.mtInfinitas = true
     } else avisos.push(tx('No encuentro en esta ROM dónde se gastan las MT: se gastarán como siempre.', 'Cannot find where TMs are used up in this ROM: they will be used up as usual.'))
+  }
+  if (mejoras.olvidarMO) {
+    if (analisis.listaMO !== null && analisis.listaMO !== undefined) {
+      ponerOlvidarMO(b, analisis.listaMO)
+      hechas.olvidarMO = true
+    } else avisos.push(tx('No encuentro en esta ROM la lista de MO: no se podrán olvidar.', 'Cannot find the HM list in this ROM: HMs cannot be forgotten.'))
   }
   const nivelVario = Math.max(0, Math.min(NIVELES_VARIOCOLOR, Math.round(+mejoras.variocolores || 0)))
   if (nivelVario) {
@@ -1805,7 +1812,7 @@ const texto = (bytes, tabla) => {
   return s.trim()
 }
 
-const NOMBRES_MEJORAS = { mtInfinitas: ['MT infinitas', 'infinite TMs'], pcObjetos: ['999 Repelentes Máximos y 999 Ultra Balls en el PC', '999 Max Repels and 999 Ultra Balls in the PC'], pcCaramelos: ['999 Caramelos Raros en el PC', '999 Rare Candies in the PC'], recordador: ['objetos para el recordador de movimientos', 'items for the move reminder'], textoInstantaneo: ['texto instantáneo', 'instant text'], mochila999: ['999 objetos por hueco en la mochila', '999 items per bag slot'], variocolores: ['más variocolores', 'more shinies'], movimientos: ['movimientos actualizados', 'updated moves'], fisicoEspecial: ['físico/especial por movimiento', 'physical/special per move'] }
+const NOMBRES_MEJORAS = { mtInfinitas: ['MT infinitas', 'infinite TMs'], olvidarMO: ['las MO se pueden olvidar', 'HMs can be forgotten'], pcObjetos: ['999 Repelentes Máximos y 999 Ultra Balls en el PC', '999 Max Repels and 999 Ultra Balls in the PC'], pcCaramelos: ['999 Caramelos Raros en el PC', '999 Rare Candies in the PC'], recordador: ['objetos para el recordador de movimientos', 'items for the move reminder'], textoInstantaneo: ['texto instantáneo', 'instant text'], mochila999: ['999 objetos por hueco en la mochila', '999 items per bag slot'], variocolores: ['más variocolores', 'more shinies'], movimientos: ['movimientos actualizados', 'updated moves'], fisicoEspecial: ['físico/especial por movimiento', 'physical/special per move'] }
 
 // Registro en texto, para guardarlo junto a la ROM
 export const registroEnTexto = (r, nombre = (a) => a, nombreMapa = (m) => m, nombreMov = (id) => `#${id}`) => {
