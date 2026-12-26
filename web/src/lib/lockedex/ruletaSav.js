@@ -159,5 +159,5 @@ export const darHuevo = async (id, datos, legendario) => {
     r = huevos3.meterHuevos(a.buffer, huevos, { version: huevos3.VERSION_JUEGO[partida.juego] || 4 })
   }
   await escribir(a, r.buffer)
-  return { nombre: lista[0].nombre, caja: r.colocados[0].caja + 1 }
+  return { especie: lista[0].alias, caja: r.colocados[0].caja + 1 }
 }

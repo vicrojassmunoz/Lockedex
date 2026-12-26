@@ -69,3 +69,10 @@ export const leerRuleta = (id) => {
 }
 export const guardarRuleta = (id, e) => localStorage.setItem(clave(id), JSON.stringify(e))
 export const nuevaRuleta = (vistos) => ({ semilla: crypto.getRandomValues(new Uint32Array(1))[0].toString(36), vistos, premios: [], excluidos: [] })
+
+/** Huevos ya cobrados cuyo Pokémon aún no está en la run: [{ medalla, especie | null }], primero los de especie sabida */
+export const huevosPorNacer = (id, datos = {}) =>
+  (leerRuleta(id)?.premios || [])
+    .filter((p) => ['huevo', 'huevoLegendario'].includes(p.premio) && p.hecho && !datos[`Ruleta ${p.medalla}`]?.pokemon)
+    .map((p) => ({ medalla: p.medalla, especie: p.hecho.especie || null }))
+    .sort((a, b) => !a.especie - !b.especie)

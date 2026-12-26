@@ -10,6 +10,8 @@ import { emparejar, emparejarRun, emparejarTodos } from './equipo.js'
 import { leerReglas } from './reglas.js'
 import { leerRandom } from './random/registro.js'
 import { mismoLugar, zonaDeLaLista, lugarDeEncuentro, esHuevoRegalo } from './lugares.js'
+import { huevosPorNacer } from './ruleta.js'
+import { t } from './idioma.js'
 
 const VIVOS = [1, 2, 3, 6]
 // El mismo Pokémon del .sav (las listas guardan copias, así que no vale comparar referencias)
@@ -95,11 +97,26 @@ export const calcularCambiosSav = ({ partida, resumen, sav, pkdx }) => {
   // Capturas que no están en la run, por lugar de captura
   const nombresZonas = (resumen.lugares || []).map((l) => l.name).filter(Boolean)
   const libres = new Set()
+  // huevos cobrados en la ruleta por medalla que aún no están en la run
+  const deRuleta = huevosPorNacer(partida.id, partida.datos || {})
   for (const s of todos) {
     if (usados.has(s) || !s.lugarCaptura) continue
     // nacido de un huevo de la Guardería (los de regalo, como el Riolu de Riley, cuentan donde diga la regla)
     if (+s.nivelCaptura === 0 && s.lugarCaptura && !esHuevoRegalo(s)) {
-      if (info(s.especie)) lista.push({ tipo: 'eclosion', lugar: null, s })
+      // El de la ruleta sí entra en la run (si no, no se podría poner en el equipo): como regalo, en su propia zona.
+      // Los cobrados antes de apuntar la especie valen con cualquiera, salvo en Egglocke (se confundiría con los demás)
+      const i = info(s.especie) ? deRuleta.findIndex((r) => (r.especie ? linea(r.especie) === linea(s.especie) : !egglocke)) : -1
+      if (i >= 0) {
+        const [{ medalla }] = deRuleta.splice(i, 1)
+        const lugar = `Ruleta ${medalla}`
+        lista.push({
+          tipo: 'nuevo',
+          lugar,
+          s,
+          zona: { type: 'custom', name: t('Ruleta', 'Wheel'), id: lugar, index: 1 },
+          parche: { pokemon: info(s.especie).alias, status: 2, nickname: sinMote(s) ? '' : s.mote, nature: s.naturaleza, location: lugar }
+        })
+      } else if (info(s.especie)) lista.push({ tipo: 'eclosion', lugar: null, s })
       continue
     }
     // con el nombre de la zona en la lista de la run («Vermillion City», «One Island»…)
@@ -158,6 +175,10 @@ export const parcheCambiosSav = ({ partida, resumen, sav, cambios, linea }) => {
   }
   const caidos = new Set(cambios.filter((c) => c.tipo === 'caido').map((c) => c.lugar))
   recordarQuienEs({ datos, partida, sav, cambios, linea })
+  // las zonas propias de los que llegan (la ruleta) se añaden a las de la run
+  const zonas = partida.datos?.__custom || []
+  const nuevas = cambios.filter((c) => c.zona && !zonas.some((z) => z.id === c.zona.id)).map((c) => c.zona)
+  if (nuevas.length) datos.__custom = [...zonas, ...nuevas]
   // Quién es cada uno del equipo del emulador en la run: el del cambio si lo hay; si no, el mismo
   // emparejado que usa el resto de Lockedex (cada Pokémon del .sav con una sola entrada de la run)
   const asignados = emparejarRun(sav, { ...(partida.datos || {}), ...datos }, linea)

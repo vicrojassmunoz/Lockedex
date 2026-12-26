@@ -1,3 +1,7 @@
+## Novedades de la 1.69.2
+
+- **El Pokémon de un huevo de la ruleta ya entra en tu run:** antes nacía pero no quedaba apuntado y no se podía poner en el equipo. **Qué tienes que hacer:** que eclosione, guardar en el juego y pulsar «Añadir» en el aviso (o «Recargar .sav»). Entra como regalo, en una zona llamada «Ruleta». Vale también para los huevos que ya habías cobrado (salvo en Egglocke).
+
 ## Novedades de la 1.69.1
 
 - **Se acabaron los legendarios de regalo en los jefes:** los «Pokémon de más» ya nunca son legendarios, y son un pelín más fuertes que los que ya lleva ese entrenador (del tipo del líder cuando lo tiene). En todos los juegos con Randomizer. **Qué tienes que hacer:** crear la ROM de nuevo con «Usar su semilla» y seguir con tu partida: solo cambian esos añadidos; el resto sale igual.

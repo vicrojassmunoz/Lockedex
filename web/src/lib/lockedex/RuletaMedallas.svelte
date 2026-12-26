@@ -153,8 +153,8 @@
   }
   $: revivibles = caidos.filter((c) => c.pv !== undefined && pokemon.some((x) => x.pv === c.pv && x.otid === c.otid))
 
-  const marcarHecho = (p, texto) => {
-    estado = { ...estado, premios: estado.premios.map((x) => (x.medalla === p.medalla ? { ...x, hecho: { texto, fecha: Date.now() } } : x)) }
+  const marcarHecho = (p, texto, mas = {}) => {
+    estado = { ...estado, premios: estado.premios.map((x) => (x.medalla === p.medalla ? { ...x, hecho: { texto, fecha: Date.now(), ...mas } } : x)) }
     guardarRuleta(id, estado)
     abierto = null
     limpiar()
@@ -165,8 +165,10 @@
     ocupado = true
     error = aviso = ''
     try {
-      const texto = await accion()
-      marcarHecho(p, texto)
+      // un texto, o { texto, …lo que haya que recordar del premio }
+      const hecho = await accion()
+      const { texto, ...mas } = typeof hecho === 'string' ? { texto: hecho } : hecho
+      marcarHecho(p, texto, mas)
       aviso = t(
         `¡Hecho! ${texto}. Si el juego está abierto, cárgalo desde la partida guardada (no desde un estado rápido).`,
         `Done! ${texto}. If the game is open, load it from the in-game save (not a save state).`
@@ -187,7 +189,8 @@
       }
       if (p.premio === 'huevo' || p.premio === 'huevoLegendario') {
         const h = await darHuevo(id, extra, p.premio === 'huevoLegendario')
-        return t(`Huevo en la caja ${h.caja}`, `Egg in box ${h.caja}`)
+        const texto = t(`Huevo en la caja ${h.caja} (cuando nazca y guardes, la app te ofrece añadirlo a la run)`, `Egg in box ${h.caja} (once it hatches and you save, the app offers to add it to your run)`)
+        return { texto, especie: h.especie }
       }
       if (p.premio === 'naturaleza') {
         await cambiarPokemon(id, mon, { naturaleza: +valor }, extra)

@@ -77,7 +77,8 @@
     hideRoute = (_) => false
   store.subscribe(
     read((d) => {
-      if (!custom.length && d.__custom?.length) custom = d.__custom
+      // (la sincronización puede añadir zonas propias con la página abierta: las de la ruleta)
+      if (d.__custom && d.__custom.length !== custom.length) custom = d.__custom
       if (!hidden.length && d.__hidden?.length) hidden = d.__hidden
 
       datosRun = d
