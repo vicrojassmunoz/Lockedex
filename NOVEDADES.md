@@ -1,3 +1,7 @@
+## Novedades de la 1.68.2
+
+- **Regalos al azar en HeartGold y SoulSilver:** muchos personajes seguían dando su objeto de siempre (las MT de los líderes, por ejemplo). Ahora también cambian. **Qué tienes que hacer:** crear la ROM de nuevo con «Usar su semilla» y seguir con tu partida: lo demás sale igual. Lo que ya te hayan dado no cambia.
+
 ## Novedades de la 1.68.1
 
 - **Veloz Ball al empezar en DS:** en Diamante, Perla, Platino, HeartGold y SoulSilver, la mejora de objetos da ahora 999 Veloz Balls en vez de Ultra Balls. **Qué tienes que hacer:** crear la ROM de nuevo con la misma semilla. Los objetos solo llegan si aún no has pasado la escena de tu madre.
