@@ -45,7 +45,7 @@ const azar = (n) => {
  * variocolor y oculta: 1 de cada cuántos huevos sale variocolor o con habilidad oculta (0 = como en el juego;
  * la habilidad oculta solo existe desde la 5.ª gen)
  */
-export const generarHuevos = async (gen, { cantidad = 30, basicas = true, sinLegendarios = true, sinRepetir = true, tipo = '', variocolor = 0, oculta = 0 } = {}) => {
+export const generarHuevos = async (gen, { cantidad = 30, basicas = true, sinLegendarios = true, sinRepetir = true, tipo = '', variocolor = 0, oculta = 0, soloLegendarios = false } = {}) => {
   const [pk, esp] = await Promise.all([fetchData(), especies()])
   const tope = TOPE[gen] || 1025
   const vistos = new Set()
@@ -57,6 +57,8 @@ export const generarHuevos = async (gen, { cantidad = 30, basicas = true, sinLeg
   // Ditto y Unown no salen de huevos (no crían); el resto de «sin huevos descubiertos» son legendarios o crías
   pool = pool.filter((p) => !['ditto', 'unown'].includes(norm(p.alias)))
   if (sinLegendarios) pool = pool.filter((p) => !esp[clavePokemon(p.alias, esp)]?.l)
+  // el huevo legendario de la ruleta
+  if (soloLegendarios) pool = pool.filter((p) => esp[clavePokemon(p.alias, esp)]?.l)
   if (tipo) pool = pool.filter((p) => (p.types || []).map((t) => t.toLowerCase()).includes(tipo))
   const lista = []
   const lineas = new Set()

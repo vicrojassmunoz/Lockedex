@@ -1,7 +1,10 @@
 ## Novedades de la 1.69.0
 
+- **Ruleta por medalla:** nueva regla (en «Reglas», apartado Variantes). Cada vez que vences a un líder de gimnasio sale un premio y la app lo escribe en tu partida: un objeto competitivo o una MT a elegir, un huevo, cambiar la naturaleza o la habilidad, un movimiento huevo, dos IV perfectos, volver variocolor, revivir a un caído o un huevo legendario. Revivir así no gasta vida. **Qué tienes que hacer:** activar la regla y tener el .sav vinculado; antes de cobrar, guarda en el juego, y después carga desde la partida guardada (no desde un estado rápido). Las medallas que ya tenías no cuentan.
+- **Ruleta cruel:** opción aparte, apagada de serie, que añade premios malos (una naturaleza al azar o perder un objeto).
+- En Diamante y Perla la ruleta no da huevos. En los juegos en los que la app no escribe la partida, el premio se aplica a mano.
 - **Olvidar MO:** nueva mejora en «Personalizar», para olvidar las MO como cualquier movimiento. Vale para los juegos de GBA, Diamante, Perla, Platino, HeartGold y SoulSilver. Siguen haciendo falta para avanzar: se vuelven a enseñar desde la mochila, sin gastarse. **Qué tienes que hacer:** activarla y crear la ROM de nuevo con «Usar su semilla».
-- Todavía sin probar en emulador: antes de fiarte, guarda una copia de tu partida.
+- Ninguna de las dos cosas está probada en emulador todavía: antes de fiarte, guarda una copia de tu partida.
 
 ## Novedades de la 1.68.3
 

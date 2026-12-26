@@ -4,6 +4,7 @@
   import FinPartida from '$lib/lockedex/FinPartida.svelte'
   import SalonFama from '$lib/lockedex/SalonFama.svelte'
   import Sacrificio from '$lib/lockedex/Sacrificio.svelte'
+  import RuletaMedallas from '$lib/lockedex/RuletaMedallas.svelte'
   import Genlocke from '$lib/lockedex/Genlocke.svelte'
   import GeneradorHuevos from '$lib/lockedex/GeneradorHuevos.svelte'
   import IconoLx from '@iconify/svelte/dist/OfflineIcon.svelte'
@@ -208,6 +209,7 @@
             <FinPartida id={$activeGame} datos={gameData} bind:terminada={runTerminada} />
             <SalonFama id={$activeGame} datos={gameData} />
             <Sacrificio id={$activeGame} datos={gameData} />
+            <RuletaMedallas id={$activeGame} datos={gameData} />
             <Genlocke id={$activeGame} datos={gameData} />
             <div class="lx-acciones-run">
               {#if filter === 'nuzlocke'}

@@ -40,7 +40,7 @@ export const codificarNombre = (texto, caracteres) => {
   return out.length && out.length <= 10 ? Uint8Array.from(out) : null
 }
 
-const descifrar = (v, o) => {
+export const descifrar = (v, o) => {
   const pv = v.getUint32(o, true)
   const clave = (pv ^ v.getUint32(o + 4, true)) >>> 0
   const datos = new DataView(new ArrayBuffer(48))
@@ -51,7 +51,7 @@ const descifrar = (v, o) => {
   const sub = (l) => orden.indexOf(l) * 12
   return { pv, clave, datos, sumaOk: suma === v.getUint16(o + 0x1c, true), g: sub('G'), a: sub('A'), e: sub('E'), m: sub('M') }
 }
-const cifrar = (v, o, { clave, datos }) => {
+export const cifrar = (v, o, { clave, datos }) => {
   let suma = 0
   for (let k = 0; k < 48; k += 2) suma = (suma + datos.getUint16(k, true)) & 0xffff
   v.setUint16(o + 0x1c, suma, true)

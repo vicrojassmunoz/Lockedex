@@ -84,7 +84,7 @@ export const opcionesDe = (s, lista, nivelMin) =>
     })
 
 // Estadísticas base de la 3.ª gen (las de la calculadora de Smogon, que van por generación)
-const basesGen3 = async () => {
+export const basesGen3 = async () => {
   const calc = await import('@smogon/calc')
   const g = calc.Generations.get(3)
   return (alias) => g.species.get(String(alias).replace(/[^a-z0-9]/g, ''))?.baseStats || null

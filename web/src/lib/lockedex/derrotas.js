@@ -99,7 +99,12 @@ export const revivir = (id, ubicacion, pokemon, tiendaRun = getGameStore(id)) =>
   const estado = leerEstado(id)
   estado.revividos = [...estado.revividos, { fecha: Date.now(), ubicacion, pokemon }]
   guardar(id, estado)
-  // El Pokémon vuelve a estar capturado (estado 1) y se le quita la causa de la muerte
+  devolverCaido(ubicacion, tiendaRun)
+}
+
+// El Pokémon vuelve a estar capturado (estado 1) y se le quita la causa de la muerte. La ruleta por medalla lo usa
+// directamente: su revivido es un premio y no gasta vida ni cuenta en la cláusula de revivir
+export const devolverCaido = (ubicacion, tiendaRun) => {
   tiendaRun.update((datos) => {
     const d = JSON.parse(datos || '{}')
     if (d[ubicacion]) {

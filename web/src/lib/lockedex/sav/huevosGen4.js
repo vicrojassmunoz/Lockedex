@@ -137,9 +137,10 @@ export const crearHuevo = (huevo, entrenador, nombreHuevo, fecha) => {
   return { bytes: out, personalidad }
 }
 
-const abrir = (buffer) => {
+// «todos»: también Diamante y Perla (los premios de la ruleta; huevos, aún no)
+export const abrir = (buffer, { todos = false } = {}) => {
   const juego = juegoDeDS(buffer)
-  if (!CODIGO_JUEGO[juego]) throw new Error(t('De momento solo puedo meter huevos en partidas de Platino, HeartGold y SoulSilver.', 'For now I can only put eggs into Platinum, HeartGold and SoulSilver saves.'))
+  if (!CODIGO_JUEGO[juego] && !(todos && juego === 'dp')) throw new Error(t('De momento solo puedo meter huevos en partidas de Platino, HeartGold y SoulSilver.', 'For now I can only put eggs into Platinum, HeartGold and SoulSilver saves.'))
   const b = datosCartucho(buffer)
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   const bloques = bloquesBuenos(b, v, juego)
@@ -148,7 +149,7 @@ const abrir = (buffer) => {
 }
 
 // Dónde va el hueco i (0–539) del PC
-const sitio = (pc, i, juego) => (juego === 'hgss' ? pc.o + Math.floor(i / HUECOS) * CAJA_HGSS + (i % HUECOS) * TAM_CAJA_MON : pc.o + 4 + i * TAM_CAJA_MON)
+export const sitio = (pc, i, juego) => (juego === 'hgss' ? pc.o + Math.floor(i / HUECOS) * CAJA_HGSS + (i % HUECOS) * TAM_CAJA_MON : pc.o + 4 + i * TAM_CAJA_MON)
 
 /** Huecos libres del PC: [{ caja (0–17), hueco (0–29) }] */
 export const huecosLibres = (buffer) => {
