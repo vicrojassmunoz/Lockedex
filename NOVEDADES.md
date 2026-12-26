@@ -1,3 +1,7 @@
+## Novedades de la 1.68.3
+
+- **Llamasfera y Toxisfera al azar en DS:** ahora pueden salir en el suelo, en los objetos ocultos y en los regalos. **Qué tienes que hacer:** crear la ROM de nuevo con «Usar su semilla». Cambiarán los objetos de cada sitio; los Pokémon y los entrenadores salen igual.
+
 ## Novedades de la 1.68.2
 
 - **Regalos al azar en HeartGold y SoulSilver:** muchos personajes seguían dando su objeto de siempre (las MT de los líderes, por ejemplo). Ahora también cambian. **Qué tienes que hacer:** crear la ROM de nuevo con «Usar su semilla» y seguir con tu partida: lo demás sale igual. Lo que ya te hayan dado no cambia.
