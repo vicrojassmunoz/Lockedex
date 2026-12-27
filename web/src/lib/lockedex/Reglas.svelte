@@ -4,7 +4,7 @@
   // Como el Randomizer: a la izquierda los grupos (con cuántas reglas lleva cada uno) y a la derecha sus filas,
   // con los valores en línea y el elegido en rojo, y debajo lo que hace.
   import { createEventDispatcher } from 'svelte'
-  import { REGLAS, GRUPOS_REGLAS, PLANTILLAS, leerReglas, guardarReglas } from './reglas.js'
+  import { REGLAS, GRUPOS_REGLAS, PLANTILLAS, leerReglas, guardarReglas, romYaEvoluciona } from './reglas.js'
   import { COLOR_TIPO } from './colores.js'
   import { idioma, traducirNombre } from './idioma.js'
   import ListaEvoIntercambio from './ListaEvoIntercambio.svelte'
@@ -18,8 +18,8 @@
   // se aleatorizó. En una run que ya tiene su ROM de Lockedex pasa lo mismo; con una ROM de otro randomizer, se ponen a mano
   export let ocultas = []
   const DE_LA_ROM = ['entrenadoresAleatorios', 'nivelesJefes', 'datosAleatorios']
-  // (la ROM de Lockedex manda: los niveles y «Evolucionar sin intercambiar» se leen de sus ajustes, ver leerReglas)
-  $: deLaRun = borrador ? ocultas : !id ? [] : leerRandom(id) ? [...DE_LA_ROM, ...(leerRandom(id)?.ajustes?.evoluciones?.imposibles ? ['evoIntercambio'] : [])] : leerMejoras(id)?.dificultad || leerMejoras(id)?.mejoras?.dificultad ? ['nivelesJefes'] : []
+  // (la ROM de Lockedex manda: los niveles y «Evoluciones fáciles» se leen de sus ajustes, ver leerReglas)
+  $: deLaRun = borrador ? ocultas : !id ? [] : leerRandom(id) ? [...DE_LA_ROM, ...(romYaEvoluciona(leerRandom(id)) ? ['evoIntercambio'] : [])] : leerMejoras(id)?.dificultad || leerMejoras(id)?.mejoras?.dificultad ? ['nivelesJefes'] : []
   // «Niveles de los jefes» se ajusta en «Personalizar» (bloque «Dificultad») y la run lo lee de su ROM: aquí no se
   // vuelve a pedir. Solo sale en una run sin ROM de Lockedex que ya lo tenía puesto a mano, para poder quitarlo
   $: sinPedir = +reglas.nivelesJefes ? deLaRun : [...deLaRun, 'nivelesJefes']

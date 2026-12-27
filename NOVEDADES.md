@@ -1,3 +1,8 @@
+## Novedades de la 1.70.0
+
+- **Evolucionar desde la app en HeartGold y SoulSilver:** como ya se podía en Diamante, Perla y Platino. **Qué tienes que hacer:** activa en Reglas «Evoluciones por intercambio desde el .sav», guarda en el juego, ciérralo y pulsa «Evolucionar en el .sav» en la ficha del Pokémon. Feebas, desde el nivel 20 llevando una Piedra Agua. Se guarda copia de seguridad; la primera vez, comprueba que el juego carga bien.
+- **«Evoluciones fáciles»** (antes «Evolucionar sin intercambiar»): en Diamante, Perla, Platino, HeartGold y SoulSilver, Feebas evoluciona al 20, y los que pedían saber un movimiento, solo por nivel: Bonsly 17, Mime Jr. 18, Aipom 32, Lickitung, Tangela y Yanma 33, Piloswine 40. Mantyke, al 20 sin Remoraid. **Qué tienes que hacer:** crear la ROM de nuevo con «Usar su semilla» y seguir con tu partida.
+
 ## Novedades de la 1.69.3
 
 - **Legendarios cuando el rival va fuerte:** los «Pokémon de más» de jefes y rivales pueden ser legendarios si el entrenador ya lleva uno de 500 de estadísticas base o más (como mucho uno por entrenador; los más fuertes, como Giratina, solo desde 580). **Qué tienes que hacer:** crear la ROM de nuevo con «Usar su semilla» y seguir con tu partida.

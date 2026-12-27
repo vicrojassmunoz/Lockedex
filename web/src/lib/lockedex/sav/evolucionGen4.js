@@ -1,4 +1,4 @@
-// Evolucionar un Pokémon en una partida de Diamante, Perla o Platino, como lo hace el juego (pret/pokeplatinum,
+// Evolucionar un Pokémon en una partida de Diamante, Perla, Platino, HeartGold o SoulSilver, como lo hace el juego (pret/pokeplatinum,
 // src/evolution.c y src/pokemon.c; Pokédex de pret/pokediamond, arm9/src/pokedex.c, y de include/pokedex.h
 // de pokeplatinum: la misma estructura en otra posición):
 //  · especie nueva; si evoluciona con un objeto equipado, el objeto se gasta;
@@ -7,14 +7,19 @@
 //  · si no tiene mote (bit 31 de los IVs), el nombre de la nueva especie;
 //  · Pokédex: capturado y visto, y el sexo visto (SetSeenCaughtGender / SetSeenGender).
 // Se cambia el bloque general más reciente (y el del PC si está en una caja) con su CRC, y se vuelve a leer.
+// HeartGold y SoulSilver: otro pie de bloque, las cajas con relleno y la marca de caja cambiada (pret/pokeheartgold);
+// su Pokédex es la misma estructura y se busca por su firma.
 import { t } from '../idioma.js'
 import { GENERAL, ORDENES_DS, crc16, descifrar, datosCartucho, bloquesBuenos, juegoDeDS, leerPartidaGen4 } from './gen4.js'
+import { sitio as sitioDeCaja } from './huevosGen4.js'
 
 const TAM_CAJA_MON = 136
 const TAM_EQUIPO_MON = 236
 // Posición de la Pokédex en el bloque general; empieza por 0xBEEFCAFE
 const POKEDEX = { dp: 0x12dc, pt: 0x1328 }
 const FIRMA_POKEDEX = 0xbeefcafe
+// HeartGold solo vuelve a guardar las cajas marcadas aquí (bloque del PC)
+const CAJAS_CAMBIADAS = 0x12004
 const CAPTURADO = 0x04
 const VISTO = 0x44
 const SEXO_1 = 0x84
@@ -61,9 +66,9 @@ export const codificarNombreDS = (texto, caracteres) => {
 export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   const copia = new Uint8Array(buffer.slice(0))
   const juego = juegoDeDS(copia.buffer)
-  // HeartGold y SoulSilver se leen, pero aún no se escriben: sus pies de bloque y su Pokédex son distintos
-  const D = juego === 'hgss' ? null : GENERAL[juego]
-  if (!D) throw new Error(t('De momento solo se puede en partidas de Diamante, Perla y Platino.', 'For now this only works on Diamond, Pearl and Platinum saves.'))
+  const D = GENERAL[juego]
+  if (!D) throw new Error(t('No reconozco esta partida de DS: no se toca nada.', 'I don\'t recognise this DS save: nothing is touched.'))
+  const hgss = juego === 'hgss'
   const b = datosCartucho(copia.buffer)
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   const { g, pc, tamGeneral, tamPC } = bloquesBuenos(b, v, juego)
@@ -72,7 +77,7 @@ export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   const huecos = []
   const tam = Math.min(6, v.getUint32(g + D.tamEquipo, true))
   for (let i = 0; i < tam; i++) huecos.push({ o: g + D.equipo + i * TAM_EQUIPO_MON, equipo: i })
-  if (pc) for (let i = 0; i < 18 * 30; i++) huecos.push({ o: pc.o + 4 + i * TAM_CAJA_MON, caja: Math.floor(i / 30), hueco: i % 30 })
+  if (pc) for (let i = 0; i < 18 * 30; i++) huecos.push({ o: sitioDeCaja(pc, i, juego), caja: Math.floor(i / 30), hueco: i % 30 })
   let sitio = null
   let d = null
   let orden = null
@@ -96,10 +101,19 @@ export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   if (pedido.objeto && d.getUint16(A + 2, true) !== pedido.objeto) throw new Error(t('Ese Pokémon ya no lleva equipado el objeto que hace falta.', 'That Pokémon is no longer holding the required item.'))
 
   // Los bloques que se van a tocar tienen que estar bien antes de empezar
-  const pie = (inicio, tamano) => inicio + tamano - 0x14
-  const crcBien = (inicio, tamano) => crc16(b, inicio, pie(inicio, tamano)) === v.getUint16(pie(inicio, tamano) + 0x12, true)
+  const pie = (inicio, tamano) => inicio + tamano - (hgss ? 0x10 : 0x14)
+  const CRC = hgss ? 0x0e : 0x12
+  const crcBien = (inicio, tamano) => crc16(b, inicio, pie(inicio, tamano)) === v.getUint16(pie(inicio, tamano) + CRC, true)
   if (!crcBien(g, tamGeneral) || (sitio.caja !== undefined && !crcBien(pc.o, tamPC))) throw new Error(t('La partida no cuadra con su comprobación: no se toca nada.', 'The save does not match its checksum: nothing is touched.'))
-  if (v.getUint32(g + POKEDEX[juego], true) !== FIRMA_POKEDEX) throw new Error(t('No encuentro la Pokédex en la partida: no se toca nada.', 'I can\'t find the Pokédex in the save: nothing is touched.'))
+  let dex = g + POKEDEX[juego]
+  if (hgss) {
+    const firmas = []
+    for (let o2 = g; o2 < g + tamGeneral - 0x100; o2 += 4) if (v.getUint32(o2, true) === FIRMA_POKEDEX) firmas.push(o2)
+    // una sola, y con la especie de antes ya capturada: si no, no es la Pokédex
+    const x = pedido.de - 1
+    dex = firmas.length === 1 && b[firmas[0] + CAPTURADO + (x >> 3)] & (1 << (x & 7)) ? firmas[0] : null
+  }
+  if (dex === null || v.getUint32(dex, true) !== FIRMA_POKEDEX) throw new Error(t('No encuentro la Pokédex en la partida: no se toca nada.', 'I can\'t find the Pokédex in the save: nothing is touched.'))
 
   // Especie, objeto, habilidad y nombre
   d.setUint16(A, pedido.a, true)
@@ -149,7 +163,6 @@ export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   }
 
   // Pokédex: capturado y visto; el sexo como al capturarlo (sin sexo cuenta como macho)
-  const dex = g + POKEDEX[juego]
   const n = pedido.a - 1
   const byte = n >> 3
   const bit = 1 << (n & 7)
@@ -162,9 +175,11 @@ export const evolucionarEnSavDS = (buffer, pedido, tablas) => {
   b[dex + CAPTURADO + byte] |= bit
   b[dex + VISTO + byte] |= bit
 
+  if (hgss && sitio.caja !== undefined) v.setUint32(pc.o + CAJAS_CAMBIADAS, (v.getUint32(pc.o + CAJAS_CAMBIADAS, true) | (1 << sitio.caja)) >>> 0, true)
+
   // CRC de los bloques tocados
-  v.setUint16(pie(g, tamGeneral) + 0x12, crc16(b, g, pie(g, tamGeneral)), true)
-  if (sitio.caja !== undefined) v.setUint16(pie(pc.o, tamPC) + 0x12, crc16(b, pc.o, pie(pc.o, tamPC)), true)
+  v.setUint16(pie(g, tamGeneral) + CRC, crc16(b, g, pie(g, tamGeneral)), true)
+  if (sitio.caja !== undefined) v.setUint16(pie(pc.o, tamPC) + CRC, crc16(b, pc.o, pie(pc.o, tamPC)), true)
 
   // Comprobación: se vuelve a leer la partida entera y tiene que salir de la nueva especie
   const leido = leerPartidaGen4(copia.buffer, tablas)

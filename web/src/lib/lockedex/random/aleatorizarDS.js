@@ -841,8 +841,12 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
   }
 
   // --- Evoluciones imposibles sin intercambiar: por intercambio → Nv. 37; con objeto → subir de nivel de noche
-  // llevándolo (el método 19 de la 4.ª gen: Onix con el Revestimiento Metálico…). No usa el azar
+  // llevándolo (el método 19 de la 4.ª gen: Onix con el Revestimiento Metálico…); Feebas, por belleza (método 15, que en
+  // HGSS no se puede subir), al Nv. 20 como en GBA. Las de saber un movimiento (método 20), que con los movimientos al
+  // azar puede no aprenderse nunca, por nivel: más o menos al que se aprendía; Mantyke (21, Remoraid en el equipo), al 20.
+  // No usa el azar
   const registroEvos = []
+  const SIN_MOVIMIENTO = { aipom: 32, bonsly: 17, 'mime-jr': 18, lickitung: 33, tangela: 33, yanma: 33, piloswine: 40 }
   if (ajustes.evoluciones?.imposibles) {
     d.evo.archivos.forEach((e, i) => {
       if (i >= NUM_ESPECIES) return
@@ -852,6 +856,9 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         if (alias(i) === 'porygon' && x.metodo === 6) nuevo = [4, 18]
         else if (x.metodo === 5) nuevo = [4, 37]
         else if (x.metodo === 6) nuevo = [19, x.param]
+        else if (alias(i) === 'feebas' && x.metodo === 15) nuevo = [4, 20]
+        else if (x.metodo === 20 && SIN_MOVIMIENTO[alias(i)]) nuevo = [4, SIN_MOVIMIENTO[alias(i)]]
+        else if (alias(i) === 'mantyke' && x.metodo === 21) nuevo = [4, 20]
         if (!nuevo) continue
         pon16(e, x.k * 6, nuevo[0])
         pon16(e, x.k * 6 + 2, nuevo[1])

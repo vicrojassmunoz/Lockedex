@@ -113,7 +113,7 @@ const evolucionesGen4 = async (aliasForma, { partidaId, nivel, amistad, es, gene
   const lista = (d?.especies?.[alias] || []).map((x) => [...x])
   try {
     for (const e of leerRandom(partidaId)?.evoluciones || []) {
-      const x = e.de === alias && CAMBIOS_GEN4[e.ahora?.[0]] && lista.find((y) => y[2] === e.a && (y[0] === 'TRADE' || y[0] === 'TRADE_WITH_HELD_ITEM'))
+      const x = e.de === alias && CAMBIOS_GEN4[e.ahora?.[0]] && lista.find((y) => y[2] === e.a && ['TRADE', 'TRADE_WITH_HELD_ITEM', 'LEVEL_BEAUTY', 'LEVEL_KNOW_MOVE', 'LEVEL_SPECIES_IN_PARTY'].includes(y[0]))
       if (!x) continue
       x[0] = CAMBIOS_GEN4[e.ahora[0]]
       // el nivel viene en el registro; el objeto es el de siempre (aquí por su clave, en la ROM por su número)
