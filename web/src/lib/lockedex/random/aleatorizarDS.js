@@ -1900,6 +1900,7 @@ export const aleatorizarDS = (datosRom, an, ajustes, datos) => {
         equipo: e.miembros,
         desde: antes.length,
         destino,
+        leyendas: todas.filter(legendario),
         tema,
         tiposDe: (i) => base[i].tipos,
         total: TOTAL,

@@ -267,6 +267,11 @@
       {#if !estado.premios.length}
         <p>{t('El próximo gimnasio que venzas tira la ruleta.', 'The next gym you beat spins the wheel.')}</p>
       {/if}
+      <!-- el premio sin cobrar no caduca: dicho aquí para que no parezca que hay que gastarlo ya -->
+      {#if pendientes.length}
+        <h3>{t(`Premios guardados (${pendientes.length})`, `Saved prizes (${pendientes.length})`)}</h3>
+        <p>{t('Cóbralos cuando quieras: no caducan.', 'Claim them whenever you like: they never expire.')}</p>
+      {/if}
       {#each pendientes as p (p.medalla)}
         {@const x = premio(p.premio)}
         <article style="--c: {RAREZAS[x.rareza].color}">
@@ -382,6 +387,12 @@
   }
   p {
     text-align: center;
+  }
+  h3 {
+    margin-top: 4px;
+    text-align: center;
+    font-size: 16px;
+    color: #ffd060;
   }
   .lx-rul-gira {
     margin: 8px 0;

@@ -221,12 +221,14 @@ export const sinInicialRepetido = (elegidas, porTipo, semilla) => {
 }
 
 /**
- * De dónde salen los Pokémon de más de un entrenador: nunca legendarios (no evolucionan y colaban como «primera etapa»
- * hasta en el primer gimnasio) y un pelín mejores que lo que ya lleva: entre la media del total de sus estadísticas
- * base y un 15 % más (si salen menos de 5, los 8 que más se acerquen). Con tema, de ese tipo.
- *   equipo[0…desde−1]: los suyos · destino: especies posibles · vale(x, k): las que cuadran con su nivel
+ * De dónde salen los Pokémon de más de un entrenador: un pelín mejores que lo que ya lleva, entre la media del total de
+ * sus estadísticas base y un 15 % más (si salen menos de 5, los 8 que más se acerquen). Con tema, de ese tipo.
+ * Los legendarios no evolucionan y colaban como «primera etapa» hasta en el primer gimnasio: solo entran si su más
+ * fuerte ya llega a 500, sin sacarle más de 100 puntos, y como mucho uno añadido por entrenador.
+ *   equipo[0…desde−1]: los suyos · destino: especies posibles · leyendas: todos los legendarios ·
+ *   vale(x, k): las que cuadran con su nivel
  */
-export const candidatosRefuerzo = ({ equipo, desde, k, destino, tema, tiposDe, total, legendario, vale }) => {
+export const candidatosRefuerzo = ({ equipo, desde, k, destino, leyendas, tema, tiposDe, total, legendario, vale }) => {
   const suyos = equipo.slice(0, desde).map((m) => m.esp)
   const normales = suyos.filter((x) => !legendario(x))
   const referencia = normales.length ? normales : suyos
@@ -240,8 +242,11 @@ export const candidatosRefuerzo = ({ equipo, desde, k, destino, tema, tiposDe, t
     if (delTipo.length) lista = delTipo
   }
   const justos = lista.filter((x) => total(x) >= media && total(x) <= media * 1.15)
-  if (justos.length >= 5) return justos
-  return [...lista].sort((x, y) => Math.abs(total(x) - media * 1.07) - Math.abs(total(y) - media * 1.07)).slice(0, 8)
+  const base = justos.length >= 5 ? justos : [...lista].sort((x, y) => Math.abs(total(x) - media * 1.07) - Math.abs(total(y) - media * 1.07)).slice(0, 8)
+  const fuerte = Math.max(...suyos.map(total))
+  if (fuerte < 500 || equipo.some((m, j) => j >= desde && j !== k && legendario(m.esp))) return base
+  const leyendasJustas = leyendas.filter((x) => total(x) <= fuerte + 100 && !yaEstan.has(x) && vale(x, k) && (tema === null || tiposDe(x).includes(tema)))
+  return [...base, ...leyendasJustas]
 }
 
 // El motor sortea los Pokémon de más como siempre y aquí se sustituyen, con un azar propio: así, con la misma semilla,
@@ -1199,6 +1204,7 @@ export const aleatorizar = (rom, analisis, ajustesEntrada, datos) => {
         equipo: e.miembros,
         desde: tamOriginal[e.i],
         destino,
+        leyendas: todas.filter(legendario),
         tema,
         tiposDe: (i) => base[i].tipos,
         total: (i) => TOTAL(base[i]),

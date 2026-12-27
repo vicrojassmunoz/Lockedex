@@ -1,3 +1,8 @@
+## Novedades de la 1.69.3
+
+- **Legendarios cuando el rival va fuerte:** los «Pokémon de más» de jefes y rivales pueden ser legendarios si el entrenador ya lleva uno de 500 de estadísticas base o más (como mucho uno por entrenador; los más fuertes, como Giratina, solo desde 580). **Qué tienes que hacer:** crear la ROM de nuevo con «Usar su semilla» y seguir con tu partida.
+- **Ruleta: se ve que los premios se guardan:** los que no has cobrado salen bajo «Premios guardados». No caducan: cóbralos cuando quieras.
+
 ## Novedades de la 1.69.2
 
 - **El Pokémon de un huevo de la ruleta ya entra en tu run:** antes nacía pero no quedaba apuntado y no se podía poner en el equipo. **Qué tienes que hacer:** que eclosione, guardar en el juego y pulsar «Añadir» en el aviso (o «Recargar .sav»). Entra como regalo, en una zona llamada «Ruleta». Vale también para los huevos que ya habías cobrado (salvo en Egglocke).

@@ -1135,7 +1135,7 @@
             ]}
             bind:value={ajustes.entrenadores.objetosClase}
             disabled={ajustes.entrenadores.objetos === 'mantener'} />
-          <Opcion etiqueta={t('Pokémon de más: jefes y rivales', 'Extra Pokémon: bosses and rivals')} opciones={[0, 1, 2, 3].map((n) => [n, n ? `+${n}` : t('No', 'No')])} bind:value={ajustes.entrenadores.extraJefes} disabled={!analisis?.libre} ayuda={analisis?.libre ? t('Nunca legendarios: un pelín más fuertes que lo que ya llevan.', 'Never legendaries: a bit stronger than what they already have.') : ''} />
+          <Opcion etiqueta={t('Pokémon de más: jefes y rivales', 'Extra Pokémon: bosses and rivals')} opciones={[0, 1, 2, 3].map((n) => [n, n ? `+${n}` : t('No', 'No')])} bind:value={ajustes.entrenadores.extraJefes} disabled={!analisis?.libre} ayuda={analisis?.libre ? t('Un pelín más fuertes que lo que ya llevan. Legendarios, solo si su más fuerte llega a 500 de estadísticas base.', 'A bit stronger than what they already have. Legendaries only if their strongest has 500 base stats or more.') : ''} />
           <Opcion
             etiqueta={t('Pokémon de más: el resto', 'Extra Pokémon: everyone else')}
             opciones={[0, 1, 2].map((n) => [n, n ? `+${n}` : t('No', 'No')])}
