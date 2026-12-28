@@ -12,7 +12,7 @@ import * as huevos4 from './sav/huevosGen4.js'
 import { generarHuevos, paraSavGen3, paraSavGen4 } from './egglocke.js'
 import { basesGen3 } from './evoIntercambio.js'
 import { leerRandom, nivelVariocolor } from './random/registro.js'
-import { OBJETOS_PREMIO, MT_ORIGINAL } from './ruleta.js'
+import { objetoElegible, MT_ORIGINAL } from './ruleta.js'
 import { t } from './idioma.js'
 
 const lx = () => (typeof window !== 'undefined' ? window.lockedex : null)
@@ -74,10 +74,14 @@ export const datosRuleta = async (id) => {
     random,
     nombreMov,
     nombreHab,
-    objetos: OBJETOS_PREMIO.map((k) => ({ id: claves.indexOf(k), nombre: nombre(objetos[k]) || k })).filter((o) => o.id > 0),
+    objetos: claves
+      .map((k, i) => ({ id: i, clave: k, nombre: nombre(objetos[k]) || k, otro: `${objetos[k]?.es} ${objetos[k]?.en}` }))
+      .filter((o) => objetoElegible(juegoSav, o.id, o.clave))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre)),
     mt: (random?.mt || MT_ORIGINAL[gen]).map((mov, i) => ({
       id: claves.indexOf('tm01') + i,
-      nombre: `${t('MT', 'TM')}${String(i + 1).padStart(2, '0')} · ${nombreMov(mov)}`
+      nombre: `${t('MT', 'TM')}${String(i + 1).padStart(2, '0')} · ${nombreMov(mov)}`,
+      otro: `MT${i + 1} TM${i + 1} ${movPorId[mov]?.es} ${movPorId[mov]?.en}`
     })),
     proporcion: (p) => genero.genero[p.numero],
     huevoMovs: (p) => (gen === 3 ? huevos.huevo?.[interna[p.especie]] : huevos.huevo?.[p.numero]) || [],

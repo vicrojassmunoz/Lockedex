@@ -23,6 +23,7 @@
   let elegido = '' // pv del Pokémon
   let valor = '' // objeto, MT, naturaleza, habilidad o movimiento
   let hueco = 0
+  let busca = '' // lo escrito en el buscador de objetos y MT
   let stats = []
   let caido = ''
   let ocupado = false
@@ -30,6 +31,10 @@
   let aviso = ''
   let girando = null // { medalla, id } mientras gira
   let temporizador
+
+  const sinTildes = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  // busca en el nombre que se ve y también en el otro idioma
+  const filtrar = (lista, texto) => lista.filter((o) => sinTildes(`${o.nombre} ${o.otro}`).includes(sinTildes(texto.trim())))
 
   const STATS = [
     ['hp', 'PS', 'HP'],
@@ -102,7 +107,7 @@
   onDestroy(() => clearTimeout(temporizador))
 
   const limpiar = () => {
-    elegido = valor = caido = ''
+    elegido = valor = caido = busca = ''
     hueco = 0
     stats = []
     error = ''
@@ -286,10 +291,17 @@
               {:else if extra}
                 <p>{t('Antes: guarda en el juego y ciérralo o vuelve al menú.', 'First: save in the game and close it or go back to the menu.')}</p>
                 {#if p.premio === 'objeto' || p.premio === 'mt'}
-                  <select bind:value={valor}>
-                    <option value="">{t('Elige…', 'Pick…')}</option>
-                    {#each p.premio === 'mt' ? extra.mt : extra.objetos as o}<option value={o.id}>{o.nombre}</option>{/each}
-                  </select>
+                  {@const todos = p.premio === 'mt' ? extra.mt : extra.objetos}
+                  {@const vistos = filtrar(todos, busca)}
+                  <input type="search" bind:value={busca} placeholder={p.premio === 'mt' ? t('Buscar MT o movimiento…', 'Search TM or move…') : t('Buscar objeto…', 'Search item…')} />
+                  <div class="lx-rul-lista">
+                    {#each vistos as o (o.id)}
+                      <button class:elegido={valor === o.id} aria-pressed={valor === o.id} on:click={() => (valor = o.id)}>{o.nombre}</button>
+                    {:else}
+                      <p>{t('Nada con ese nombre.', 'Nothing by that name.')}</p>
+                    {/each}
+                  </div>
+                  {#if valor !== ''}<p>{t('Elegido', 'Picked')}: {todos.find((o) => o.id === valor)?.nombre}</p>{/if}
                 {:else if p.premio === 'huevo' || p.premio === 'huevoLegendario'}
                   <p>{t('Va al primer hueco libre del PC y eclosiona enseguida.', 'It goes to the first free PC slot and hatches quickly.')}</p>
                 {:else if p.premio === 'revivir'}
@@ -424,6 +436,31 @@
     align-items: center;
     gap: 6px;
     padding: 4px 8px 8px;
+  }
+  input[type='search'] {
+    width: 100%;
+    padding: 2px 4px;
+    color: #1b1b3a;
+    background: #f8f8f8;
+  }
+  .lx-rul-lista {
+    width: 100%;
+    max-height: 144px;
+    overflow-y: auto;
+    border: 2px solid #4a3a70;
+  }
+  .lx-rul-lista button {
+    display: block;
+    width: 100%;
+    padding: 0 6px;
+    text-align: left;
+  }
+  .lx-rul-lista button:hover {
+    background: #4a3a70;
+  }
+  .lx-rul-lista button.elegido {
+    color: #1b1b3a;
+    background: #ffd060;
   }
   select {
     max-width: 100%;

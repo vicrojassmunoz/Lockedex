@@ -7,11 +7,12 @@ import { abrir, sitio, leerHueco } from './huevosGen4.js'
 import { nuevaPersonalidad } from './personalidad.js'
 
 // La mochila, en el bloque general: cada bolsillo son huecos { objeto, cantidad } de 2 bytes cada uno (pret,
-// bag.h: objetos, clave, MT, cartas, medicinas, bayas, balls y combate, seguidos tras el equipo)
+// bag.h: objetos, clave, MT, cartas, medicinas, bayas, balls y combate, seguidos tras el equipo; HeartGold tiene
+// 24 huecos de balls en vez de 15)
 export const BOLSILLOS = {
-  dp: { objetos: [0x624, 165], mt: [0x980, 100], bayas: [0xbe0, 64] },
-  pt: { objetos: [0x630, 165], mt: [0x98c, 100], bayas: [0xbec, 64] },
-  hgss: { objetos: [0x644, 165], mt: [0x9a0, 101], bayas: [0xc04, 64] }
+  dp: { objetos: [0x624, 165], mt: [0x980, 100], medicinas: [0xb40, 40], bayas: [0xbe0, 64], balls: [0xce0, 15], combate: [0xd1c, 30] },
+  pt: { objetos: [0x630, 165], mt: [0x98c, 100], medicinas: [0xb4c, 40], bayas: [0xbec, 64], balls: [0xcec, 15], combate: [0xd28, 30] },
+  hgss: { objetos: [0x644, 165], mt: [0x9a0, 101], medicinas: [0xb64, 40], bayas: [0xc04, 64], balls: [0xd04, 24], combate: [0xd64, 30] }
 }
 const EQUIPO_MON = 236
 const CAJAS_CAMBIADAS = 0x12004
@@ -30,7 +31,9 @@ const abrirCopia = (buffer) => {
   return { ...s, copia, bien, sellar }
 }
 
-export const bolsilloDe = (id) => (id >= 328 && id <= 427 ? 'mt' : id >= 149 && id <= 212 ? 'bayas' : 'objetos')
+// El bolsillo de cada objeto (fieldPocket en pret/pokeheartgold, item_data.csv): en otro, el juego no lo encuentra
+const TRAMOS = [[1, 16, 'balls'], [17, 54, 'medicinas'], [55, 67, 'combate'], [149, 212, 'bayas'], [328, 427, 'mt'], [492, 500, 'balls']]
+export const bolsilloDe = (id) => TRAMOS.find(([a, b]) => id >= a && id <= b)?.[2] || 'objetos'
 
 export const darObjetoGen4 = (buffer, id, cantidad = 1) => {
   const { v, g, tamGeneral, juego, copia, bien, sellar } = abrirCopia(buffer)

@@ -1,3 +1,8 @@
+## Novedades de la 1.71.0
+
+- **Ruleta: cualquier objeto.** El premio «Objeto competitivo a elegir» pasa a ser «Objeto a elegir»: piedras evolutivas, objetos de evolución, bayas, balls, medicinas… Todo menos los objetos clave, las cartas y las MT (que tienen su premio). Los premios que ya tenías guardados también lo admiten.
+- **Buscador en objetos y MT:** escribe el nombre (o el del movimiento, o el número de la MT) y elige de la lista.
+
 ## Novedades de la 1.70.0
 
 - **Evolucionar desde la app en HeartGold y SoulSilver:** como ya se podía en Diamante, Perla y Platino. **Qué tienes que hacer:** activa en Reglas «Evoluciones por intercambio desde el .sav», guarda en el juego, ciérralo y pulsa «Evolucionar en el .sav» en la ficha del Pokémon. Feebas, desde el nivel 20 llevando una Piedra Agua. Se guarda copia de seguridad; la primera vez, comprueba que el juego carga bien.

@@ -14,7 +14,7 @@ export const RAREZAS = {
 }
 
 export const PREMIOS = [
-  { id: 'objeto', rareza: 'comun', peso: 22, es: 'Objeto competitivo a elegir', en: 'A competitive item of your choice' },
+  { id: 'objeto', rareza: 'comun', peso: 22, es: 'Objeto a elegir', en: 'An item of your choice' },
   { id: 'mt', rareza: 'comun', peso: 13, es: 'MT a elegir', en: 'A TM of your choice' },
   { id: 'huevo', rareza: 'raro', peso: 15, es: 'Huevo aleatorio', en: 'Random egg' },
   { id: 'naturaleza', rareza: 'raro', peso: 12, es: 'Cambiar la naturaleza (elige entre 3)', en: 'Change a nature (pick from 3)' },
@@ -30,8 +30,16 @@ export const PREMIOS = [
 ]
 export const premio = (id) => PREMIOS.find((p) => p.id === id)
 
-// Objetos que se pueden elegir (claves de objetos-gen3/gen4.json; los que el juego no tenga no salen)
-export const OBJETOS_PREMIO = ['leftovers', 'lifeorb', 'choiceband', 'choicespecs', 'choicescarf', 'focussash', 'expertbelt', 'flameorb', 'toxicorb', 'lumberry', 'sitrusberry', 'salacberry', 'liechiberry', 'petayaberry', 'shellbell', 'quickclaw', 'kingsrock', 'scopelens', 'brightpowder', 'focusband', 'whiteherb', 'mentalherb', 'machobrace']
+// Se puede elegir cualquier objeto del juego (la posición en objetos-gen3/gen4.json es su número) menos los
+// objetos clave, las cartas, las MT/MO (tienen su premio) y las balls que no van en la mochila (Safari, Competi, Parque)
+export const objetoElegible = (juegoSav, id, clave) => {
+  if (!clave || /mail$/.test(clave) || ['safariball', 'sportball', 'parkball'].includes(clave)) return false
+  // 3.ª gen: del 259 en adelante son objetos clave y MT/MO
+  if (['rfvh', 'rz', 'esmeralda'].includes(juegoSav)) return id < 259
+  // 4.ª gen: del 328 en adelante, lo mismo, salvo las balls de bonguri de HeartGold y SoulSilver
+  if (juegoSav === 'dp' && clave === 'griseousorb') return false
+  return id < 328 || (juegoSav === 'hgss' && id >= 492 && id <= 498)
+}
 
 // Qué movimiento enseña cada MT en el juego original (la tabla del ARM9 o de la ROM: igual en toda la generación)
 export const MT_ORIGINAL = {
