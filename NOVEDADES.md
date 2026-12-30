@@ -1,3 +1,10 @@
+## Novedades de la 1.71.1
+
+- **Teclado en los buscadores:** el Tab ya no se queda atrapado en la lista de encuentro, estado o naturaleza: pasa al campo siguiente. Por las opciones se va con las flechas y se elige con Enter.
+- **Cementerio:** «Añadir epitafio» ya no queda tapado por la hierba de la lápida; sale al pasar el ratón por la tumba. El interruptor de la niebla pasa arriba a la derecha.
+- **En español:** los botones de cada fila, el cambio de tema, la ayuda de «Croma», la página de error y el aviso de fallo, que además te lleva a avisar en el sitio de Lockedex.
+- **«Personalizar partida»:** el texto de los juegos admitidos ya no dice que en DS faltan cosas que sí se hacen.
+
 ## Novedades de la 1.71.0
 
 - **Ruleta: cualquier objeto.** El premio «Objeto competitivo a elegir» pasa a ser «Objeto a elegir»: piedras evolutivas, objetos de evolución, bayas, balls, medicinas… Todo menos los objetos clave, las cartas y las MT (que tienen su premio). Los premios que ya tenías guardados también lo admiten.
