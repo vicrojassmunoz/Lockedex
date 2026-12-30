@@ -321,15 +321,7 @@
     gap: 16px;
   }
   .lx-panel {
-    background: #fff;
-    border: 3px solid #1b1b1f;
-    border-radius: 14px;
     padding: 16px 18px;
-    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.15);
-  }
-  :global(.dark) .lx-panel {
-    background: #111827;
-    border-color: #0b1118;
   }
   .lx-cabecera-imp {
     display: flex;
