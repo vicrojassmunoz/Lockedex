@@ -886,7 +886,7 @@
       </svg>
       <div class="lx-rnd-inicio-texto">
         <b>{t('Elige tu ROM original', 'Choose your original ROM')}</b>
-        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante y Perla (todo menos la Poción del PC y Dialga y Palkia), Platino (todo menos la Poción del PC y los Pokémon que vagan) y HeartGold y SoulSilver (todo menos la Poción del PC y el objeto de tu inicial). Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond and Pearl (everything except the PC Potion and Dialga and Palkia), Platinum (everything except the PC Potion and roaming Pokémon) and HeartGold and SoulSilver (everything except the PC Potion and your starter’s held item). Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
+        <p>{t('RojoFuego, VerdeHoja, Rubí, Zafiro o Esmeralda, en cualquier idioma; o, de DS, Diamante, Perla, Platino, HeartGold y SoulSilver. Lo que tu ROM no admita saldrá desactivado. Lockedex crea una ROM nueva al lado; la tuya no se toca.', 'FireRed, LeafGreen, Ruby, Sapphire or Emerald, in any language; or, on DS, Diamond, Pearl, Platinum, HeartGold and SoulSilver. Whatever your ROM does not support shows up disabled. Lockedex creates a new ROM next to yours; yours is untouched.')}</p>
         <span class="lx-rnd-fila">
           <button class="lx-rnd-principal" on:click={elegirRom} disabled={estado === 'analizando' || estado === 'creando'}>{rom ? t('Elegir otra ROM…', 'Choose another ROM…') : t('Elegir ROM (.gba o .nds)…', 'Choose ROM (.gba or .nds)…')}</button>
           {#if rom}<small>{rom.nombre}</small>{/if}
