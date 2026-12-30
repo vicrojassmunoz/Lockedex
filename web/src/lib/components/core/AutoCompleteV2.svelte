@@ -37,10 +37,15 @@
   }
 
   let ariaExpanded = false
+  // Cada apertura o cierre cambia de turno: una lista que llega tarde no vuelve a abrir lo ya cerrado
+  let turno = 0
   async function focus() {
+    if (devolviendo) return
+    const mio = ++turno
     if (!selected) listElRef = -1
     ariaExpanded = true
-    optionsP = filterF(await debouncedItemF(), search)
+    const items = await debouncedItemF()
+    if (mio === turno) optionsP = filterF(items, search)
   }
 
   async function change() {
@@ -59,7 +64,8 @@
   }
 
   function hideMenu() {
-    if (!selected) listElRef = -1
+    turno++
+    listElRef = -1
     ariaExpanded = false
     search = null
     inputVal = selected ? labelF(selected) : null
@@ -72,23 +78,39 @@
 
   let inputEl,
     listEl,
-    listElRef = -1
+    listElRef = -1,
+    devolviendo = false
+  // Tab no se intercepta: cierra la lista y pasa al campo siguiente. Por las opciones se va con las flechas
+  function cerrarDesdeTeclado() {
+    // si el foco estaba en una opción, vuelve al campo: al quitar la lista se perdía y Tab empezaba de cero
+    if (listEl?.contains(document.activeElement)) {
+      devolviendo = true
+      inputEl.focus()
+      devolviendo = false
+    }
+    hideMenu()
+  }
   function handleKeyDown(e) {
     switch (true) {
       case e.key === 'Escape':
         hideMenu()
         break
 
-      case e.key === 'Tab' && !e.shiftKey:
+      case e.key === 'Tab':
+        cerrarDesdeTeclado()
+        break
+
       case e.key === 'ArrowDown':
         e.preventDefault()
+        // con la lista cerrada (tras Escape), la flecha la vuelve a abrir
+        if (!listEl?.isConnected || !listEl.childElementCount) return focus()
         listElRef = Math.min(listElRef + 1, listEl.childElementCount - 1)
         listEl.childNodes[listElRef].focus()
         break
 
-      case e.key === 'Tab' && e.shiftKey:
       case e.key === 'ArrowUp':
         e.preventDefault()
+        if (!listEl?.isConnected) return
         listElRef = Math.max(listElRef - 1, -1)
         if (listElRef === -1) inputEl.focus()
         else listEl.childNodes[listElRef].focus()
@@ -100,7 +122,7 @@
     function boundHandleInnerKeyDown(e) {
       if (e.key === 'Enter') {
         selected = data
-        hideMenu()
+        cerrarDesdeTeclado()
       }
 
       if (e.key === 'Backspace') {
@@ -166,7 +188,7 @@
 
   {#await optionsP then { options, hidden, filtered }}
     {#if options}
-      <div id={acId} style="--mw: {inputEl?.clientWidth}px;" class="results">
+      <div id={acId} style="--mw: {inputEl?.clientWidth}px;" class="results" tabindex="-1">
         {#if options.length}
           <ul bind:this={listEl}>
             {#each options as option}
