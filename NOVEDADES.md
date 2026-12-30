@@ -1,3 +1,8 @@
+## Novedades de la 1.71.3
+
+- **Botones de la partida ordenados:** «Seguir en», «Diario», «Personalizar» y los demás van junto a «He perdido», todos a la misma altura que el buscador.
+- **Retoques de pantalla:** la cabecera de la partida llega hasta el borde y la tarjeta de «Importar» tiene su franja roja como las demás.
+
 ## Novedades de la 1.71.2
 
 - **Iconos de los buscadores en su sitio:** en la 1.71.1 la lupa y la Poké Ball de los campos de encuentro y estado salían montadas sobre el borde.
