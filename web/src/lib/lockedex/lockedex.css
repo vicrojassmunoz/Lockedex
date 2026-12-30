@@ -232,7 +232,7 @@ html.lx-escritorio .hover\:ring-indigo-400:hover {
 /* --- Cabecera de la partida dentro de la pantalla ---------------------------- */
 html.lx-escritorio body nav:not(.lx-enlaces) {
   left: var(--lx-marco) !important;
-  right: calc(var(--lx-marco) + 12px) !important;
+  right: var(--lx-marco) !important;
   width: auto !important;
   max-width: none !important;
 }
