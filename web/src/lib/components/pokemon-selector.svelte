@@ -641,7 +641,7 @@
         <IconButton
           rounded
           src={Deceased}
-          title="Kill {selected.name}"
+          title={t(`Marcar a ${selected.name} como caído`, `Kill ${selected.name}`)}
           track="kill"
           on:click={handleStatus(5)}
           containerClassName={!selected || hidden ? 'hidden sm:block' : ''}
@@ -656,7 +656,7 @@
           className="-translate-y-0.5"
           containerClassName={!selected ? 'hidden sm:block' : ''}
           on:click={handleStatus(1)}
-          title="Capture {selected.name}"
+          title={t(`Capturar a ${selected.name}`, `Capture ${selected.name}`)}
         />
       {/if}
 
@@ -667,7 +667,7 @@
           className="-translate-y-0.5"
           containerClassName={!selected ? 'hidden sm:block' : ''}
           color="green"
-          title="Evolve {selected.name}"
+          title={t(`Evolucionar a ${selected.name}`, `Evolve ${selected.name}`)}
           on:click={handleEvolution(selected.sprite, selected.evos)}
         />
       {/if}
@@ -679,9 +679,9 @@
           className="transform scale-125"
           containerClassName="relative"
           color="sky"
-          title="{inteam ? `Remove` : `Add`} {selected.name} {inteam
-            ? `from`
-            : `to`} your team"
+          title={inteam
+            ? t(`Quitar a ${selected.name} del equipo`, `Remove ${selected.name} from your team`)
+            : t(`Meter a ${selected.name} en el equipo`, `Add ${selected.name} to your team`)}
           on:click={inteam ? handleTeamRemove : handleTeamAdd}
         >
           <Icon
@@ -800,7 +800,7 @@
                   type="item"
                   name="poke-ball"
                 />
-                Capture {selected.name}
+                {t(`Capturar a ${selected.name}`, `Capture ${selected.name}`)}
               </button>
             </li>
           {/if}
@@ -809,9 +809,9 @@
             <li>
               <button
                 class="inline-flex"
-                title="{inteam ? `Remove` : `Add`} {selected.name} {inteam
-                  ? `from`
-                  : `to`} your team"
+                title={inteam
+                  ? t(`Quitar a ${selected.name} del equipo`, `Remove ${selected.name} from your team`)
+                  : t(`Meter a ${selected.name} en el equipo`, `Add ${selected.name} to your team`)}
                 on:click={inteam ? handleTeamRemove : handleTeamAdd}
               >
                 <span class="relative mr-2">

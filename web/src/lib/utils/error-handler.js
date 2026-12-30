@@ -1,3 +1,5 @@
+import { t } from '$lib/lockedex/idioma.js'
+
 export default function createErrorHandlerModal() {
   const mContainer = document.createElement('div')
   const mModal = document.createElement('div')
@@ -7,14 +9,16 @@ export default function createErrorHandlerModal() {
   const cCopy = document.createElement('p')
   const cConfirm = document.createElement('button')
 
-  cHeading.innerHTML = "Oh no! Something's gone wrong"
+  cHeading.innerHTML = t('Algo ha fallado', 'Something has gone wrong')
   cImage.src = '/assets/img/pokemon/base-202.png'
   cImage.width = 92
   cImage.height = 92
-  cCopy.innerHTML =
-    'An unexpected error has occured, to prevent any data loss for your run you should <b>Reload the page</b> immediately.<br /><br /> Would you like to reload now?'
+  cCopy.innerHTML = t(
+    'Ha habido un error inesperado. Para no perder datos de tu partida, <b>recarga la app</b> ahora.',
+    'An unexpected error has occurred. To avoid losing data from your run, <b>reload the app</b> now.'
+  )
 
-  cConfirm.innerText = 'Reload app'
+  cConfirm.innerText = t('Recargar', 'Reload app')
   cConfirm.addEventListener('click', function () {
     window.location = window.location.pathname + '?force-pass=' + +new Date()
   })

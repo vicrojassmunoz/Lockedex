@@ -1,5 +1,6 @@
 <script>
   import { page } from '$app/stores'
+  import { t } from '$lib/lockedex/idioma.js'
 
   export let text = '#3294ee',
     img = '/assets/img/pokemon/base-202.png'
@@ -46,44 +47,24 @@
         class="mb-4 translate-y-56 font-sans text-xl font-medium tracking-wide text-gray-800 dark:text-gray-400"
       >
         {#if $page.status === 404}
-          This page could not be found, or no longer exists.
+          {t('Esta página no existe o ya no está.', 'This page could not be found, or no longer exists.')}
         {:else}
           {$page.error.message}
         {/if}
       </h2>
 
       <p
-        class="mx-auto translate-y-56 font-sans text-gray-800 dark:text-gray-400"
-      >
-        {#if $page.status !== 404}
-          Oh no! Something's gone wrong.
-        {/if}
-      </p>
-      <p
         class="mx-auto max-w-sm translate-y-56 font-sans text-gray-800 dark:text-gray-400 sm:max-w-md"
       >
         {#if $page.status === 404}
-          Try going back <a href="/">home</a>, but if you think this is a
-          mistake or can't find what you're looking reach out over on
-          <a
-            href="https://discord.gg/gtdceegtYB"
-            target="_blank"
-            rel="noreferrer">Discord</a
-          >.
+          <a href="/">{t('Volver al inicio', 'Back to home')}</a>.
+        {:else if $page.error.action}
+          {@html $page.error.action}.
         {:else}
-          {#if $page.error.action}
-            {@html $page.error.action},
-          {:else}
-            Try <a href="{$page.url.pathname}?force-pass={+new Date()}"
-              >reloading the page</a
-            >,
-          {/if} if the problem persists report the bug on
-          <a
-            href="https://discord.gg/gtdceegtYB"
-            target="_blank"
-            rel="noreferrer">Discord</a
-          >.
+          <a href="{$page.url.pathname}?force-pass={+new Date()}">{t('Recargar la página', 'Reload the page')}</a>.
         {/if}
+        {t('Si crees que es un fallo,', 'If you think this is a bug,')}
+        <a href="https://github.com/vicrojassmunoz/Lockedex/issues" target="_blank" rel="noreferrer">{t('avísalo aquí', 'report it here')}</a>.
       </p>
     </span>
   </span>

@@ -1,5 +1,6 @@
 <script>
   import { theme } from '$lib/store'
+  import { t } from '$lib/lockedex/idioma.js'
   import { sineInOut } from 'svelte/easing'
 
   import Icon from '@iconify/svelte/dist/OfflineIcon.svelte'
@@ -43,7 +44,7 @@
 
 <button
   class="{className} relative h-full w-10 sm:w-16"
-  aria-label={$theme === 'dark' ? 'Light mode' : 'Dark mode'}
+  aria-label={$theme === 'dark' ? t('Tema claro', 'Light mode') : t('Tema oscuro', 'Dark mode')}
   on:click={toggleTheme}
 >
   {#if $theme == 'light'}

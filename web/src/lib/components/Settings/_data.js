@@ -1,5 +1,6 @@
 import { toKebabCase, capitalise } from '$lib/utils/string'
 import { Themes } from '$lib/data/colors.ts'
+import { t } from '$lib/lockedex/idioma.js'
 
 /**
   0 Permadeath
@@ -18,7 +19,10 @@ export const settingsData = [
   { index: 8, id: 'spoilers', name: 'Spoilers', help: 'Spoiler-free: hides boss and rival teams and the Pokémon of each route (and anything that names them) until you click Reveal. Hide bosses also hides who each boss is. Defeated bosses are always shown', options: [ 'Show all', 'Hide teams and routes', 'Hide bosses too' ]},
   { index: 999,
     name: 'Greenscreen',
-    help: 'Greenscreen to make editing screenshots easier. <span class="max-md:hidden"><kbd>Alt+Click</kbd> theme to quickly toggle this.</span>',
+    help: t(
+      'Fondo de un color liso para recortar capturas. <span class="max-md:hidden"><kbd>Alt+Clic</kbd> en el botón del tema lo pone y lo quita.</span>',
+      'Greenscreen to make editing screenshots easier. <span class="max-md:hidden"><kbd>Alt+Click</kbd> theme to quickly toggle this.</span>'
+    ),
     options: [ 'Off', 'Green', 'Blue']
   },
   { index: 7, name: 'Theme', help: 'Select the Colour Theme for the Pokémon types', options: Object.keys(Themes).map(capitalise) },
