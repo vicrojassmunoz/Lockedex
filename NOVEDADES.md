@@ -1,3 +1,7 @@
+## Novedades de la 1.71.2
+
+- **Iconos de los buscadores en su sitio:** en la 1.71.1 la lupa y la Poké Ball de los campos de encuentro y estado salían montadas sobre el borde.
+
 ## Novedades de la 1.71.1
 
 - **Teclado en los buscadores:** el Tab ya no se queda atrapado en la lista de encuentro, estado o naturaleza: pasa al campo siguiente. Por las opciones se va con las flechas y se elige con Enter.

@@ -157,7 +157,7 @@
   on:keydown={handleKeyDown}
 >
   <slot
-    iconClass="pointer-events-none absolute z-40 -left-2 top-1/2 -translate-y-1/2"
+    iconClass="pointer-events-none absolute z-40 top-1/2 -translate-y-1/2"
     name="icon"
     {selected}
   />

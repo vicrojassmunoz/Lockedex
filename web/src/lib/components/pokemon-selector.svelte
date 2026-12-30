@@ -507,7 +507,7 @@
 
                   <PIcon
                     name={selected.sprite}
-                    className="{gray ? 'grayscale' : ''} {iconClass}"
+                    className="{gray ? 'grayscale' : ''} -left-2 {iconClass}"
                   />
                 {:else}
                   <Icon
