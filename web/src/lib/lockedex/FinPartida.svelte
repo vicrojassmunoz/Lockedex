@@ -57,8 +57,9 @@
   }
 </script>
 
-{#if vidas !== null || !estado?.fin}
-  <div class="lx-fin-barra">
+<!-- La franja de botones de la run: los de la página entran por el hueco, antes de las vidas y «He perdido» -->
+<div class="lx-fin-barra">
+    <slot />
     {#if vidas !== null}
       <span class="lx-vidas" class:lx-pocas={vidas <= Math.ceil(totalVidas / 4)} title={t('Vidas: cada caído, derrota o revivido gasta una', 'Lives: each faint, defeat or revive costs one')}>
         <i>♥</i>{vidas}<small>/{totalVidas}</small>
@@ -67,8 +68,7 @@
     {#if !estado?.fin}
       <button class="lx-he-perdido" on:click={hePerdido} title={t('Marcar la run como perdida', 'Mark the run as lost')}>{t('He perdido', 'I lost')}</button>
     {/if}
-  </div>
-{/if}
+</div>
 
 {#if caidoEntero && !estado?.fin}
   <section class="lx-fin lx-wipe" style={MARCO}>
@@ -115,8 +115,10 @@
 <style>
   .lx-fin-barra {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    min-height: 40px;
   }
   .lx-vidas {
     display: inline-flex;
@@ -148,7 +150,7 @@
     }
   }
   .lx-he-perdido {
-    margin-left: auto;
+    min-height: 40px;
     padding: 3px 10px;
     font-size: 12px;
     color: var(--lx-texto-suave);

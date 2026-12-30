@@ -206,69 +206,70 @@
         >
           <div class="flex w-full min-w-0 flex-col gap-y-2">
             <AvisosReglas />
-            <FinPartida id={$activeGame} datos={gameData} bind:terminada={runTerminada} />
+            <FinPartida id={$activeGame} datos={gameData} bind:terminada={runTerminada}>
+              <div class="lx-acciones-run">
+                {#if filter === 'nuzlocke'}
+                  {#if posSav >= 0}
+                    <!-- Con el .sav vinculado: la zona donde está tu personaje ahora mismo -->
+                    <button
+                      transition:slide|local={{ duration: 250 }}
+                      class="lx-continuar lx-continuar-sav"
+                      on:click={routeEl.setroute({ ...route[posSav], id: posSav })}
+                      title={t('Según tu partida del emulador (la última vez que guardaste)', 'From your emulator save (last time you saved)')}
+                      data-lx-original
+                    >
+                      <span class="lx-continuar-cursor">◉</span>
+                      {t('Estás en', 'You are at')} <b>{traducirNombre(route[posSav].name)}</b>
+                    </button>
+                  {:else}
+                    {#if zonaSav}
+                      <!-- Con el .sav vinculado, donde estás aunque no sea una zona de la lista (una ciudad sin encuentros) -->
+                      <span class="lx-continuar lx-continuar-info" title={t('Según tu partida del emulador (la última vez que guardaste)', 'From your emulator save (last time you saved)')} data-lx-original>
+                        <span class="lx-continuar-cursor">◉</span>
+                        {t('Estás en', 'You are at')} <b>{traducirNombre(zonaSav)}</b>
+                      </span>
+                    {/if}
+                    <button
+                      transition:slide|local={{ duration: 250 }}
+                      class="lx-continuar"
+                      on:click={routeEl.setroute(latestnav(route, gameData))}
+                      data-lx-original
+                    >
+                      <span class="lx-continuar-cursor">▶</span>
+                      {t('Seguir en', 'Continue at')} <b>{traducirNombre(latestnav(route, gameData).name)}</b>
+                    </button>
+                  {/if}
+                {/if}
+                <button class="lx-continuar lx-accion-run" on:click={abrirDiario} title={t('Todo lo que ha pasado en la run', 'Everything that happened in the run')} data-lx-original>
+                  <IconoLx inline icon={IconoDiario} class="lx-accion-icono" />{t('Diario', 'Diary')}
+                </button>
+                {#if egglocke}
+                  <button class="lx-continuar lx-accion-run lx-accion-huevos" on:click={abrirHuevos} title={t('Reparte huevos al azar y mételos en tu partida', 'Hand out random eggs and put them in your save')} data-lx-original>
+                    <img src="/lx/iconos/huevo.png" alt="" width="24" height="24" />{t('Huevos', 'Eggs')}
+                  </button>
+                {/if}
+                {#if conRandomizer}
+                  <button class="lx-continuar lx-accion-run" on:click={abrirRandomizer} title={randomRun ? t(`ROM aleatoria · semilla ${randomRun.semilla}`, `Random ROM · seed ${randomRun.semilla}`) : t('Personaliza tu ROM: mejoras de comodidad y aleatorizar', 'Customize your ROM: comfort improvements and randomizing')} data-lx-original>
+                    <IconoLx inline icon={IconoDado} class="lx-accion-icono" />{t('Personalizar', 'Customize')}
+                  </button>
+                {/if}
+                <button class="lx-continuar lx-accion-run" on:click={abrirFicha} title={t('Imagen de tu run para compartir', 'An image of your run to share')} data-lx-original>
+                  <IconoLx inline icon={IconoFicha} class="lx-accion-icono" />{t('Ficha', 'Card')}
+                </button>
+                <button class="lx-continuar lx-accion-run" on:click={recargarSav} title={savVinculado ? t(`Volver a leer ${savVinculado.split(/[\\/]/).pop()}`, `Read ${savVinculado.split(/[\\/]/).pop()} again`) : t('Elige la partida del emulador en Importar', 'Choose your emulator save in Import')} data-lx-original>
+                  <IconoLx inline icon={IconoRecargar} class="lx-accion-icono" />{savVinculado ? t('Recargar .sav', 'Reload .sav') : t('Vincular .sav', 'Link .sav')}
+                </button>
+                {#if savVinculado}
+                  <button class="lx-continuar lx-accion-run" on:click={cambiarSav} title={t('Elegir otra partida del emulador (por ejemplo, la de una ROM aleatoria nueva)', 'Choose another emulator save (for example, the one of a new random ROM)')} data-lx-original>
+                    {t('Cambiar .sav', 'Change .sav')}
+                  </button>
+                {/if}
+              </div>
+            </FinPartida>
             <SalonFama id={$activeGame} datos={gameData} />
             <Sacrificio id={$activeGame} datos={gameData} />
             <RuletaMedallas id={$activeGame} datos={gameData} />
             <Genlocke id={$activeGame} datos={gameData} />
-            <div class="lx-acciones-run">
-              {#if filter === 'nuzlocke'}
-                {#if posSav >= 0}
-                  <!-- Con el .sav vinculado: la zona donde está tu personaje ahora mismo -->
-                  <button
-                    transition:slide|local={{ duration: 250 }}
-                    class="lx-continuar lx-continuar-sav"
-                    on:click={routeEl.setroute({ ...route[posSav], id: posSav })}
-                    title={t('Según tu partida del emulador (la última vez que guardaste)', 'From your emulator save (last time you saved)')}
-                    data-lx-original
-                  >
-                    <span class="lx-continuar-cursor">◉</span>
-                    {t('Estás en', 'You are at')} <b>{traducirNombre(route[posSav].name)}</b>
-                  </button>
-                {:else}
-                  {#if zonaSav}
-                    <!-- Con el .sav vinculado, donde estás aunque no sea una zona de la lista (una ciudad sin encuentros) -->
-                    <span class="lx-continuar lx-continuar-info" title={t('Según tu partida del emulador (la última vez que guardaste)', 'From your emulator save (last time you saved)')} data-lx-original>
-                      <span class="lx-continuar-cursor">◉</span>
-                      {t('Estás en', 'You are at')} <b>{traducirNombre(zonaSav)}</b>
-                    </span>
-                  {/if}
-                  <button
-                    transition:slide|local={{ duration: 250 }}
-                    class="lx-continuar"
-                    on:click={routeEl.setroute(latestnav(route, gameData))}
-                    data-lx-original
-                  >
-                    <span class="lx-continuar-cursor">▶</span>
-                    {t('Seguir en', 'Continue at')} <b>{traducirNombre(latestnav(route, gameData).name)}</b>
-                  </button>
-                {/if}
-              {/if}
-              <button class="lx-continuar lx-accion-run" on:click={abrirDiario} title={t('Todo lo que ha pasado en la run', 'Everything that happened in the run')} data-lx-original>
-                <IconoLx inline icon={IconoDiario} class="lx-accion-icono" />{t('Diario', 'Diary')}
-              </button>
-              {#if egglocke}
-                <button class="lx-continuar lx-accion-run lx-accion-huevos" on:click={abrirHuevos} title={t('Reparte huevos al azar y mételos en tu partida', 'Hand out random eggs and put them in your save')} data-lx-original>
-                  <img src="/lx/iconos/huevo.png" alt="" width="24" height="24" />{t('Huevos', 'Eggs')}
-                </button>
-              {/if}
-              {#if conRandomizer}
-                <button class="lx-continuar lx-accion-run" on:click={abrirRandomizer} title={randomRun ? t(`ROM aleatoria · semilla ${randomRun.semilla}`, `Random ROM · seed ${randomRun.semilla}`) : t('Personaliza tu ROM: mejoras de comodidad y aleatorizar', 'Customize your ROM: comfort improvements and randomizing')} data-lx-original>
-                  <IconoLx inline icon={IconoDado} class="lx-accion-icono" />{t('Personalizar', 'Customize')}
-                </button>
-              {/if}
-              <button class="lx-continuar lx-accion-run" on:click={abrirFicha} title={t('Imagen de tu run para compartir', 'An image of your run to share')} data-lx-original>
-                <IconoLx inline icon={IconoFicha} class="lx-accion-icono" />{t('Ficha', 'Card')}
-              </button>
-              <button class="lx-continuar lx-accion-run" on:click={recargarSav} title={savVinculado ? t(`Volver a leer ${savVinculado.split(/[\\/]/).pop()}`, `Read ${savVinculado.split(/[\\/]/).pop()} again`) : t('Elige la partida del emulador en Importar', 'Choose your emulator save in Import')} data-lx-original>
-                <IconoLx inline icon={IconoRecargar} class="lx-accion-icono" />{savVinculado ? t('Recargar .sav', 'Reload .sav') : t('Vincular .sav', 'Link .sav')}
-              </button>
-              {#if savVinculado}
-                <button class="lx-continuar lx-accion-run" on:click={cambiarSav} title={t('Elegir otra partida del emulador (por ejemplo, la de una ROM aleatoria nueva)', 'Choose another emulator save (for example, the one of a new random ROM)')} data-lx-original>
-                  {t('Cambiar .sav', 'Change .sav')}
-                </button>
-              {/if}
-            </div>
 
           </div>
 
@@ -306,11 +307,9 @@
     pointer-events: none;
     user-select: none;
   }
+  /* Sin caja propia: sus botones se reparten en la franja de FinPartida */
   .lx-acciones-run {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
+    display: contents;
   }
   .lx-accion-run :global(.lx-accion-icono) {
     width: 22px;
@@ -333,7 +332,7 @@
     color: #fff;
   }
   .lx-continuar {
-    align-self: flex-start;
+    min-height: 40px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
