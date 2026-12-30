@@ -112,7 +112,7 @@
       </span>
     {:else}
       <div
-        class="relative z-[999999] mx-auto mb-6 w-full md:fixed md:bottom-0 md:right-6 md:w-64"
+        class="relative z-10 mb-2 ml-auto w-full md:w-64"
       >
         <div class="my-2 mx-auto flex items-center justify-between gap-x-2">
           <h2 class="text-base font-medium text-gray-900 dark:text-gray-50">

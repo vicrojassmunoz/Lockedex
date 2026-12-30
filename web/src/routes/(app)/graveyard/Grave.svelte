@@ -75,16 +75,13 @@
     <p class="lx-causa epitaph" role="note">{causa}</p>
   {/if}
 
-  <!-- Edit / add Button controls -->
+  <!-- Añadir o editar: dentro de la piedra, por encima de la hierba, que antes lo tapaba. Sale al pasar por
+       encima o con el foco, que es cuando su fila queda delante; si no, las filas de delante lo cortaban -->
   <div
-    class:opacity-0={death?.epitaph}
-    class:opacity-100={!death?.epitaph}
-    class="absolute -bottom-2 right-0 w-full text-center transition-all group-hover:opacity-100"
+    class="absolute bottom-6 right-0 z-30 w-full opacity-0 text-center transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
   >
     <span
-      class:border-b={!death?.epitaph}
-      class:text-[10px]={!death?.epitaph}
-      class="inline-flex items-center gap-x-1 border-gray-400 text-xs text-gray-400 dark:border-gray-500 dark:text-gray-500"
+      class="lx-epitafio-boton inline-flex items-center gap-x-1"
     >
       {#if tooltip}
         <Icon inline icon={Edit} />
@@ -153,6 +150,14 @@
     @apply z-20 grayscale;
   }
 
+  .lx-epitafio-boton {
+    padding: 0 6px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #f5f5f5;
+    background: rgba(23, 23, 23, 0.78);
+    border-radius: 4px;
+  }
   .lx-especie {
     font-size: 0.8em;
     opacity: 0.85;
@@ -187,7 +192,8 @@
   .grave:hover {
     z-index: 70;
   }
-  :global(.row:hover) {
+  :global(.row:hover),
+  :global(.row:focus-within) {
     position: relative;
     z-index: 60;
   }
